@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import Icon from './Icon';
 
 const FIELD_TYPES = [
@@ -25,22 +26,22 @@ function newId() {
 }
 
 // ویرایشگر فرم: ساخت فیلدها، تنظیمات، پیش‌نمایش و پاسخ‌ها.
-export default function FormBuilder({ id }) {
-  const [form, setForm] = useState(null);
-  const [fields, setFields] = useState([]);
+export default function FormBuilder({ id, initial = null }) {
+  const [form, setForm] = useState(initial);
+  const [fields, setFields] = useState(() => (initial && Array.isArray(initial.fields) ? initial.fields : []));
   const [tab, setTab] = useState('build');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
-  const [responses, setResponses] = useState([]);
-  const [respLoading, setRespLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [origin, setOrigin] = useState('');
 
   useEffect(() => { setOrigin(window.location.origin); }, []);
 
+  // فرم از سرور آمده؛ فقط اگر نبود یک بار از API می‌خوانیم.
   useEffect(() => {
+    if (initial) return;
     (async () => {
       const res = await fetch(`/api/admin/forms/${id}`);
       const data = await res.json().catch(() => ({}));
@@ -49,18 +50,8 @@ export default function FormBuilder({ id }) {
       setFields(Array.isArray(data.form.fields) ? data.form.fields : []);
       setLoading(false);
     })();
-  }, [id]);
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function loadResponses() {
-    setRespLoading(true);
-    const res = await fetch(`/api/admin/forms/${id}/responses`);
-    const data = await res.json().catch(() => ({}));
-    if (data.ok) setResponses(data.responses);
-    else setError(data.error || 'دریافت پاسخ‌ها انجام نشد.');
-    setRespLoading(false);
-  }
-
-  useEffect(() => { if (tab === 'responses') loadResponses(); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function set(key, value) { setForm((f) => ({ ...f, [key]: value })); setSaved(''); }
 
@@ -132,20 +123,8 @@ export default function FormBuilder({ id }) {
     }
   }
 
-  async function markAllRead() {
-    await fetch(`/api/admin/forms/${id}/responses`, { method: 'PATCH' });
-    setResponses((list) => list.map((r) => ({ ...r, isRead: true })));
-  }
 
-  async function removeResponse(responseId) {
-    if (!window.confirm('این پاسخ حذف شود؟')) return;
-    const res = await fetch(`/api/admin/forms/${id}/responses?responseId=${encodeURIComponent(responseId)}`, { method: 'DELETE' });
-    const data = await res.json().catch(() => ({}));
-    if (data.ok) setResponses((list) => list.filter((r) => r.id !== responseId));
-    else setError(data.error || 'حذف پاسخ انجام نشد.');
-  }
 
-  const unread = useMemo(() => responses.filter((r) => !r.isRead).length, [responses]);
 
   if (loading) return <p className="fb-empty">در حال دریافت فرم…</p>;
   if (!form) return <p className="fb-alert" role="alert">{error || 'فرم پیدا نشد.'}</p>;
@@ -179,9 +158,9 @@ export default function FormBuilder({ id }) {
 
       <nav className="fb-tabs" aria-label="بخش‌های فرم">
         <button type="button" className={tab === 'build' ? 'active' : ''} onClick={() => setTab('build')}>ساخت فرم</button>
-        <button type="button" className={tab === 'responses' ? 'active' : ''} onClick={() => setTab('responses')}>
-          پاسخ‌ها {unread ? <span className="fb-tabs__badge">{unread.toLocaleString('fa-IR')}</span> : null}
-        </button>
+        <Link href={`/dashboard/admin/forms/${id}/responses`} className="fb-tabs__link">
+          پاسخ‌ها {form.responses ? <span className="fb-tabs__badge">{form.responses.toLocaleString('fa-IR')}</span> : null}
+        </Link>
         <button type="button" className={tab === 'preview' ? 'active' : ''} onClick={() => setTab('preview')}>پیش‌نمایش</button>
       </nav>
 
@@ -324,54 +303,6 @@ export default function FormBuilder({ id }) {
         </section>
       ) : null}
 
-      {tab === 'responses' ? (
-        <section className="fb-card">
-          <div className="fb-card__head">
-            <h2 className="fb-card__title">پاسخ‌ها</h2>
-            <div className="fb-card__tools">
-              <button type="button" className="fb-btn fb-btn--ghost" onClick={markAllRead} disabled={!unread}>همه خوانده شد</button>
-              <a className="fb-btn fb-btn--ghost" href={`/api/admin/forms/${id}/responses?format=csv`}>خروجی اکسل</a>
-              <button type="button" className="fb-btn fb-btn--ghost" onClick={loadResponses}>تازه‌سازی</button>
-            </div>
-          </div>
-
-          {respLoading ? <p className="fb-empty">در حال دریافت…</p> : responses.length === 0 ? (
-            <p className="fb-empty">هنوز پاسخی ثبت نشده است.</p>
-          ) : (
-            <div className="fb-tablewrap">
-              <table className="fb-table">
-                <thead>
-                  <tr>
-                    <th>تاریخ</th>
-                    {fields.map((f) => <th key={f.id}>{f.label}</th>)}
-                    <th aria-label="عملیات" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {responses.map((r) => {
-                    const data = r.data && typeof r.data === 'object' ? r.data : {};
-                    return (
-                      <tr key={r.id} className={r.isRead ? '' : 'is-unread'}>
-                        <td className="fb-table__date">{dateFmt.format(new Date(r.createdAt))}</td>
-                        {fields.map((f) => {
-                          const value = data[f.id];
-                          const text = Array.isArray(value) ? value.join('، ') : value === undefined || value === '' ? '—' : String(value);
-                          return <td key={f.id} title={text}>{text}</td>;
-                        })}
-                        <td>
-                          <button type="button" className="fb-btn fb-btn--danger" onClick={() => removeResponse(r.id)} aria-label="حذف پاسخ">
-                            <Icon name="trash" size={14} />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      ) : null}
     </div>
   );
 }

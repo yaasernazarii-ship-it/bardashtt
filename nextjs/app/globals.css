@@ -3565,6 +3565,8 @@ div.admin-stat { cursor: default; }
 .fb-tabs { display: flex; gap: 6px; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 5px; }
 .fb-tabs button { flex: 1; border: 0; background: transparent; padding: 9px 12px; border-radius: 8px; font-family: inherit; font-size: .85rem; font-weight: 700; color: var(--muted); cursor: pointer; }
 .fb-tabs button.active { background: var(--dark); color: #fff; }
+.fb-tabs__link { flex: 1; display: inline-flex; align-items: center; justify-content: center; padding: 9px 12px; border-radius: 8px; font-size: .85rem; font-weight: 700; color: var(--muted); text-decoration: none; }
+.fb-tabs__link:hover { background: var(--surface); color: var(--dark); }
 .fb-tabs__badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-inline-start: 6px; padding: 0 5px; border-radius: 999px; background: #DC2626; color: #fff; font-size: .68rem; }
 
 .fb-build { display: grid; gap: 16px; }

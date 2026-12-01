@@ -8,9 +8,9 @@ const STATUS_LABEL = { draft: 'پیش‌نویس', published: 'منتشرشده'
 const dateFmt = new Intl.DateTimeFormat('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
 
 // فهرست فرم‌ها: ساخت، کپی لینک عمومی و ورود به ویرایشگر.
-export default function AdminForms() {
-  const [forms, setForms] = useState([]);
-  const [loading, setLoading] = useState(true);
+export default function AdminForms({ initialForms = [] }) {
+  const [forms, setForms] = useState(initialForms);
+  const [loading, setLoading] = useState(initialForms.length === 0);
   const [error, setError] = useState('');
   const [title, setTitle] = useState('');
   const [creating, setCreating] = useState(false);
@@ -28,7 +28,8 @@ export default function AdminForms() {
     setLoading(false);
   }
 
-  useEffect(() => { load(); }, []);
+  // فهرست از سرور آمده؛ فقط اگر خالی بود یک بار از API تازه می‌کنیم.
+  useEffect(() => { if (initialForms.length === 0) load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function create(e) {
     e.preventDefault();
@@ -97,6 +98,9 @@ export default function AdminForms() {
                 </div>
               </div>
               <div className="fb-item__actions">
+                <Link href={`/dashboard/admin/forms/${form.id}/responses`} className="fb-btn fb-btn--solid">
+                  پاسخ‌ها {form.responses ? `(${form.responses.toLocaleString('fa-IR')})` : ''}
+                </Link>
                 <Link href={`/dashboard/admin/forms/${form.id}`} className="fb-btn fb-btn--ghost">ویرایش</Link>
                 <button type="button" className="fb-btn fb-btn--ghost" onClick={() => copyLink(form)}>
                   {copied === form.id ? 'کپی شد' : 'کپی لینک'}
