@@ -718,7 +718,11 @@ body.nav-open {
 .sup-fab {
   position: fixed; bottom: 24px; left: 24px; z-index: 470;
   display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  /* جعبهٔ این کانتینر از خود دکمه بزرگ‌تر است (منوی بسته هم جا می‌گیرد)؛
+     بدون این خط، کلیک‌های گوشهٔ پایین‌چپ را می‌بلعد. */
+  pointer-events: none;
 }
+.sup-fab__btn { pointer-events: auto; }
 .sup-fab__btn {
   display: inline-flex; align-items: center; gap: 9px;
   padding: 11px 18px; border-radius: 999px; cursor: pointer;
@@ -766,6 +770,7 @@ body.nav-open {
   transition: transform .2s ease, border-color .2s ease, background .2s ease;
 }
 .cafe-fab:hover { transform: translateY(-2px); border-color: var(--gold); background: rgba(30,27,24,.96); }
+.cafe-fab:active { transform: translateY(0) scale(.97); }
 .cafe-fab > svg { color: var(--gold); flex-shrink: 0; }
 .cafe-fab__out {
   display: inline-flex; align-items: center; justify-content: center;
@@ -774,7 +779,7 @@ body.nav-open {
   transform: rotate(45deg);
 }
 /* وقتی منوی پشتیبانی باز است، دکمهٔ کافه زیر آن نمی‌ماند */
-.sup-fab.open ~ .cafe-fab { opacity: 0; pointer-events: none; }
+body:has(.sup-fab.open) .cafe-fab { opacity: 0; pointer-events: none; }
 .cafe-fab { transition: transform .2s ease, border-color .2s ease, background .2s ease, opacity .2s ease; }
 @media (max-width: 767px) {
   .sup-fab { bottom: calc(74px + env(safe-area-inset-bottom)); left: 14px; }
