@@ -23,15 +23,18 @@ export default function ClientChrome({ children, logo, nav, footer }) {
       <main>{children}</main>
       <Footer content={footer} />
       <MobileBottomNav />
-      <SupportFab onOpenChat={() => setChatOpen(true)} labels={{
-        button: nav.supportButton,
-        faq: nav.supportFaq,
-        chat: nav.supportChat,
-        chatHint: nav.supportChatHint,
-        call: nav.callLabel,
-        phoneText: nav.phoneText,
-      }} />
-      <CafeFab label={nav.cafeLabel} href={nav.cafeHref} />
+      {/* کافه و پشتیبانی در یک ستون واحد: کافه بالا، پشتیبانی دقیقاً زیرش */}
+      <div className="fab-stack">
+        <CafeFab label={nav.cafeLabel} href={nav.cafeHref} />
+        <SupportFab onOpenChat={() => setChatOpen(true)} labels={{
+          button: nav.supportButton,
+          faq: nav.supportFaq,
+          chat: nav.supportChat,
+          chatHint: nav.supportChatHint,
+          call: nav.callLabel,
+          phoneText: nav.phoneText,
+        }} />
+      </div>
       <SupportChat isOpen={chatOpen} onClose={() => setChatOpen(false)} />
     </>
   );

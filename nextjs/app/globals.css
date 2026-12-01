@@ -714,15 +714,26 @@ body.nav-open {
 .mbn-item--accent { color: var(--gold); }
 .mbn-ico { font-size: 1.25rem; line-height: 1; }
 
-/* ── SUPPORT FLOATING BUTTON (جدا از نوار بالا) ── */
-.sup-fab {
+/* ── FLOATING STACK: کافه بالا، پشتیبانی دقیقاً زیرش ── */
+.fab-stack {
   position: fixed; bottom: 24px; left: 24px; z-index: 470;
   display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
-  /* جعبهٔ این کانتینر از خود دکمه بزرگ‌تر است (منوی بسته هم جا می‌گیرد)؛
+  /* جعبهٔ این ستون از خود دکمه‌ها بزرگ‌تر است (منوی پشتیبانی هم جا می‌گیرد)؛
      بدون این خط، کلیک‌های گوشهٔ پایین‌چپ را می‌بلعد. */
   pointer-events: none;
 }
+
+.sup-fab {
+  position: relative;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  pointer-events: none;
+}
 .sup-fab__btn { pointer-events: auto; }
+.sup-fab__menu {
+  /* منو شناور بالای دکمه باز می‌شود و در حالت بسته فضای چیدمان نمی‌گیرد،
+     تا دکمهٔ کافه دقیقاً بالای دکمهٔ پشتیبانی بنشیند. */
+  position: absolute; bottom: calc(100% + 10px); left: 0;
+}
 .sup-fab__btn {
   display: inline-flex; align-items: center; gap: 9px;
   padding: 11px 18px; border-radius: 999px; cursor: pointer;
@@ -758,7 +769,7 @@ body.nav-open {
 
 /* دکمهٔ شناور «کافه کتاب برداشت» — بالای دکمهٔ پشتیبانی، با همان ظاهر دکمهٔ پشتیبانی */
 .cafe-fab {
-  position: fixed; bottom: 82px; left: 24px; z-index: 469;
+  position: static;
   display: inline-flex; align-items: center; gap: 9px;
   padding: 11px 18px; border-radius: 999px; cursor: pointer;
   border: 1px solid rgba(255,215,0,.35);
@@ -775,9 +786,9 @@ body.nav-open {
 /* وقتی منوی پشتیبانی باز است، دکمهٔ کافه زیر آن نمی‌ماند */
 body:has(.sup-fab.open) .cafe-fab { opacity: 0; pointer-events: none; }
 @media (max-width: 767px) {
-  .sup-fab { bottom: calc(74px + env(safe-area-inset-bottom)); left: 14px; }
+  .fab-stack { bottom: calc(74px + env(safe-area-inset-bottom)); left: 14px; }
   .sup-fab__btn { padding: 10px 14px; font-size: .78rem; }
-  .cafe-fab { bottom: calc(128px + env(safe-area-inset-bottom)); left: 14px; padding: 10px 14px; font-size: .78rem; }
+  .cafe-fab { padding: 10px 14px; font-size: .78rem; }
 }
 
 /* ── SUPPORT CHAT ───────────────────────── */
