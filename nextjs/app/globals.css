@@ -771,6 +771,9 @@ body.nav-open {
 .cafe-fab {
   position: static;
   display: inline-flex; align-items: center; gap: 9px;
+  /* ستون والد pointer-events را غیرفعال می‌کند تا گوشهٔ صفحه را نبلعد؛
+     خودِ دکمه باید دوباره فعال شود، وگرنه کلیک از رویش رد می‌شود. */
+  pointer-events: auto;
   padding: 11px 18px; border-radius: 999px; cursor: pointer;
   border: 1px solid rgba(255,215,0,.35);
   background: linear-gradient(135deg, #FFE066 0%, var(--gold) 60%, #E8B800 100%);
