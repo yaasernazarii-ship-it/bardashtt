@@ -1,0 +1,9 @@
+import { NextResponse } from 'next/server'
+import { cookies } from 'next/headers'
+import { adminCookieName, isAdminToken } from '@/lib/admin'
+import { getOrders } from '@/lib/store'
+
+export async function GET() {
+  if (!isAdminToken(cookies().get(adminCookieName())?.value)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  return NextResponse.json(await getOrders())
+}

@@ -6,15 +6,15 @@ export default function robots() {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/api/', '/dashboard/', '/profile', '/panel'],
+        disallow: ['/api/', '/dashboard/', '/profile', '/panel', '/cafe/admin'],
       },
       {
         userAgent: ['OAI-SearchBot', 'GPTBot', 'ChatGPT-User', 'PerplexityBot', 'Google-Extended', 'Bingbot'],
         allow: '/',
-        disallow: ['/api/', '/dashboard/', '/profile', '/panel'],
+        disallow: ['/api/', '/dashboard/', '/profile', '/panel', '/cafe/admin'],
       },
     ],
-    sitemap: 'https://www.bardashtt.com/sitemap.xml',
+    sitemap: ['https://www.bardashtt.com/sitemap.xml', 'https://www.bardashtt.com/cafe/sitemap.xml'],
     host: 'www.bardashtt.com',
   };
 }

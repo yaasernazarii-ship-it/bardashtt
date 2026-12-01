@@ -1,0 +1,3 @@
+import type { Metadata } from 'next'
+export const metadata: Metadata = { title: 'تماس و نشانی', description: 'نشانی و ساعت کاری کافه کتاب برداشت در ساری' }
+export default function ContactPage(){return <main className="page contact-page"><p className="eyebrow">راه رسیدن به برداشت</p><h1>در ساری منتظر شما هستیم.</h1><div className="contact-grid"><article><span>نشانی</span><p>ساری، بلوار طالقانی، روبروی شهابی، طالقانی ۱۰، کافه کتاب برداشت</p></article><article><span>ساعت کاری</span><p>همه‌روزه<br/>از ۰۹:۰۰ تا ۲۳:۰۰</p></article><article><span>مسیریابی</span><p><a href="https://balad.ir/p/13NKR5V00KB4NJ" className="direction-link">مسیریابی کافه در بلد</a></p></article></div></main>}
