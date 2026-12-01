@@ -15,8 +15,19 @@ export default function PublicForm({ slug, fields, submitText, successText }) {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
 
+  // فیلدهای شماره‌ای همیشه با ارقام لاتین نمایش داده می‌شوند؛ اگر کاربر با صفحه‌کلید
+  // فارسی تایپ کند، همان لحظه تبدیل می‌شود و ثبت هم انگلیسی انجام می‌گیرد.
+  function latinDigits(value) {
+    return String(value).replace(/[۰-۹٠-٩]/g, (ch) => {
+      const code = ch.charCodeAt(0);
+      return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
+    });
+  }
+
   function setValue(id, value) {
-    setValues((v) => ({ ...v, [id]: value }));
+    const field = fields.find((f) => f.id === id);
+    const next = field && (field.type === 'tel' || field.type === 'number') ? latinDigits(value) : value;
+    setValues((v) => ({ ...v, [id]: next }));
     if (errors[id]) setErrors((e) => { const next = { ...e }; delete next[id]; return next; });
     if (error) setError('');
   }
@@ -149,7 +160,8 @@ export default function PublicForm({ slug, fields, submitText, successText }) {
                 inputMode={f.type === 'tel' ? 'tel' : f.type === 'number' ? 'decimal' : undefined}
                 min={f.type === 'number' && typeof f.min === 'number' ? f.min : undefined}
                 max={f.type === 'number' && typeof f.max === 'number' ? f.max : undefined}
-                maxLength={f.type === 'text' ? 500 : undefined}
+                maxLength={f.type === 'text' ? 500 : f.type === 'tel' ? 30 : undefined}
+                autoComplete={f.type === 'tel' ? 'tel' : undefined}
                 required={f.required}
                 placeholder={f.placeholder || ''}
                 aria-describedby={describedBy}

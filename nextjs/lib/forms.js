@@ -26,6 +26,31 @@ function clean(value, max) {
   return String(value ?? '').replace(/\u0000/g, '').replace(/\r\n/g, '\n').trim().slice(0, max);
 }
 
+// ارقام فارسی و عربی را به لاتین برمی‌گرداند. ورودی کاربر ممکن است با هر زبانی
+// از جمله صفحه‌کلید فارسی تایپ شود؛ ذخیره همیشه یک شکل است تا جست‌وجو و تماس ساده بماند.
+export function toLatinDigits(input) {
+  return String(input ?? '').replace(/[۰-۹٠-٩]/g, (ch) => {
+    const code = ch.charCodeAt(0);
+    return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
+  });
+}
+
+// شمارهٔ تماس را به شکل یکدست لاتین درمی‌آورد: ارقام فارسی/عربی، فاصله، خط تیره و
+// پرانتز حذف می‌شوند و ۰۰۹۸ و +۹۸ و ۹۸ به شکل ۰۹ آغاز می‌شوند.
+// خروجی یا شمارهٔ معتبر است یا null.
+export function normalizePhone(value) {
+  let digits = toLatinDigits(value).replace(/[^\d+]/g, '');
+  if (!digits) return null;
+  const plus = digits.startsWith('+');
+  digits = digits.replace(/\+/g, '');
+  if (digits.startsWith('0098')) digits = '0' + digits.slice(4);
+  else if (digits.startsWith('98') && digits.length >= 12) digits = '0' + digits.slice(2);
+  else if (digits.startsWith('9') && digits.length === 10) digits = '0' + digits;
+  if (/^0\d{10}$/.test(digits)) return digits;
+  if (plus && /^\d{10,15}$/.test(digits)) return `+${digits}`;
+  return null;
+}
+
 // شناسهٔ کوتاهِ لاتین برای آدرس فرم؛ مدیر می‌تواند بعداً عوضش کند.
 export function randomSlug() {
   return randomBytes(5).toString('hex');
@@ -115,8 +140,14 @@ export function validateSubmission(fields, body) {
       errors[field.id] = 'نشانی ایمیل معتبر نیست.';
       continue;
     }
-    if (field.type === 'tel' && !/^\+?\d{7,15}$/.test(value.replace(/[\s-]/g, ''))) {
-      errors[field.id] = 'شمارهٔ تماس معتبر نیست.';
+    if (field.type === 'tel') {
+      // هر شکل ورودی (فارسی، عربی، با فاصله یا +۹۸) پذیرفته و به یک شکل لاتین ذخیره می‌شود.
+      const phone = normalizePhone(value);
+      if (!phone) {
+        errors[field.id] = 'شمارهٔ تماس معتبر نیست.';
+        continue;
+      }
+      data[field.id] = phone;
       continue;
     }
     if (field.type === 'number') {

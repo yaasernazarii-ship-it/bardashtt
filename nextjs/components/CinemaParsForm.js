@@ -34,8 +34,16 @@ export default function CinemaParsForm({ labels = {} }) {
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
 
+  // فیلد شماره همیشه با ارقام لاتین نمایش و ذخیره می‌شود، حتی اگر کاربر با
+  // صفحه‌کلید فارسی تایپ کند.
+  const latinDigits = (value) => String(value).replace(/[۰-۹٠-٩]/g, (ch) => {
+    const code = ch.charCodeAt(0);
+    return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
+  });
+
   const set = (key) => (e) => {
-    setForm((f) => ({ ...f, [key]: e.target.value }));
+    const value = key === 'phone' ? latinDigits(e.target.value) : e.target.value;
+    setForm((f) => ({ ...f, [key]: value }));
     if (error) setError('');
   };
 
@@ -91,7 +99,7 @@ export default function CinemaParsForm({ labels = {} }) {
             maxLength={30}
             inputMode="tel"
             dir="ltr"
-            placeholder="۰۹۱۲۳۴۵۶۷۸۹"
+            placeholder="09123456789"
             required
             autoComplete="tel"
           />

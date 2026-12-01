@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { sendMessage, isBaleConfigured } from '@/lib/bale';
 import { isLocked, recordFailure } from '@/lib/rateLimit';
 import { loadContent, splitLines } from '@/lib/siteContent';
+import { normalizePhone } from '@/lib/forms';
 
 // فرم «درخواست همکاری» صفحهٔ برداشت سینمای پارس.
 // درخواست در همان صندوق گفت‌وگوی پشتیبانیِ پنل ثبت می‌شود تا مدیر بدون زیرساخت تازه‌ای آن را ببیند،
@@ -35,7 +36,8 @@ export async function POST(request) {
     try { data = await request.json(); } catch { /* بدنهٔ نامعتبر */ }
 
     const name = clean(data.name, 80);
-    const phone = clean(data.phone, 30).replace(/[^\d+]/g, '');
+    // شماره با هر زبان یا قالب (فارسی، عربی، +۹۸) پذیرفته و یکدست ذخیره می‌شود.
+    const phone = normalizePhone(clean(data.phone, 30));
     const email = clean(data.email, 120);
     const t = await loadContent();
     const subjects = splitLines(t('cp.form.subjects')).length ? splitLines(t('cp.form.subjects')) : FALLBACK_SUBJECTS;
@@ -44,7 +46,7 @@ export async function POST(request) {
     const message = clean(data.message, 2000);
 
     if (name.length < 3) return Response.json({ ok: false, error: 'نام و نام خانوادگی را کامل وارد کنید.' }, { status: 400 });
-    if (!/^0\d{10}$/.test(phone) && !/^\+?\d{10,15}$/.test(phone)) {
+    if (!phone) {
       return Response.json({ ok: false, error: 'شمارهٔ تماس معتبر نیست.' }, { status: 400 });
     }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
