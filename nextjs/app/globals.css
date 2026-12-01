@@ -751,9 +751,32 @@ body.nav-open {
 .sup-fab__ico { display: inline-flex; color: var(--gold); flex-shrink: 0; }
 .sup-fab__menu small { display: block; font-size: .70rem; color: rgba(255,255,255,.45); font-weight: 400; margin-top: 2px; }
 .sup-fab__dot { width: 7px; height: 7px; border-radius: 50%; background: #22C55E; margin-inline-start: auto; animation: pulse 2s infinite; }
+
+/* دکمهٔ شناور «کافه کتاب برداشت» — بالای دکمهٔ پشتیبانی */
+.cafe-fab {
+  position: fixed; bottom: 82px; left: 24px; z-index: 469;
+  display: inline-flex; align-items: center; gap: 9px;
+  padding: 9px 16px; border-radius: 999px;
+  border: 1px solid rgba(255,215,0,.45);
+  background: rgba(20,18,16,.92); color: #fff;
+  font-family: inherit; font-size: .82rem; font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 12px 28px rgba(0,0,0,.32);
+  backdrop-filter: blur(8px);
+  transition: transform .2s ease, border-color .2s ease, background .2s ease;
+}
+.cafe-fab:hover { transform: translateY(-2px); border-color: var(--gold); background: rgba(30,27,24,.96); }
+.cafe-fab > svg { color: var(--gold); flex-shrink: 0; }
+.cafe-fab__out {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: rgba(255,215,0,.14); color: var(--gold);
+  transform: rotate(45deg);
+}
 @media (max-width: 767px) {
   .sup-fab { bottom: calc(74px + env(safe-area-inset-bottom)); left: 14px; }
   .sup-fab__btn { padding: 10px 14px; font-size: .78rem; }
+  .cafe-fab { bottom: calc(128px + env(safe-area-inset-bottom)); left: 14px; padding: 8px 13px; font-size: .76rem; }
 }
 
 /* ── SUPPORT CHAT ───────────────────────── */

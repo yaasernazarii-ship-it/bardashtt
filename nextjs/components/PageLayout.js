@@ -18,6 +18,8 @@ export default async function PageLayout({ children }) {
     callLabel: t('nav.support.callLabel'),
     phoneText: t('nav.support.phoneText'),
     phoneHref: t('nav.support.phoneHref'),
+    cafeLabel: t('nav.cafe.label'),
+    cafeHref: t('nav.cafe.href'),
     btnLogin: t('nav.btn.login'),
     btnApplication: t('nav.btn.application'),
     btnDashboard: t('nav.btn.dashboard'),

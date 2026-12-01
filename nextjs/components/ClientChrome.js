@@ -5,6 +5,7 @@ import Nav from './Nav';
 import Footer from './Footer';
 import SupportChat from './SupportChat';
 import SupportFab from './SupportFab';
+import CafeFab from './CafeFab';
 import MobileBottomNav from './MobileBottomNav';
 
 export default function ClientChrome({ children, logo, nav, footer }) {
@@ -30,6 +31,7 @@ export default function ClientChrome({ children, logo, nav, footer }) {
         call: nav.callLabel,
         phoneText: nav.phoneText,
       }} />
+      <CafeFab label={nav.cafeLabel} href={nav.cafeHref} />
       <SupportChat isOpen={chatOpen} onClose={() => setChatOpen(false)} />
     </>
   );

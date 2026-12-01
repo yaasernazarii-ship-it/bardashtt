@@ -550,6 +550,8 @@ export const CONTENT_GROUPS = [
       { key: 'nav.support.callLabel', label: 'عنوان گزینهٔ تماس', type: 'text', default: 'تماس با ما' },
       { key: 'nav.support.phoneText', label: 'شمارهٔ نمایشی تماس', type: 'text', default: '021-91090934' },
       { key: 'nav.support.phoneHref', label: 'شمارهٔ تماس برای دکمهٔ شماره‌گیری (فقط رقم)', type: 'text', default: '02191090934' },
+      { key: 'nav.cafe.label', label: 'دکمهٔ شناور کنار پشتیبانی — متن', type: 'text', default: 'کافه کتاب برداشت' },
+      { key: 'nav.cafe.href', label: 'دکمهٔ شناور کنار پشتیبانی — نشانی (خالی = پنهان)', type: 'text', default: 'https://cafebardashtt.ir' },
       { key: 'nav.btn.login', label: 'دکمهٔ ورود', type: 'text', default: 'حساب کاربری' },
       { key: 'nav.btn.application', label: 'دکمهٔ اپلیکیشن', type: 'text', default: 'اپلیکیشن' },
       { key: 'nav.btn.dashboard', label: 'دکمهٔ داشبورد (کاربر واردشده)', type: 'text', default: 'داشبورد' },
