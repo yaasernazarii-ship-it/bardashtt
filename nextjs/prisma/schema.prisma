@@ -1239,3 +1239,36 @@ model SmsNotificationQueue {
   @@index([status, nextAttemptAt])
   @@index([userId, createdAt])
 }
+
+// فرم‌ساز: مدیر فرم می‌سازد، لینک عمومی می‌گیرد و پاسخ‌ها اینجا جمع می‌شوند.
+// ساختار فیلدها در ستون JSON نگه داشته می‌شود تا افزودن نوع فیلد تازه به مهاجرت نیاز نداشته باشد.
+model Form {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String   @default("")
+  status      String   @default("draft") // draft | published | closed
+  fields      Json     @default("[]")
+  submitText  String   @default("ارسال فرم")
+  successText String   @default("پاسخ شما ثبت شد. ممنون!")
+  notifyBale  Boolean  @default(true)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  responses   FormResponse[]
+
+  @@index([status, updatedAt])
+}
+
+model FormResponse {
+  id        String   @id @default(cuid())
+  formId    String
+  form      Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  data      Json
+  ip        String?
+  userAgent String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([formId, createdAt])
+}

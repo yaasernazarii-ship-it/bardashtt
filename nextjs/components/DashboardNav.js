@@ -71,6 +71,7 @@ const MANAGER_GROUPS = [
       { key: 'chat-groups', href: '/dashboard/admin/chat-groups', icon: 'users', label: 'گفت‌وگوی هنرجویان' },
       { key: 'reports', href: '/dashboard/admin/reports', icon: 'clipboard', label: 'گزارش و گفت‌وگوی تیم' },
       { key: 'social-admin', href: '/dashboard/admin/social', icon: 'users', label: 'برداشتگرام' },
+      { key: 'forms', href: '/dashboard/admin/forms', icon: 'clipboard', label: 'فرم‌ساز' },
     ],
   },
   {

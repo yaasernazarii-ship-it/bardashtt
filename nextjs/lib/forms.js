@@ -1,0 +1,165 @@
+import { randomBytes } from 'crypto';
+
+// انواع فیلد پشتیبانی‌شده در فرم‌ساز. برچسب‌ها در پنل و صفحهٔ عمومی از همین‌جا خوانده می‌شوند
+// تا هر دو طرف همیشه یک فهرست داشته باشند.
+export const FIELD_TYPES = [
+  { type: 'text', label: 'متن کوتاه' },
+  { type: 'textarea', label: 'متن بلند' },
+  { type: 'email', label: 'ایمیل' },
+  { type: 'tel', label: 'شمارهٔ تماس' },
+  { type: 'number', label: 'عدد' },
+  { type: 'date', label: 'تاریخ' },
+  { type: 'select', label: 'انتخاب از فهرست' },
+  { type: 'radio', label: 'تک‌گزینه‌ای' },
+  { type: 'checkbox', label: 'چندگزینه‌ای' },
+];
+
+const TYPE_SET = new Set(FIELD_TYPES.map((t) => t.type));
+const CHOICE_TYPES = new Set(['select', 'radio', 'checkbox']);
+
+export const MAX_FIELDS = 40;
+export const MAX_OPTIONS = 30;
+
+const LIMITS = { text: 500, textarea: 5000, email: 200, tel: 30, number: 20, date: 10, select: 200, radio: 200, checkbox: 200 };
+
+function clean(value, max) {
+  return String(value ?? '').replace(/\u0000/g, '').replace(/\r\n/g, '\n').trim().slice(0, max);
+}
+
+// شناسهٔ کوتاهِ لاتین برای آدرس فرم؛ مدیر می‌تواند بعداً عوضش کند.
+export function randomSlug() {
+  return randomBytes(5).toString('hex');
+}
+
+export function normalizeSlug(value) {
+  const slug = String(value ?? '').trim().toLowerCase();
+  return /^[a-z0-9][a-z0-9-]{2,47}$/.test(slug) ? slug : null;
+}
+
+// فیلدهای ارسالی از پنل را به ساختار قابل‌اعتماد تبدیل می‌کند؛ هر فیلد نامعتبر کل ورودی را رد می‌کند
+// تا فرم با نیم‌ساختار ذخیره نشود.
+export function sanitizeFields(input) {
+  if (!Array.isArray(input) || input.length > MAX_FIELDS) return null;
+  const result = [];
+  const seen = new Set();
+  for (const raw of input) {
+    if (!raw || typeof raw !== 'object') return null;
+    const type = String(raw.type ?? '');
+    if (!TYPE_SET.has(type)) return null;
+    const label = clean(raw.label, 200);
+    if (!label) return null;
+    let id = String(raw.id ?? '').trim();
+    if (!/^[a-z0-9_-]{4,40}$/i.test(id) || seen.has(id)) id = `f_${randomBytes(4).toString('hex')}`;
+    seen.add(id);
+    const field = {
+      id,
+      type,
+      label,
+      required: raw.required === true,
+    };
+    const placeholder = clean(raw.placeholder, 200);
+    if (placeholder) field.placeholder = placeholder;
+    const help = clean(raw.help, 300);
+    if (help) field.help = help;
+    if (CHOICE_TYPES.has(type)) {
+      const options = Array.isArray(raw.options)
+        ? raw.options.map((o) => clean(o, 200)).filter(Boolean).slice(0, MAX_OPTIONS)
+        : [];
+      if (options.length < 2) return null;
+      field.options = Array.from(new Set(options));
+    }
+    if (type === 'number') {
+      const min = Number(raw.min);
+      const max = Number(raw.max);
+      if (Number.isFinite(min)) field.min = min;
+      if (Number.isFinite(max)) field.max = max;
+    }
+    result.push(field);
+  }
+  return result;
+}
+
+// پاسخ ارسالی کاربر را با تعریف فیلدها می‌سنجد. خروجی: { data, errors }
+// errors: { [fieldId]: 'پیام خطا' } تا کلاینت بتواند خطا را کنار همان فیلد نشان دهد.
+export function validateSubmission(fields, body) {
+  const data = {};
+  const errors = {};
+  const source = body && typeof body === 'object' ? body : {};
+
+  for (const field of fields) {
+    const raw = source[field.id];
+    const max = LIMITS[field.type] ?? 500;
+
+    if (field.type === 'checkbox') {
+      const list = Array.isArray(raw) ? raw.map((v) => clean(v, 200)).filter(Boolean) : [];
+      const allowed = new Set(field.options || []);
+      if (list.some((v) => !allowed.has(v))) {
+        errors[field.id] = 'گزینهٔ انتخاب‌شده معتبر نیست.';
+        continue;
+      }
+      if (field.required && list.length === 0) {
+        errors[field.id] = 'این بخش الزامی است.';
+        continue;
+      }
+      if (list.length) data[field.id] = list;
+      continue;
+    }
+
+    const value = clean(raw, max);
+    if (!value) {
+      if (field.required) errors[field.id] = 'این بخش الزامی است.';
+      continue;
+    }
+
+    if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) {
+      errors[field.id] = 'نشانی ایمیل معتبر نیست.';
+      continue;
+    }
+    if (field.type === 'tel' && !/^\+?\d{7,15}$/.test(value.replace(/[\s-]/g, ''))) {
+      errors[field.id] = 'شمارهٔ تماس معتبر نیست.';
+      continue;
+    }
+    if (field.type === 'number') {
+      const num = Number(value.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))));
+      if (!Number.isFinite(num)) {
+        errors[field.id] = 'عدد معتبر وارد کنید.';
+        continue;
+      }
+      if (typeof field.min === 'number' && num < field.min) {
+        errors[field.id] = `عدد نباید کمتر از ${field.min} باشد.`;
+        continue;
+      }
+      if (typeof field.max === 'number' && num > field.max) {
+        errors[field.id] = `عدد نباید بیشتر از ${field.max} باشد.`;
+        continue;
+      }
+      data[field.id] = num;
+      continue;
+    }
+    if (field.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      errors[field.id] = 'تاریخ معتبر نیست.';
+      continue;
+    }
+    if (CHOICE_TYPES.has(field.type) && !(field.options || []).includes(value)) {
+      errors[field.id] = 'گزینهٔ انتخاب‌شده معتبر نیست.';
+      continue;
+    }
+    data[field.id] = value;
+  }
+
+  return { data, errors };
+}
+
+// خروجی CSV برای اکسل: BOM برای فارسی، و پیشوند «'» جلوی سلول‌هایی که می‌توانند فرمول باشند.
+export function responsesCsv(fields, responses) {
+  const cell = (value) => {
+    const text = Array.isArray(value) ? value.join('، ') : String(value ?? '');
+    return `"${(/^[=+\-@\t\r]/.test(text) ? "'" : '') + text.replace(/"/g, '""')}"`;
+  };
+  const header = ['تاریخ ثبت', ...fields.map((f) => f.label)];
+  const rows = responses.map((r) => {
+    const data = r.data && typeof r.data === 'object' ? r.data : {};
+    return [new Date(r.createdAt).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }), ...fields.map((f) => data[f.id] ?? '')];
+  });
+  return '﻿' + [header, ...rows].map((row) => row.map(cell).join(',')).join('\r\n');
+}
