@@ -26,11 +26,8 @@ export default function CafeFab({ label, href }) {
       aria-label={label || 'کافه کتاب برداشت'}
       {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
     >
-      <Icon name="bookOpen" size={18} />
+      <Icon name="bookOpen" size={22} />
       <span className="cafe-fab__label">{label || 'کافه کتاب برداشت'}</span>
-      <span className="cafe-fab__out" aria-hidden="true">
-        <Icon name="arrowUp" size={13} />
-      </span>
     </a>
   );
 }
