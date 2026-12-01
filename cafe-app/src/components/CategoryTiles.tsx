@@ -3,6 +3,7 @@
 import { useRef } from 'react'
 import { LayoutGrid, ChevronLeft } from 'lucide-react'
 import { ProductIcon } from '@/components/ProductIcon'
+import { withCafeBase } from '@/lib/cafe-path'
 
 const categoryImages: Partial<Record<string, string>> = {
   'قهوه': 'coffee',
@@ -33,7 +34,7 @@ export function CategoryTiles({ categories, active, onSelect, ariaLabel }: { cat
     <button type="button" className="category-rail-arrow category-rail-previous" aria-label="دسته‌های قبلی" onClick={() => scroll(1)}><ChevronLeft aria-hidden="true"/></button>
     <div ref={rail} className="category-tiles" role="group" aria-label={ariaLabel}>
       {categories.map(item => <button type="button" key={item} className={`category-tile${item === active ? ' is-active' : ''}`} aria-pressed={item === active} onClick={() => onSelect(item)}>
-        <span className="category-tile-media" aria-hidden="true">{categoryImages[item] ? <img src={`/images/categories/${categoryImages[item]}.webp`} alt="" width={320} height={400} loading="lazy" decoding="async"/> : <span className="category-tile-icon">{item === 'همه' ? <LayoutGrid strokeWidth={1.5} focusable="false"/> : <ProductIcon category={item}/>}</span>}</span>
+        <span className="category-tile-media" aria-hidden="true">{categoryImages[item] ? <img src={withCafeBase(`/images/categories/${categoryImages[item]}.webp`)} alt="" width={320} height={400} loading="lazy" decoding="async"/> : <span className="category-tile-icon">{item === 'همه' ? <LayoutGrid strokeWidth={1.5} focusable="false"/> : <ProductIcon category={item}/>}</span>}</span>
         <span className="category-tile-label">{item === 'همه' ? 'همه محصولات' : item}</span>
       </button>)}
     </div>

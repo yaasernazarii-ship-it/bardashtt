@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowDownLeft } from 'lucide-react'
+import { withCafeBase } from '@/lib/cafe-path'
 
 const navigation = [
   { href: '/', label: 'خانه' },
@@ -11,8 +12,8 @@ const navigation = [
 
 export function PublicHeader() {
   return <header className="cinematic-header">
-    <Link href="/" className="cinematic-brand" aria-label="صفحه اصلی کافه کتاب برداشت">
-      <Image src="/images/bardasht-logo.jpeg" width={46} height={46} alt="لوگوی کافه کتاب برداشت" priority />
+    <Link href="/cafe" className="cinematic-brand" aria-label="صفحه اصلی کافه کتاب برداشت">
+      <Image src={withCafeBase("/images/bardasht-logo.jpeg")} width={46} height={46} alt="لوگوی کافه کتاب برداشت" priority />
       <span>برداشت</span>
     </Link>
     <nav aria-label="ناوبری اصلی">

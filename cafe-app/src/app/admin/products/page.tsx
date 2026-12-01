@@ -5,6 +5,7 @@ import { ProductIcon } from '@/components/ProductIcon'
 import { getProductCategories, Product, toman } from '@/lib/data'
 import { ProductCategorySelect } from '@/components/ProductCategorySelect'
 import { parseProductRows, productNumber } from '@/lib/product-import'
+import { withCafeBase } from '@/lib/cafe-path'
 
 const blank: Product = { id: '', name: '', category: 'قهوه', price: 0, description: '', available: true, stock: 20, mark: '' }
 const PAGE_SIZE = 24
@@ -143,7 +144,7 @@ export default function ProductsPage() {
         </details>
         <div className="products-toolbar"><label>جستجوی محصولات<input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} placeholder="نام، دسته‌بندی یا توضیحات…"/></label><label>دسته‌بندی<select value={filter} onChange={event => { setFilter(event.target.value); setPage(0) }}>{categories.map(item => <option key={item}>{item}</option>)}</select></label><span>{filtered.length.toLocaleString('fa-IR')} از {products.length.toLocaleString('fa-IR')} محصول</span></div>
         <div className="product-admin-grid">{visible.map(product => <article className="product-admin-card" key={product.id}>
-          <div className="product-admin-media">{product.image ? <img src={product.image} alt={`تصویر ${product.name}`} loading="lazy"/> : <ProductIcon category={product.category}/>}</div>
+          <div className="product-admin-media">{product.image ? <img src={withCafeBase(product.image)} alt={`تصویر ${product.name}`} loading="lazy"/> : <ProductIcon category={product.category}/>}</div>
           <div className="product-media-quick-actions"><label className="product-image-upload">افزودن عکس<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple onChange={event => upload(product.id, event, 'image')}/></label>{product.images && product.images.length > 0 && <small>{product.images.length.toLocaleString('fa-IR')} عکس</small>}</div>
           <div className="product-admin-fields">
             <label>نام محصول<input required value={product.name} onChange={event => update(product.id, { name: event.target.value })}/></label>
