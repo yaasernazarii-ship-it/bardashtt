@@ -773,6 +773,9 @@ body.nav-open {
   background: rgba(255,215,0,.14); color: var(--gold);
   transform: rotate(45deg);
 }
+/* وقتی منوی پشتیبانی باز است، دکمهٔ کافه زیر آن نمی‌ماند */
+.sup-fab.open ~ .cafe-fab { opacity: 0; pointer-events: none; }
+.cafe-fab { transition: transform .2s ease, border-color .2s ease, background .2s ease, opacity .2s ease; }
 @media (max-width: 767px) {
   .sup-fab { bottom: calc(74px + env(safe-area-inset-bottom)); left: 14px; }
   .sup-fab__btn { padding: 10px 14px; font-size: .78rem; }
