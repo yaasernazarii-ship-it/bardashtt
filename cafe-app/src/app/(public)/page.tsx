@@ -4,6 +4,12 @@ import { ArrowDownLeft, ArrowLeft } from 'lucide-react'
 import { getContent } from '@/lib/store'
 import { withCafeBase } from '@/lib/cafe-path'
 
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = {
+  alternates: { canonical: 'https://www.bardashtt.com/cafe' },
+}
+
 export const dynamic = 'force-dynamic'
 
 const destinations = [
