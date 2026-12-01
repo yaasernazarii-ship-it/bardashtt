@@ -12,7 +12,7 @@ const navigation = [
 
 export function PublicHeader() {
   return <header className="cinematic-header">
-    <Link href="/cafe" className="cinematic-brand" aria-label="صفحه اصلی کافه کتاب برداشت">
+    <Link href="/" className="cinematic-brand" aria-label="صفحه اصلی کافه کتاب برداشت">
       <Image src={withCafeBase("/images/bardasht-logo.jpeg")} width={46} height={46} alt="لوگوی کافه کتاب برداشت" priority />
       <span>برداشت</span>
     </Link>

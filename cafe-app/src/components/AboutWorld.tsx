@@ -81,6 +81,6 @@ export function AboutWorld({ images }: { images: Record<string, string> }) {
       <div className="world-photo">{images[chapter.id] ? <img src={withCafeBase(images[chapter.id])} alt={chapter.label} width={960} height={1120} loading="lazy" decoding="async"/> : <div className="world-photo-placeholder" role="img" aria-label={`جای عکس ${chapter.label}`}/>}</div>
       <div className="world-story"><h3 className="world-label" id={`${chapter.id}-title`}>{chapter.label}</h3>{chapter.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}<p className="world-closing">{chapter.closing}</p><Link className="world-soft-link" href={chapter.href}>{chapter.button}</Link></div>
     </article>)}</div>
-    <aside className="world-invitation" aria-labelledby="world-invitation-title"><h2 id="world-invitation-title">بعد از خواندن، بخشی از این دنیا شو</h2><p>برداشتت از یک کتاب را بنویس یا عکسی به یادگار روی دیوار بگذار.</p><div><Link href="/cafe/culture" className="world-filled-link">کتاب و فرهنگ</Link><Link href="/cafe/culture#memory-wall" className="world-soft-link">دیوار خاطرات</Link></div></aside>
+    <aside className="world-invitation" aria-labelledby="world-invitation-title"><h2 id="world-invitation-title">بعد از خواندن، بخشی از این دنیا شو</h2><p>برداشتت از یک کتاب را بنویس یا عکسی به یادگار روی دیوار بگذار.</p><div><Link href="/culture" className="world-filled-link">کتاب و فرهنگ</Link><Link href="/culture#memory-wall" className="world-soft-link">دیوار خاطرات</Link></div></aside>
   </section>
 }
