@@ -23,7 +23,7 @@ export async function pageMetadata(pageKey, extra = {}) {
   const url = `${site}${page.path}`;
   const ogImage = image
     ? (image.startsWith('http') ? image : `${site}${image}`)
-    : `${site}/hero-cinema-bg.png`;
+    : `${site}/hero-cinema-bg.jpg`;
   const verificationTitle = site === 'https://bardashtt.ir.bardashtt.com';
 
   return {

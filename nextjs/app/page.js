@@ -20,6 +20,9 @@ export default async function HomePage() {
   const storyImage = t('home.story.image');
   return (
     <PageLayout>
+      {/* تصویر اول هدر در استایل درون‌خطی می‌نشیند و مرورگر تا اجرای جاوااسکریپت آن را
+          نمی‌بیند؛ پیش‌بارگذاری باعث می‌شود تصویر اصلی صفحه زودتر دریافت شود. */}
+      {heroImages[0] ? <link rel="preload" as="image" href={heroImages[0]} fetchPriority="high" /> : null}
       {/* Hero */}
       <section id="hero" className="home-hero">
         <HomeHeroBg images={heroImages} />

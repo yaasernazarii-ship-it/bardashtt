@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 // روی همهٔ عکس‌ها یک لایهٔ تیرهٔ ثابت (scrim) قرار می‌گیرد تا متن روی هدر خوانا بماند.
 export default function HomeHeroBg({ images = [] }) {
   const pics = (images || []).filter(Boolean);
-  const slides = pics.length ? pics : ['/hero-cinema-bg.png'];
+  const slides = pics.length ? pics : ['/hero-cinema-bg.webp'];
   const [idx, setIdx] = useState(0);
   const multi = slides.length > 1;
 

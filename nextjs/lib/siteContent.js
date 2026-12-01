@@ -24,7 +24,7 @@ export const CONTENT_GROUPS = [
       { key: 'home.hero.featuredImage', label: 'تصویر اول هدر صفحهٔ اصلی (پیش از اسلایدها؛ خالی = نمایش داده نشود)', type: 'image', default: '/home-acting-workshop.jpg' },
       { key: 'home.story.image', label: 'داستان ما — تصویر تمرین بازیگری', type: 'image', default: '/home-acting-workshop.jpg' },
       { key: 'home.story.imageAlt', label: 'داستان ما — توضیح تصویر', type: 'text', default: 'تمرین گروهی بازیگری در خانه برداشت' },
-      { key: 'home.hero.bgImage', label: 'عکس پس‌زمینهٔ هدر صفحهٔ اصلی', type: 'image', default: '/hero-cinema-bg.png' },
+      { key: 'home.hero.bgImage', label: 'عکس پس‌زمینهٔ هدر صفحهٔ اصلی', type: 'image', default: '/hero-cinema-bg.webp' },
       { key: 'home.hero.slides', label: 'اسلایدهای هدر صفحهٔ اصلی (چند عکس — افزودن/حذف/جابه‌جایی؛ اگر خالی باشد همان عکس پس‌زمینهٔ بالا نشان داده می‌شود)', type: 'images', default: '' },
       { key: 'home.hero.eyebrow', label: 'برچسب بالای عنوان', type: 'text', default: 'اولین آموزشگاه رایگان بازیگری سینما در ایران' },
       { key: 'home.hero.title', label: 'عنوان اصلی (شعار)', type: 'text', default: 'شاید این بار قصه زندگی تو باشد' },

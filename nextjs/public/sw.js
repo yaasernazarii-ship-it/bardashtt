@@ -1,4 +1,4 @@
-const CACHE = 'bardasht-pwa-v5';
+const CACHE = 'bardasht-pwa-v6';
 const OFFLINE_URL = '/offline.html';
 const STATIC_ASSETS = [
   OFFLINE_URL,
