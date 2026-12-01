@@ -49,28 +49,35 @@ export default async function sitemap() {
   const now = new Date();
   const baseUrl = await siteUrl();
 
-  // محتوای پویا که ادمین از پنل می‌سازد؛ خودکار وارد نقشهٔ سایت می‌شود تا گوگل تازه‌ها را زود کشف کند.
-  const [blogPosts, newsPosts, srPosts, courses] = await Promise.all([
-    livePosts('blog', { take: 1000 }),
-    livePosts('news', { take: 1000 }),
-    prisma.post.findMany({
-      where: {
-        section: { in: SR_SECTIONS },
-        published: true,
-        OR: [{ publishAt: null }, { publishAt: { lte: now } }],
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 1000,
-    }),
-    liveCourses(),
-  ]);
-
   const staticEntries = staticRoutes.map((route) => ({
     url: `${baseUrl}${route}`,
     lastModified: now,
     changeFrequency: route === '' ? 'weekly' : 'monthly',
     priority: route === '' ? 1 : 0.75,
   }));
+
+  // محتوای پویا که ادمین از پنل می‌سازد؛ خودکار وارد نقشهٔ سایت می‌شود تا گوگل تازه‌ها را زود کشف کند.
+  // اگر دیتابیس لحظه‌ای پاسخ نداد، نقشهٔ سایت نباید ۵۰۰ بدهد؛ سرچ‌کنسول آن را
+  // «Sitemap could not be read» گزارش می‌کند. در این حالت فقط صفحات ثابت برگردانده می‌شوند.
+  let blogPosts, newsPosts, srPosts, courses;
+  try {
+    [blogPosts, newsPosts, srPosts, courses] = await Promise.all([
+      livePosts('blog', { take: 1000 }),
+      livePosts('news', { take: 1000 }),
+      prisma.post.findMany({
+        where: {
+          section: { in: SR_SECTIONS },
+          published: true,
+          OR: [{ publishAt: null }, { publishAt: { lte: now } }],
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 1000,
+      }),
+      liveCourses(),
+    ]);
+  } catch {
+    return staticEntries;
+  }
 
   // مطلبی که فقط لینک به سایت منبع است صفحهٔ داخلیِ قابل‌ایندکس ندارد و وارد نقشهٔ سایت نمی‌شود.
   const dynamicEntries = [
