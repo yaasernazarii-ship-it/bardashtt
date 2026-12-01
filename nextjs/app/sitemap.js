@@ -15,6 +15,7 @@ const staticRoutes = [
   '',
   '/about',
   '/cinema-pars',
+  '/cafe',
   '/khane-bardasht',
   '/yaser-nazari',
   '/metod-panj-soal',
