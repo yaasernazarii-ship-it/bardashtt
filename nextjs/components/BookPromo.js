@@ -6,7 +6,9 @@ import { usePathname } from 'next/navigation';
 import Icon from './Icon';
 
 // مسیرهایی که پنجرهٔ پیشنهاد در آن‌ها مزاحم است یا معنا ندارد.
-const SKIP_PREFIXES = ['/dashboard', '/auth', '/panel', '/register', '/payment', '/profile', '/social-responsibility'];
+// /f/ صفحهٔ فرم عمومی است؛ باز شدن پنجرهٔ تبلیغ وسط پر کردن فرم ثبت‌نام، هم مزاحم
+// است و هم یک درخواست اضافه به صفحه‌ای اضافه می‌کند که باید سبک بماند.
+const SKIP_PREFIXES = ['/f/', '/dashboard', '/auth', '/panel', '/register', '/payment', '/profile', '/social-responsibility'];
 const UNTIL_KEY = 'bookPromo.hiddenUntil';
 const SHOWN_KEY = 'bookPromo.shownThisVisit';
 
