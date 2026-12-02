@@ -1,4 +1,4 @@
-const CACHE = 'bardasht-pwa-v6';
+const CACHE = 'bardasht-pwa-v7';
 const OFFLINE_URL = '/offline.html';
 const STATIC_ASSETS = [
   OFFLINE_URL,
@@ -8,8 +8,39 @@ const STATIC_ASSETS = [
   '/pwa-maskable-512.png',
 ];
 
+// صفحهٔ جانشین وقتی نه شبکه پاسخ می‌دهد و نه نسخهٔ آفلاین در کش هست.
+// بدون این، respondWith(undefined) مرورگر را با خطای بارگذاری سایت روبه‌رو می‌کند.
+function fallbackPage() {
+  return new Response(
+    '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">'
+    + '<meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<title>اتصال برقرار نشد</title>'
+    + '<body style="font-family:Tahoma,sans-serif;background:#121212;color:#f5f0e6;display:flex;'
+    + 'align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center;padding:24px">'
+    + '<div><h1 style="color:#f0c82f;font-size:1.3rem">اتصال برقرار نشد</h1>'
+    + '<p>اینترنت را بررسی کنید و دوباره تلاش کنید.</p>'
+    + '<p><a href="" style="color:#f0c82f">تلاش دوباره</a></p></div></body></html>',
+    { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+  );
+}
+
+// ناوبری هرگز نباید به خطای مرورگر برسد: اول شبکه، بعد صفحهٔ آفلاین کش‌شده، در نهایت صفحهٔ جانشین.
+async function navigateFallback(request) {
+  try {
+    return await fetch(request, { cache: 'no-store' });
+  } catch {
+    const cached = await caches.match(OFFLINE_URL).catch(() => undefined);
+    return cached || fallbackPage();
+  }
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(STATIC_ASSETS)));
+  // هر فایل جدا ذخیره می‌شود؛ شکست یک فایل نباید کل نصب و کش را از کار بیندازد.
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => Promise.all(
+      STATIC_ASSETS.map((asset) => cache.add(asset).catch(() => undefined)),
+    )),
+  );
   self.skipWaiting();
 });
 
@@ -35,6 +66,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // صفحهٔ فرم عمومی با لینک مستقیم به اشتراک گذاشته می‌شود و باید در هر شرایطی
+  // با مرورگر خود کاربر باز شود؛ سرویس‌ورکر هیچ لایه‌ای روی آن نمی‌گذارد.
+  if (url.pathname.startsWith('/f/')) return;
+
   // پاسخ‌های شخصی، API و احراز هویت هرگز کش نمی‌شوند تا اطلاعات کاربران با هم مخلوط نشود.
   if (
     url.pathname.startsWith('/api/')
@@ -42,14 +77,12 @@ self.addEventListener('fetch', (event) => {
     || url.pathname.startsWith('/auth')
     || url.pathname.startsWith('/panel')
   ) {
-    if (request.mode === 'navigate') {
-      event.respondWith(fetch(request, { cache: 'no-store' }).catch(() => caches.match(OFFLINE_URL)));
-    }
+    if (request.mode === 'navigate') event.respondWith(navigateFallback(request));
     return;
   }
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request, { cache: 'no-store' }).catch(() => caches.match(OFFLINE_URL)));
+    event.respondWith(navigateFallback(request));
     return;
   }
 
