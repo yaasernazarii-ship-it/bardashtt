@@ -1,12 +1,19 @@
 'use client';
 
 import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 
 const RELOAD_KEY = 'pwa-controller-reloaded';
 
 export default function PwaRegistration() {
+  const pathname = usePathname();
+
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return undefined;
+    // صفحهٔ فرم عمومی با لینک مستقیم در مرورگر داخلی پیام‌رسان‌ها باز می‌شود.
+    // ثبت سرویس‌ورکر در WebView می‌تواند معطل بماند یا نصب نیمه‌کاره بماند و
+    // صفحه را در وضعیت خراب نگه دارد؛ این صفحه به سرویس‌ورکر هیچ نیازی ندارد.
+    if (pathname && pathname.startsWith('/f/')) return undefined;
 
     let registration;
     let reloading = false;
@@ -61,7 +68,7 @@ export default function PwaRegistration() {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pageshow', update);
     };
-  }, []);
+  }, [pathname]);
 
   return null;
 }
