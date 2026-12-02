@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Icon from './Icon';
+import { shareOrigin } from '@/lib/shareOrigin';
 
 const STATUS_LABEL = { draft: 'پیش‌نویس', published: 'منتشرشده', closed: 'بسته' };
 const dateFmt = new Intl.DateTimeFormat('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -17,7 +18,7 @@ export default function AdminForms({ initialForms = [] }) {
   const [copied, setCopied] = useState('');
   const [origin, setOrigin] = useState('');
 
-  useEffect(() => { setOrigin(window.location.origin); }, []);
+  useEffect(() => { setOrigin(shareOrigin()); }, []);
 
   async function load() {
     setLoading(true);

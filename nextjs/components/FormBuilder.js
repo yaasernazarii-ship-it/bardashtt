@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Icon from './Icon';
+import { shareOrigin } from '@/lib/shareOrigin';
 
 const FIELD_TYPES = [
   { type: 'text', label: 'متن کوتاه' },
@@ -37,7 +38,7 @@ export default function FormBuilder({ id, initial = null }) {
   const [copied, setCopied] = useState(false);
   const [origin, setOrigin] = useState('');
 
-  useEffect(() => { setOrigin(window.location.origin); }, []);
+  useEffect(() => { setOrigin(shareOrigin()); }, []);
 
   // فرم از سرور آمده؛ فقط اگر نبود یک بار از API می‌خوانیم.
   useEffect(() => {
