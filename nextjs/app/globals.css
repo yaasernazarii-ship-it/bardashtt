@@ -3622,7 +3622,17 @@ div.admin-stat { cursor: default; }
 
 /* ── PUBLIC FORM ───────────────────────── */
 /* فقط خودِ فرم زیباتر شده؛ چیدمان صفحه همان کارت سادهٔ وسط‌چین قبلی است. */
-.pf-page { padding: clamp(28px, 6vw, 72px) 16px; background: var(--surface); min-height: 60vh; }
+/* پوستهٔ سبک صفحهٔ فرم: بدون نوار منو، فوتر کامل و اجزای شناور سایت. */
+.pf-shell { min-height: 100vh; display: flex; flex-direction: column; background: var(--surface); }
+.pf-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 18px; background: #121212; border-bottom: 1px solid rgba(255,215,0,.18);
+}
+.pf-bar__brand { color: #f0c82f; font-weight: 800; font-size: .95rem; text-decoration: none; }
+.pf-bar__call { color: rgba(255,255,255,.82); font-size: .85rem; text-decoration: none; }
+.pf-foot { padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px)); text-align: center; }
+.pf-foot p { margin: 0; color: var(--muted); font-size: .74rem; line-height: 1.8; }
+.pf-page { flex: 1; padding: clamp(28px, 6vw, 72px) 16px; background: var(--surface); min-height: 60vh; }
 .pf-card {
   max-width: 640px; margin: 0 auto;
   background: #fff;

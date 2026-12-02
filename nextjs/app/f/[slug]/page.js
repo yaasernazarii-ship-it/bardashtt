@@ -1,5 +1,4 @@
 import { notFound } from 'next/navigation';
-import PageLayout from '@/components/PageLayout';
 import PublicForm from '@/components/PublicForm';
 import { prisma } from '@/lib/prisma';
 import { siteUrl } from '@/lib/siteUrl';
@@ -41,6 +40,10 @@ export async function generateMetadata({ params }) {
   };
 }
 
+// صفحهٔ فرم عمومی عمداً پوستهٔ کامل سایت (نوار منو، فوتر، چت پشتیبانی و دکمه‌های
+// شناور) را ندارد. این صفحه با لینک مستقیم و بیشتر داخل مرورگر خودِ پیام‌رسان‌ها
+// باز می‌شود؛ هر جزء اضافه یعنی جاوااسکریپت بیشتر و احتمال بیشتر شکست در WebView.
+// فقط فرم و یک هدر/فوتر ساده می‌ماند.
 export default async function PublicFormPage({ params }) {
   const { slug } = await params;
   const form = await prisma.form.findUnique({
@@ -53,8 +56,13 @@ export default async function PublicFormPage({ params }) {
   const fields = Array.isArray(form.fields) ? form.fields : [];
 
   return (
-    <PageLayout>
-      <div className="pf-page">
+    <div className="pf-shell">
+      <header className="pf-bar">
+        <a href="/" className="pf-bar__brand">خانواده برداشت</a>
+        <a href="tel:02191090934" className="pf-bar__call" dir="ltr">021-91090934</a>
+      </header>
+
+      <main className="pf-page">
         <div className="pf-card">
           <header className="pf-head">
             <span className="pf-head__badge">فرم آنلاین</span>
@@ -77,7 +85,11 @@ export default async function PublicFormPage({ params }) {
             <p className="pf-notice">{form.status === 'closed' ? 'این فرم بسته شده است و پاسخ جدید نمی‌پذیرد.' : 'این فرم هنوز منتشر نشده است.'}</p>
           )}
         </div>
-      </div>
-    </PageLayout>
+      </main>
+
+      <footer className="pf-foot">
+        <p>خانواده برداشت — آموزش رایگان بازیگری سینما</p>
+      </footer>
+    </div>
   );
 }
