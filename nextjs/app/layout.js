@@ -63,11 +63,11 @@ export default async function RootLayout({ children }) {
         <script
           type="text/javascript"
           dangerouslySetInnerHTML={{
-            // روی صفحهٔ فرم عمومی هیچ درخواستی به دامنهٔ بیرونی زده نمی‌شود: این صفحه با
-            // لینک مستقیم در مرورگرهای داخلی پیام‌رسان‌ها باز می‌شود و دامنه‌های مسدود یا
-            // کند می‌توانند بارگذاری کل صفحه را ناموفق نشان دهند. آمارگیری هم روی صفحه‌ای
-            // که اطلاعات شخصی می‌گیرد لازم نیست.
-            __html: `if(!location.pathname.startsWith('/f/')){(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window, document, "clarity", "script", "yvrnu6oby8");}`,
+            // آمارگیری فقط بعد از کامل‌شدن بارگذاری و با تأخیر اجرا می‌شود. دامنهٔ
+            // clarity.ms در ایران کند یا مسدود است و در مرورگرهای داخلی پیام‌رسان‌ها
+            // درخواست معلق به آن می‌تواند صفحه را نیمه‌کاره نشان دهد؛ پس هیچ‌وقت در
+            // مسیر نمایش صفحه قرار نمی‌گیرد. روی صفحهٔ فرم عمومی هم اجرا نمی‌شود.
+            __html: `(function(){function go(){if(location.pathname.startsWith('/f/'))return;var u=navigator.userAgent;if(/Instagram|FBAN|FBAV|\\\\bwv\\\\)/.test(u))return;var c=window,l=document,a='clarity',r='script',i='yvrnu6oby8';c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};var t=l.createElement(r);t.async=1;t.src='https://www.clarity.ms/tag/'+i;var y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);}if(document.readyState==='complete'){setTimeout(go,1200);}else{window.addEventListener('load',function(){setTimeout(go,1200);});}})();`,
           }}
         />
         <script

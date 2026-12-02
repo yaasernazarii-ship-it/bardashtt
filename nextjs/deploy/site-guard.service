@@ -1,0 +1,7 @@
+[Unit]
+Description=Bardasht site guard: app health and DNS IP match
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/site-guard.sh
