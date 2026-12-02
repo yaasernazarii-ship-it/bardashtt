@@ -83,11 +83,43 @@ const nextConfig = {
         source: '/(.*)',
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'X-Frame-Options', value: 'DENY' },
+          // قاب‌شدن فقط با frame-ancestors کنترل می‌شود؛ X-Frame-Options در حالت
+          // سراسری ست نمی‌شود تا صفحهٔ فرم بتواند قواعد خودش را داشته باشد و
+          // مرورگرهای قدیمی‌تر WebView هم دچار تناقض دو هدر نشوند.
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
           { key: 'X-XSS-Protection', value: '1; mode=block' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+        ],
+      },
+      {
+        // صفحهٔ فرم عمومی فقط یک فرم عمومی است و باید در مرورگر داخلی اینستاگرام و
+        // فیس‌بوک باز شود؛ پس قاب‌شدن از سوی همان دو دامنه مجاز است.
+        source: '/f/:slug*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: "frame-ancestors 'self' https://*.instagram.com https://*.facebook.com https://*.facebook.net",
+          },
+        ],
+      },
+      {
+        // صفحهٔ آزمون دسترسی هم برای عیب‌یابی باید در همان مرورگرها باز شود.
+        source: '/check.html',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: "frame-ancestors 'self' https://*.instagram.com https://*.facebook.com https://*.facebook.net",
+          },
+        ],
+      },
+      {
+        // بخش‌های حساس هرگز نباید در هیچ قابی باز شوند.
+        source: '/(dashboard|panel|auth|api)/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
         ],
       },
     ];
