@@ -511,6 +511,7 @@ model Post {
   audioUrl    String? // نشانی فایل صوتی (آپلودی یا URL) — برای مطالبِ صوتی
   published   Boolean   @default(true)
   publishAt   DateTime? // زمان انتشار زمان‌بندی‌شده؛ خالی یعنی فوری
+  baleAnnouncedAt DateTime? // زمان انتشار خبر در کانال بله؛ خالی یعنی هنوز نرفته
   createdById String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt

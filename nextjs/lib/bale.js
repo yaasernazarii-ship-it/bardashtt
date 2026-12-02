@@ -35,3 +35,22 @@ export async function sendDocument(buffer, filename, caption, contentType = 'app
   const res = await fetch(`${API_BASE}/bot${token}/sendDocument`, { method: 'POST', body: form });
   return res.json().catch(() => ({ ok: false }));
 }
+
+// کانال عمومی سایت. جدا از BALE_CHAT_ID (چت خصوصیِ گزارش‌های داخلی) نگه داشته می‌شود
+// تا اطلاعات شخصی متقاضیان هرگز در کانال منتشر نشود.
+export function channelId() {
+  return (process.env.BALE_CHANNEL_ID || '@bardasht_family').trim();
+}
+
+// ارسال پیام به کانال عمومی. فقط برای اطلاعیه‌های عمومی مثل خبر تازه.
+export async function sendToChannel(text) {
+  const token = process.env.BALE_BOT_TOKEN;
+  const chatId = channelId();
+  if (!token || !chatId) return { ok: false, error: 'BALE channel not configured' };
+  const res = await fetch(`${API_BASE}/bot${token}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: false }),
+  });
+  return res.json().catch(() => ({ ok: false }));
+}

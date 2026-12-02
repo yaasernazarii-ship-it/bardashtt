@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the Bale news announcer every 10 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=10min
+Unit=announce-news.service
+
+[Install]
+WantedBy=timers.target
