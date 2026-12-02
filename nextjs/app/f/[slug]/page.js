@@ -12,10 +12,29 @@ export async function generateMetadata({ params }) {
   const site = await siteUrl();
   const form = await prisma.form.findUnique({ where: { slug }, select: { title: true, description: true, status: true } }).catch(() => null);
   if (!form) return { title: 'فرم پیدا نشد', robots: { index: false, follow: false } };
+  const url = `${site}/f/${slug}`;
+  const description = form.description || 'فرم آنلاین خانواده برداشت';
   return {
     title: form.title,
-    description: form.description || undefined,
-    alternates: { canonical: `${site}/f/${slug}` },
+    description,
+    alternates: { canonical: url },
+    // پیش‌نمایش لینک در اینستاگرام و پیام‌رسان‌ها از همین تگ‌ها ساخته می‌شود. پیش از
+    // این، صفحه og:url و og:image نداشت و پیش‌نمایش لینکِ منتشرشده ناقص می‌ماند.
+    openGraph: {
+      type: 'website',
+      url,
+      title: form.title,
+      description,
+      siteName: 'خانواده برداشت',
+      locale: 'fa_IR',
+      images: [{ url: `${site}/pwa-512.png`, width: 512, height: 512, alt: 'خانواده برداشت' }],
+    },
+    twitter: {
+      card: 'summary',
+      title: form.title,
+      description,
+      images: [`${site}/pwa-512.png`],
+    },
     // فرم‌ها با لینک مستقیم به اشتراک گذاشته می‌شوند و ممکن است دادهٔ شخصی جمع کنند؛
     // عمداً از ایندکس گوگل بیرون می‌مانند.
     robots: { index: false, follow: false },

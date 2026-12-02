@@ -18,9 +18,13 @@ export default function PwaRegistration() {
     };
 
     const reloadForUpdate = () => {
-      if (reloading || sessionStorage.getItem(RELOAD_KEY) === '1') return;
+      // در برخی WebViewها (مرورگر داخلی پیام‌رسان‌ها) دسترسی به حافظهٔ نشست مسدود
+      // است و استثنا پرتاب می‌کند؛ این نباید به خطای صفحه تبدیل شود.
+      let seen = false;
+      try { seen = sessionStorage.getItem(RELOAD_KEY) === '1'; } catch { seen = true; }
+      if (reloading || seen) return;
       reloading = true;
-      sessionStorage.setItem(RELOAD_KEY, '1');
+      try { sessionStorage.setItem(RELOAD_KEY, '1'); } catch { /* بی‌اهمیت */ }
       window.location.reload();
     };
 
@@ -44,7 +48,7 @@ export default function PwaRegistration() {
       .register('/sw.js', { scope: '/', updateViaCache: 'none' })
       .then((value) => {
         registration = value;
-        sessionStorage.removeItem(RELOAD_KEY);
+        try { sessionStorage.removeItem(RELOAD_KEY); } catch { /* بی‌اهمیت */ }
         return registration.update();
       })
       .catch(() => {});
