@@ -1,0 +1,2 @@
+import type { MetadataRoute } from 'next'
+export default function manifest(): MetadataRoute.Manifest { return { name: 'کافه کتاب برداشت', short_name: 'برداشت', description: 'کافه کتاب برداشت در ساری', start_url: '/cafe', display: 'standalone', background_color: '#f5efe4', theme_color: '#783e2d', lang: 'fa', dir: 'rtl', icons: [{ src: '/cafe/images/bardasht-logo.jpeg', sizes: '750x750', type: 'image/jpeg' }] } }
