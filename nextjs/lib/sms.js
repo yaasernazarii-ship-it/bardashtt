@@ -52,10 +52,45 @@ export async function sendGroupNotificationSms(mobile, link) {
   return sendTemplateSms(mobile, templateId, [{ name: paramName, value: String(link) }]);
 }
 
-// ارسال یک پیامک متنی به یک شماره. هرگز throw نمی‌کند؛ نتیجه را برمی‌گرداند.
+// اپراتورهای ایران پیامکی را که گیومهٔ فارسی (« ») و چند کاراکتر تایپوگرافی دیگر
+// دارد تحویل نمی‌دهند و پیام فقط در صف سرویس می‌ماند (بررسی‌شده روی خط
+// 30002108027171: متن ساده رسید، متن با « » نرسید). قبل از ارسال، کاراکترها به
+// شکل ساده و استاندارد درمی‌آیند؛ نیم‌فاصله دست‌نخورده می‌ماند چون مشکلی ندارد.
+export function sanitizeSmsText(input) {
+  return String(input || '')
+    .replace(/[\u00AB\u00BB\u201C\u201D\u2033]/g, '"')
+    .replace(/[\u2018\u2019\u201B]/g, "'")
+    .replace(/[\u2013\u2014\u2212]/g, '-')
+    .replace(/[\u00A0\u2007\u202F]/g, ' ')
+    // نشانه‌های جهت متن (LRM/RLM و کنترل‌های جهت‌دهی) در پیامک دیده نمی‌شوند و
+    // بعضی درگاه‌ها را حساس می‌کنند.
+    .replace(/[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069]/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+// وضعیت تحویل یک پیام: null یعنی هنوز در صف، 1 یعنی به گوشی رسیده.
+// برای پیگیری شکست‌هایی مثل کاراکتر نامعتبر استفاده می‌شود؛ هرگز throw نمی‌کند.
+export async function smsDeliveryState(messageId) {
+  if (!process.env.SMS_IR_API_KEY || !messageId) return null;
+  try {
+    const res = await fetch(`https://api.sms.ir/v1/send/${messageId}`, {
+      headers: { Accept: 'application/json', 'x-api-key': process.env.SMS_IR_API_KEY },
+      signal: AbortSignal.timeout(12000),
+    });
+    const data = await res.json().catch(() => null);
+    return data?.data?.deliveryState ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// ارسال یک پیامک متنی به یک شماره. هرگز throw نمی‌ک؛ نتیجه را برمی‌گرداند.
 export async function sendTextSms(mobile, text) {
   if (!isTextSmsConfigured()) return { delivered: false, reason: 'not_configured' };
-  const body = String(text || '').trim();
+  const body = sanitizeSmsText(text);
   if (!mobile || !body) return { delivered: false, reason: 'empty' };
 
   try {
@@ -76,7 +111,7 @@ export async function sendTextSms(mobile, text) {
 
     const data = await res.json().catch(() => null);
     if (res.ok && data && data.status === 1) {
-      return { delivered: true, packId: data.data?.packId };
+      return { delivered: true, packId: data.data?.packId, messageId: data.data?.messageIds?.[0] };
     }
     return { delivered: false, reason: 'provider_error', detail: data?.message || res.status };
   } catch (err) {

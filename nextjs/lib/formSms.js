@@ -54,7 +54,7 @@ export async function sendFormSms({ kind = 'submitted', phone, name, form, amoun
     const result = await sendTextSms(mobile, text);
     if (result.delivered) {
       // یک خط کوتاه برای پیگیری: مشخص است کدام فرم و چه زمانی پیامک رفت.
-      console.log('form sms sent:', kind, mobile.slice(-4).padStart(7, '*'), `(${text.length} chars)`);
+      console.log('form sms sent:', kind, mobile.slice(-4).padStart(7, '*'), `(${text.length} chars)`, `id=${result.messageId || '-'}`);
     } else {
       console.error('form sms failed:', result.reason, result.detail || '');
     }
