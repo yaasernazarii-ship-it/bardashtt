@@ -1257,6 +1257,7 @@ model Form {
   notifyBale  Boolean  @default(true)
   posterImage String? // پوستر/تصویر بالای فرم عمومی (آپلودشده یا نشانی https)
   smsToRespondent Boolean @default(false) // پس از ثبت، پیامک تأیید به شمارهٔ پاسخ‌دهنده برود
+  smsWorkshop String? // نام ورکشاپ برای پارامتر WORKSHOP در قالب پیامک؛ خالی = عنوان فرم
   // ثبت‌نام پرداخت‌دار (مثلاً شهریهٔ ورکشاپ): پس از تکمیل فرم، کاربر به درگاه می‌رود.
   paymentEnabled  Boolean @default(false)
   paymentAmount   Int? // مبلغ به تومان

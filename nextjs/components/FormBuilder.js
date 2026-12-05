@@ -115,6 +115,7 @@ export default function FormBuilder({ id, initial = null }) {
       notifyBale: form.notifyBale,
       posterImage: form.posterImage || '',
       smsToRespondent: Boolean(form.smsToRespondent),
+      smsWorkshop: form.smsWorkshop || '',
       paymentEnabled: Boolean(form.paymentEnabled),
       paymentAmount: form.paymentAmount || '',
       paymentTitle: form.paymentTitle || '',
@@ -245,6 +246,17 @@ export default function FormBuilder({ id, initial = null }) {
               <p className="fb-alert" role="alert">
                 فرم فیلد «شمارهٔ تماس» ندارد؛ بدون آن پیامکی ارسال نمی‌شود. یکی اضافه کنید.
               </p>
+            ) : null}
+            {form.smsToRespondent ? (
+              <label className="fb-field">
+                <span>نام ورکشاپ در متن پیامک (خالی = عنوان همین فرم)</span>
+                <input
+                  value={form.smsWorkshop || ''}
+                  onChange={(e) => set('smsWorkshop', e.target.value)}
+                  placeholder="ورکشاپ بازیگری"
+                  maxLength={120}
+                />
+              </label>
             ) : null}
             {form.smsToRespondent && fields.some((f) => f.type === 'tel') ? (
               <p className="fb-help">متن پیامک را در پنل ← «متن‌های سایت» ← «پیامک تأیید فرم‌ها» می‌توانید عوض کنید.</p>

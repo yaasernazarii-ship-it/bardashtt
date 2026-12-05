@@ -35,6 +35,7 @@ export async function GET(_request, { params }) {
       notifyBale: form.notifyBale,
       posterImage: form.posterImage,
       smsToRespondent: form.smsToRespondent,
+      smsWorkshop: form.smsWorkshop,
       paymentEnabled: form.paymentEnabled,
       paymentAmount: form.paymentAmount,
       paymentTitle: form.paymentTitle,
@@ -87,6 +88,7 @@ export async function PUT(request, { params }) {
         notifyBale: body?.notifyBale !== false,
         posterImage: sanitizeImageUrl(body?.posterImage),
         smsToRespondent: body?.smsToRespondent === true,
+        smsWorkshop: String(body?.smsWorkshop ?? '').trim().slice(0, 120) || null,
         ...payment,
       },
     });

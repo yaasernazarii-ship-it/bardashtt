@@ -31,7 +31,7 @@ function fillTemplate(template, vars) {
  * @param {'submitted'|'paid'} kind نوع پیام: ثبت فرم یا پرداخت موفق.
  * @returns {{ delivered: boolean, reason?: string }}
  */
-export async function sendFormSms({ kind = 'submitted', phone, name, form, amount, refId }) {
+export async function sendFormSms({ kind = 'submitted', phone, name, form, workshop, amount, refId }) {
   try {
     if (!isTextSmsConfigured()) return { delivered: false, reason: 'not_configured' };
 
@@ -44,6 +44,8 @@ export async function sendFormSms({ kind = 'submitted', phone, name, form, amoun
     }
 
     const person = String(name || '').trim() || 'دوست';
+    // نام ورکشاپ: مقدار اختصاصی فرم، وگرنه عنوان فرم. متن آزاد هم از همین استفاده می‌کند.
+    const workshopText = String(workshop || '').trim() || String(form || 'ورکشاپ').trim();
 
     // مسیر ترجیحی: قالب مصوب پنل SMS.IR. متنِ قالب از پیش تأیید شده است، پس
     // اپراتور آن را مثل پیامک تبلیغاتی فیلتر نمی‌کند و تحویل‌پذیری‌اش بالاتر است.
@@ -55,7 +57,12 @@ export async function sendFormSms({ kind = 'submitted', phone, name, form, amoun
 
     let result;
     if (/^\d{4,10}$/.test(templateId)) {
-      result = await sendTemplateSms(mobile, templateId, [{ name: 'FULLNAME', value: person }]);
+      // قالب «ثبت نام ورکشاپ» دو پارامتر دارد؛ اگر قالبی فقط FULLNAME داشته باشد،
+      // فرستادن پارامتر اضافه مشکلی ایجاد نمی‌کند و سرویس آن را نادیده می‌گیرد.
+      result = await sendTemplateSms(mobile, templateId, [
+        { name: 'FULLNAME', value: person },
+        { name: 'WORKSHOP', value: workshopText },
+      ]);
       if (result.delivered) {
         console.log('form sms sent:', kind, mobile.slice(-4).padStart(7, '*'), `template=${templateId}`, `id=${result.messageId || '-'}`);
         return result;
@@ -66,7 +73,7 @@ export async function sendFormSms({ kind = 'submitted', phone, name, form, amoun
 
     const text = fillTemplate(t(kind === 'paid' ? 'formSms.paid' : 'formSms.submitted'), {
       name: String(name || '').trim(),
-      form: String(form || 'فرم سایت').trim(),
+      form: workshopText,
       amount: amount ? money(amount) : '',
       refId: refId ? String(refId) : '',
     });

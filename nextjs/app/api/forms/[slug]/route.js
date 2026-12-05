@@ -31,7 +31,7 @@ export async function POST(request, { params }) {
     const form = await prisma.form.findUnique({
       where: { slug },
       select: {
-        id: true, title: true, status: true, fields: true, successText: true, notifyBale: true, smsToRespondent: true,
+        id: true, title: true, status: true, fields: true, successText: true, notifyBale: true, smsToRespondent: true, smsWorkshop: true,
         paymentEnabled: true, paymentAmount: true, paymentTitle: true, paymentOptional: true,
       },
     });
@@ -105,6 +105,7 @@ export async function POST(request, { params }) {
         phone: mobile,
         name: responseName(fields, data),
         form: form.title,
+        workshop: form.smsWorkshop,
       }).catch(() => {});
     }
 

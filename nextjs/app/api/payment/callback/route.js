@@ -39,7 +39,7 @@ export async function GET(request) {
     ? null
     : await prisma.formResponse.findFirst({
         where: { gatewayTrackId: trackId },
-        include: { form: { select: { title: true, slug: true, fields: true, smsToRespondent: true } } },
+        include: { form: { select: { title: true, slug: true, fields: true, smsToRespondent: true, smsWorkshop: true } } },
       });
   if (!payment && !order && !formResponse) return back('failed');
 
@@ -134,6 +134,7 @@ export async function GET(request) {
             phone: responseMobile(fields, data),
             name: responseName(fields, data),
             form: formResponse.form?.title,
+            workshop: formResponse.form?.smsWorkshop,
             amount: formResponse.paymentAmount,
             refId: v.refNumber,
           });
