@@ -512,6 +512,8 @@ model Post {
   published   Boolean   @default(true)
   publishAt   DateTime? // زمان انتشار زمان‌بندی‌شده؛ خالی یعنی فوری
   baleAnnouncedAt DateTime? // زمان انتشار خبر در کانال بله؛ خالی یعنی هنوز نرفته
+  eitaaAnnouncedAt DateTime? // زمان انتشار خبر در کانال ایتا؛ خالی یعنی هنوز نرفته
+  rubikaAnnouncedAt DateTime? // زمان انتشار خبر در کانال روبیکا؛ خالی یعنی هنوز نرفته
   createdById String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt

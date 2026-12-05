@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
-import { announcePendingNews } from '@/lib/baleChannelNews';
+import { announcePendingNews } from '@/lib/newsAnnouncer';
+import { activeChannels } from '@/lib/newsAnnouncer';
 
 // همان الگوی امنیتی صف پیامک: فقط با راز مشترک در هدر Authorization.
 function authorized(request) {
@@ -17,4 +18,12 @@ export async function POST(request) {
   }
   const result = await announcePendingNews();
   return Response.json({ ok: true, ...result });
+}
+
+// گزارش وضعیت بدون ارسال چیزی؛ برای بررسی «کدام کانال‌ها تنظیم شده‌اند».
+export async function GET(request) {
+  if (!authorized(request)) {
+    return Response.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+  }
+  return Response.json({ ok: true, channels: activeChannels() });
 }
