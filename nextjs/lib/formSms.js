@@ -1,7 +1,7 @@
 // پیامک تأیید پس از ثبت فرم سایت، به شماره‌ای که خودِ پاسخ‌دهنده وارد کرده است.
 // متن‌ها از «متن‌های سایت» خوانده می‌شوند تا مدیر بدون تغییر کد ویرایششان کند.
 // مثل پیامک خرید، هرگز خطا را به بالادست پرتاب نمی‌کند تا ثبت فرم و پرداخت مختل نشوند.
-import { sendTextSms, isTextSmsConfigured } from './sms';
+import { sendTextSms, sendTemplateSms, isTextSmsConfigured } from './sms';
 import { loadContent } from './siteContent';
 import { normalizePhone } from './auth';
 
@@ -43,6 +43,27 @@ export async function sendFormSms({ kind = 'submitted', phone, name, form, amoun
       return { delivered: false, reason: 'disabled' };
     }
 
+    const person = String(name || '').trim() || 'دوست';
+
+    // مسیر ترجیحی: قالب مصوب پنل SMS.IR. متنِ قالب از پیش تأیید شده است، پس
+    // اپراتور آن را مثل پیامک تبلیغاتی فیلتر نمی‌کند و تحویل‌پذیری‌اش بالاتر است.
+    // پیامک پرداخت (که مبلغ و کد پیگیری دارد) فقط اگر قالب جداگانه‌ای تنظیم شده باشد
+    // از قالب استفاده می‌کند؛ وگرنه با متن آزاد می‌رود.
+    const templateId = kind === 'paid'
+      ? String(t('formSms.paidTemplateId') || '').trim()
+      : String(t('formSms.templateId') || '').trim();
+
+    let result;
+    if (/^\d{4,10}$/.test(templateId)) {
+      result = await sendTemplateSms(mobile, templateId, [{ name: 'FULLNAME', value: person }]);
+      if (result.delivered) {
+        console.log('form sms sent:', kind, mobile.slice(-4).padStart(7, '*'), `template=${templateId}`, `id=${result.messageId || '-'}`);
+        return result;
+      }
+      // قالب رد شد (مثلاً موقتاً غیرفعال)؛ متن آزاد شانس دیگری دارد.
+      console.error('form sms template failed:', result.reason, result.detail || '');
+    }
+
     const text = fillTemplate(t(kind === 'paid' ? 'formSms.paid' : 'formSms.submitted'), {
       name: String(name || '').trim(),
       form: String(form || 'فرم سایت').trim(),
@@ -51,7 +72,7 @@ export async function sendFormSms({ kind = 'submitted', phone, name, form, amoun
     });
     if (!text) return { delivered: false, reason: 'empty_template' };
 
-    const result = await sendTextSms(mobile, text);
+    result = await sendTextSms(mobile, text);
     if (result.delivered) {
       // یک خط کوتاه برای پیگیری: مشخص است کدام فرم و چه زمانی پیامک رفت.
       console.log('form sms sent:', kind, mobile.slice(-4).padStart(7, '*'), `(${text.length} chars)`, `id=${result.messageId || '-'}`);

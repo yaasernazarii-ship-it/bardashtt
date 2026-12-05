@@ -15,7 +15,7 @@ export function isTextSmsConfigured() {
   return !!(process.env.SMS_IR_API_KEY && process.env.SMS_IR_LINE_NUMBER);
 }
 
-async function sendTemplateSms(mobile, templateId, parameters) {
+export async function sendTemplateSms(mobile, templateId, parameters) {
   if (!process.env.SMS_IR_API_KEY || !templateId) return { delivered: false, reason: 'not_configured' };
 
   try {
