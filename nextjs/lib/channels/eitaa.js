@@ -1,10 +1,12 @@
 // ارسال پیام و عکس به کانال ایتا از طریق API ایتایار.
-// دو حالت پشتیبانی می‌شود و از شکل توکن تشخیص داده می‌شود:
-//  - توکن برنامه (شامل «:») → مسیر /api/app/...
-//  - توکن پنل (بدون «:») → مسیر /api/{token}/...
-// در حالت پنل، ارسال فایل باید multipart باشد و متن در فیلد caption می‌رود.
+// دو مسیر متفاوت وجود دارد و شکل توکن همیشه قابل‌اعتماد نیست (توکن پنلِ ربات هم
+// دونقطه دارد)، پس ابتدا مسیر پنل امتحان می‌شود و اگر «token invalid» برگشت،
+// مسیر برنامه امتحان می‌شود:
+//  - مسیر پنل:   `POST /api/{token}/{method}` با body json
+//  - مسیر برنامه: `POST /api/app/{method}` با token در body و آپلود multipart
+// تایپ فایل در مسیر پنل با پسوند نام فایل تعیین می‌شود.
 const BASE = 'https://eitaayar.ir/api';
-const TIMEOUT = 25000;
+const TIMEOUT = 30000;
 
 function post(url, body, headers = { 'Content-Type': 'application/json' }) {
   return fetch(url, {
@@ -34,33 +36,55 @@ function result(res) {
   };
 }
 
+// توکن معتبر نیست => مسیر دیگر را امتحان کن (نه خطای واقعی ارسال).
+function invalidToken(res) {
+  return /token invalid/i.test(String(res.data?.description || ''));
+}
+
+async function viaPanel(token, body) {
+  return result(await post(`${BASE}/${token}/sendMessage`, JSON.stringify(body)));
+}
+
+async function viaApp(method, fields, file) {
+  const form = new FormData();
+  form.append('token', fields.token);
+  for (const [key, value] of Object.entries(fields)) {
+    if (key !== 'token') form.append(key, String(value));
+  }
+  if (file) form.append('file', new Blob([file.buffer], { type: file.contentType }), file.filename);
+  const res = await post(`${BASE}/app/${method}`, form, {});
+  return result(res);
+}
+
 export async function sendEitaaMessage(text) {
   const { token, chatId, ok } = eitaaConfig();
   if (!ok) return { ok: false, error: 'EITAA not configured' };
-  const url = token.includes(':') ? `${BASE}/app/sendMessage` : `${BASE}/${token}/sendMessage`;
-  const body = { token, chat_id: chatId, text };
-  return result(await post(url, JSON.stringify(body)));
+
+  const panel = await viaPanel(token, { chat_id: chatId, text });
+  if (panel.ok || !invalidToken(panel)) return panel;
+  return viaApp('sendMessage', { token, chat_id: chatId, text });
 }
 
 export async function sendEitaaPhoto(text, image) {
   const { token, chatId, ok } = eitaaConfig();
   if (!ok) return { ok: false, error: 'EITAA not configured' };
 
+  // مسیر پنل: فایل با multipart و متن در caption؛ نوع رسانه از پسوند فایل.
   const form = new FormData();
   form.append('chat_id', String(chatId));
   if (text) form.append('caption', text);
   form.append('file', new Blob([image.buffer], { type: image.contentType }), image.filename);
+  const panel = result(await post(`${BASE}/${token}/sendFile`, form, {}));
 
-  const url = token.includes(':') ? `${BASE}/app/sendPhoto` : `${BASE}/${token}/sendFile`;
-  if (token.includes(':')) form.append('token', token);
+  let out = panel;
+  if (!panel.ok && invalidToken(panel)) {
+    out = await viaApp('sendPhoto', { token, chat_id: chatId, caption: text }, image);
+  }
 
-  const res = await post(url, form, {});
-  const out = result(res);
-  // اگر ارسال عکس در این حالت پشتیبانی نشد، متن با همان ساختار قبلی ارسال می‌شود
-  // تا خبر از دست نرود و فقط تصویر کمتر شود.
+  // اگر ارسال عکس در دسترس نبود، متن می‌رود تا خبر از دست نرود.
   if (!out.ok) {
     const fallback = await sendEitaaMessage(text);
-    return { ...fallback, photoSkipped: true };
+    return { ...fallback, photoSkipped: true, photoError: out.error };
   }
   return out;
 }
