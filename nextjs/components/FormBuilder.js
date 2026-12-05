@@ -93,7 +93,8 @@ export default function FormBuilder({ id, initial = null }) {
     if (!file) return;
     setPosterBusy(true);
     setError('');
-    const data = await uploadFile(file);
+    // نسبت ثابت ۱۶:۹ برای پوستر، تا در صفحه و پیش‌نمایش لینک یکسان دیده شود.
+    const data = await uploadFile(file, { ratio: '16:9' });
     setPosterBusy(false);
     if (data.ok) set('posterImage', data.url);
     else setError(data.error || 'بارگذاری پوستر انجام نشد.');
@@ -214,7 +215,7 @@ export default function FormBuilder({ id, initial = null }) {
                   <button type="button" className="fb-btn fb-btn--ghost" onClick={() => set('posterImage', '')}>حذف پوستر</button>
                 </div>
               ) : (
-                <small className="fb-help">اگر خالی بماند، فرم بدون پوستر نمایش داده می‌شود. اندازهٔ پیشنهادی: ۱۲۰۰×۶۳۰ یا ۱۰۸۰×۱۳۵۰.</small>
+                <small className="fb-help">پوستر با نسبت ۱۶:۹ نمایش داده می‌شود (پیشنهاد: ۱۶۰۰×۹۰۰). عکس با نسبت دیگر از وسط برش می‌خورد.</small>
               )}
             </div>
             <div className="fb-grid2">
