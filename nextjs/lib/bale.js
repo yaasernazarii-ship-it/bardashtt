@@ -54,3 +54,17 @@ export async function sendToChannel(text) {
   });
   return res.json().catch(() => ({ ok: false }));
 }
+
+// ارسال عکس با متن به کانال: خبر همان‌طور که در سایت دیده می‌شود، با کاور.
+// فایل به‌صورت multipart آپلود می‌شود تا به درسترس‌بودن نشانی از سمت بله وابسته نباشد.
+export async function sendPhotoToChannel(buffer, filename, caption, contentType = 'image/jpeg') {
+  const token = process.env.BALE_BOT_TOKEN;
+  const chatId = channelId();
+  if (!token || !chatId) return { ok: false, error: 'BALE channel not configured' };
+  const form = new FormData();
+  form.append('chat_id', String(chatId));
+  if (caption) form.append('caption', caption);
+  form.append('photo', new Blob([buffer], { type: contentType }), filename);
+  const res = await fetch(`${API_BASE}/bot${token}/sendPhoto`, { method: 'POST', body: form });
+  return res.json().catch(() => ({ ok: false }));
+}

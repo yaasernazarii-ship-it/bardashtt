@@ -1,6 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { announcePendingNews } from '@/lib/newsAnnouncer';
-import { activeChannels } from '@/lib/newsAnnouncer';
+import { announcePendingNews, announceOne, activeChannels } from '@/lib/newsAnnouncer';
 
 // همان الگوی امنیتی صف پیامک: فقط با راز مشترک در هدر Authorization.
 function authorized(request) {
@@ -26,4 +25,22 @@ export async function GET(request) {
     return Response.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
   return Response.json({ ok: true, channels: activeChannels() });
+}
+
+// ارسال آزمایشی به کانال‌های خواسته‌شده (?channels=bale,eitaa و اختیاری ?post=<id>)
+// برای بررسی اتصال بدون انتظار برای خبر تازه. وضعیت «منتشرشده» را تغییر نمی‌دهد.
+export async function PUT(request) {
+  if (!authorized(request)) {
+    return Response.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+  }
+  const url = new URL(request.url);
+  const requested = (url.searchParams.get('channels') || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const keys = requested.length ? requested : activeChannels().map((c) => c.key);
+  const postId = url.searchParams.get('post') || undefined;
+
+  const result = await announceOne(keys, postId);
+  return Response.json(result, { status: result.ok ? 200 : 502 });
 }

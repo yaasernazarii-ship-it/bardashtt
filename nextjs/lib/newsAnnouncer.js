@@ -1,38 +1,50 @@
 import { prisma } from '@/lib/prisma';
-import { sendMessage as sendBaleMessage, sendToChannel as sendBaleChannel, channelId as baleChannelId } from '@/lib/bale';
-import { eitaaConfig, sendEitaaMessage } from '@/lib/channels/eitaa';
-import { rubikaConfig, sendRubikaMessage } from '@/lib/channels/rubika';
+import { sendMessage as sendBaleMessage, sendToChannel as sendBaleChannel, sendPhotoToChannel as sendBalePhoto, channelId as baleChannelId } from '@/lib/bale';
+import { eitaaConfig, sendEitaaMessage, sendEitaaPhoto } from '@/lib/channels/eitaa';
+import { rubikaConfig, sendRubikaMessage, sendRubikaPhoto } from '@/lib/channels/rubika';
+import { loadCoverImage } from '@/lib/channels/media';
 import { siteUrl } from '@/lib/siteUrl';
 
-// انتشار خبرهای تازهٔ سایت در همهٔ کانال‌های پیام‌رسان به‌صورت خودکار.
-// هر کانال فقط وقتی فعال است که توکن/شناسه‌اش در محیط تنظیم شده باشد؛ بقیه بی‌صدا
-// نادیده گرفته می‌شوند تا نبودِ یک پیام‌رسان مانع انتشار در بقیه نشود.
+// انتشار خبرهای تازهٔ سایت در همهٔ کانال‌های پیام‌رسان به‌صورت خودکار، با همان
+// کاور و متنی که در سایت دیده می‌شود. هر کانال فقط وقتی فعال است که توکن/شناسه‌اش
+// در محیط تنظیم شده باشد؛ نبودِ یک پیام‌رسان مانع بقیه نمی‌شود.
 // وضعیت انتشار هر کانال جدا ذخیره می‌شود، پس اگر مثلاً ایتا خطا بدهد، بله دوباره
 // پیام تکراری نمی‌گیرد و فقط کانال ناموفق در اجرای بعدی دوباره تلاش می‌کند.
 const LOOKBACK_DAYS = 14;
 const MAX_PER_RUN = 5;
+// محدودیت متن پیام پیام‌رسان‌ها (بله ۴۰۹۶ و روبیکا/ایتا نزدیک همین). متن بلندتر
+// با پیوند «متن کامل» کوتاه می‌شود تا ارسال رد نشود.
+const TEXT_LIMIT = 3800;
 
 const CHANNELS = [
   {
     key: 'bale',
     label: 'بله',
     field: 'baleAnnouncedAt',
+    // بله متن بلند را در کپشن عکس می‌پذیرد (تا ۴۰۹۶ کاراکتر).
+    captionLimit: 4000,
     enabled: () => Boolean(process.env.BALE_BOT_TOKEN && baleChannelId()),
-    send: (text) => sendBaleChannel(text),
+    sendText: (text) => sendBaleChannel(text),
+    sendPhoto: (text, image) => sendBalePhoto(image.buffer, image.filename, text, image.contentType),
   },
   {
     key: 'eitaa',
     label: 'ایتا',
     field: 'eitaaAnnouncedAt',
+    // کپشن فایل در ایتا کوتاه است؛ متن بلند در پیام جدا می‌رود.
+    captionLimit: 1000,
     enabled: () => eitaaConfig().ok,
-    send: (text) => sendEitaaMessage(text),
+    sendText: (text) => sendEitaaMessage(text),
+    sendPhoto: (text, image) => sendEitaaPhoto(text, image),
   },
   {
     key: 'rubika',
     label: 'روبیکا',
     field: 'rubikaAnnouncedAt',
+    captionLimit: 1000,
     enabled: () => rubikaConfig().ok,
-    send: (text) => sendRubikaMessage(text),
+    sendText: (text) => sendRubikaMessage(text),
+    sendPhoto: (text, image) => sendRubikaPhoto(text, image),
   },
 ];
 
@@ -41,13 +53,41 @@ export function activeChannels() {
   return CHANNELS.filter((c) => c.enabled()).map((c) => ({ key: c.key, label: c.label }));
 }
 
-function channelText(post, site) {
-  // مطلبی که از سایت دیگری برداشته شده، پیوندش هم به همان سایت می‌رود.
+// متن خبر مثل صفحهٔ سایت: تیتر، پاراگراف‌ها و تیترهای «## » بدون علامت‌های مارک‌داون.
+function bodyText(body) {
+  const blocks = String(body || '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      if (line.startsWith('### ')) return `▍ ${line.slice(4)}`;
+      if (line.startsWith('## ')) return `▍ ${line.slice(3)}`;
+      return line.replace(/^#\s+/, '▍ ');
+    })
+    // مارک‌داون سایت در پیام‌رسان‌ها خام دیده می‌شود؛ متن ساده و خوانا می‌فرستیم.
+    .map((line) => line
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/__([^_]+)__/g, '$1'));
+  return blocks.join('\n\n');
+}
+
+function postText(post, site) {
   const link = post.sourceUrl || `${site}/news/${post.slug}`;
-  const lines = ['📰 خبر تازه در خانواده برداشت', '', post.title];
-  if (post.excerpt) lines.push('', post.excerpt.slice(0, 400));
-  lines.push('', link);
-  return lines.join('\n');
+  const body = bodyText(post.body);
+  const head = `📰 ${post.title}`;
+  const full = [head, body, link].filter(Boolean).join('\n\n');
+  if (full.length <= TEXT_LIMIT) return full;
+
+  const room = TEXT_LIMIT - (head.length + link.length + 40);
+  return `${head}\n\n${body.slice(0, Math.max(room, 200)).trimEnd()}…\n\nادامهٔ خبر:\n${link}`;
+}
+
+// هر پیام‌رسان شکل خطای متفاوتی دارد؛ پیام خوانا برای لاگ و هشدار مدیر یکسان می‌شود.
+function reason(res) {
+  if (!res) return 'unknown';
+  const raw = res.raw || res;
+  return res.error || raw.description || raw.error || raw.message || `HTTP ${res.status || '?'}`;
 }
 
 async function pendingFor(channel, since) {
@@ -62,7 +102,7 @@ async function pendingFor(channel, since) {
     },
     orderBy: { createdAt: 'asc' },
     take: MAX_PER_RUN,
-    select: { id: true, title: true, slug: true, excerpt: true, sourceUrl: true },
+    select: { id: true, title: true, slug: true, excerpt: true, body: true, coverImage: true, sourceUrl: true },
   });
 }
 
@@ -88,6 +128,45 @@ async function backfillIfNew(channel) {
     data: { [channel.field]: new Date() },
   });
   return true;
+}
+
+// یک خبر را در یک کانال منتشر می‌کند، همیشه با عکس کاور و متن کامل.
+// اگر سقف کپشن پیام‌رسان کمتر از متن خبر بود، عکس با تیتر می‌رود و متن کامل در
+// پیامی جداگانه؛ در هر دو حالت چیزی از متن حذف نمی‌شود.
+async function deliver(channel, post, site) {
+  const text = postText(post, site);
+  let image = null;
+  try {
+    image = post.coverImage ? await loadCoverImage(post.coverImage) : null;
+  } catch { /* بی‌کاور می‌رود */ }
+
+  if (!image) {
+    const res = await channel.sendText(text);
+    return { ok: Boolean(res?.ok), hasCover: false, error: res?.ok ? undefined : reason(res) };
+  }
+
+  const fits = text.length <= (channel.captionLimit || 1000);
+  const caption = fits ? text : `📰 ${post.title}`;
+  const photo = await channel.sendPhoto(caption, image);
+  if (!photo?.ok) {
+    // ارسال عکس نشد؛ خبر بدون کاور می‌رود تا انتشار از دست نرود.
+    const fallback = await channel.sendText(text);
+    return {
+      ok: Boolean(fallback?.ok),
+      hasCover: false,
+      error: fallback?.ok ? undefined : reason(fallback),
+      photoError: reason(photo),
+    };
+  }
+  if (fits) return { ok: true, hasCover: true };
+
+  const followUp = await channel.sendText(text);
+  return {
+    ok: true,
+    hasCover: true,
+    partial: !followUp?.ok,
+    error: followUp?.ok ? undefined : reason(followUp),
+  };
 }
 
 export async function announcePendingNews() {
@@ -117,14 +196,15 @@ export async function announcePendingNews() {
     let lastError = null;
 
     for (const post of posts) {
-      const res = await channel.send(channelText(post, site));
-      if (res?.ok) {
+      const res = await deliver(channel, post, site);
+      if (res.ok) {
         await prisma.post.update({ where: { id: post.id }, data: { [channel.field]: new Date() } });
         sent += 1;
+        if (res.partial) lastError = `تصویر ارسال شد اما متن کامل نرفت: ${res.error || ''}`;
       } else {
         // ثبت نمی‌شود تا در اجرای بعدی دوباره تلاش شود و خبری از دست نرود.
         failed += 1;
-        lastError = res?.raw?.description || res?.raw?.error || res?.error || `HTTP ${res?.status || '?'}`;
+        lastError = res.error || 'unknown';
         break;
       }
     }
@@ -141,4 +221,26 @@ export async function announcePendingNews() {
   const sent = Object.values(report).reduce((sum, r) => sum + (r.sent || 0), 0);
   const failed = Object.values(report).reduce((sum, r) => sum + (r.failed || 0), 0);
   return { sent, failed, channels: report };
+}
+
+// ارسال آزمایشی یک خبر مشخص یا آخرین خبر، برای بررسی اتصال کانال‌ها.
+export async function announceOne(channelKeys, postId) {
+  const site = await siteUrl();
+  const post = postId
+    ? await prisma.post.findUnique({ where: { id: postId } })
+    : await prisma.post.findFirst({ where: { section: 'news', published: true }, orderBy: { createdAt: 'desc' } });
+  if (!post) return { ok: false, error: 'خبری برای ارسال پیدا نشد' };
+
+  const results = {};
+
+  for (const channel of CHANNELS) {
+    if (!channelKeys.includes(channel.key)) continue;
+    if (!channel.enabled()) {
+      results[channel.key] = { ok: false, error: 'not-configured' };
+      continue;
+    }
+    results[channel.key] = await deliver(channel, post, site);
+  }
+
+  return { ok: Object.values(results).some((r) => r.ok), post: { id: post.id, title: post.title }, results };
 }
