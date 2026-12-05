@@ -30,6 +30,7 @@ export default async function FormEditorPage({ params }) {
     successText: form.successText,
     notifyBale: form.notifyBale,
     posterImage: form.posterImage,
+    smsToRespondent: form.smsToRespondent,
     paymentEnabled: form.paymentEnabled,
     paymentAmount: form.paymentAmount,
     paymentTitle: form.paymentTitle,

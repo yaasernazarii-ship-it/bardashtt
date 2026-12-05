@@ -34,6 +34,7 @@ export async function GET(_request, { params }) {
       successText: form.successText,
       notifyBale: form.notifyBale,
       posterImage: form.posterImage,
+      smsToRespondent: form.smsToRespondent,
       paymentEnabled: form.paymentEnabled,
       paymentAmount: form.paymentAmount,
       paymentTitle: form.paymentTitle,
@@ -85,6 +86,7 @@ export async function PUT(request, { params }) {
         successText: String(body?.successText ?? '').trim().slice(0, 500) || 'پاسخ شما ثبت شد. ممنون!',
         notifyBale: body?.notifyBale !== false,
         posterImage: sanitizeImageUrl(body?.posterImage),
+        smsToRespondent: body?.smsToRespondent === true,
         ...payment,
       },
     });

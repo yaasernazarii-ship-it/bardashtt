@@ -114,6 +114,7 @@ export default function FormBuilder({ id, initial = null }) {
       successText: form.successText,
       notifyBale: form.notifyBale,
       posterImage: form.posterImage || '',
+      smsToRespondent: Boolean(form.smsToRespondent),
       paymentEnabled: Boolean(form.paymentEnabled),
       paymentAmount: form.paymentAmount || '',
       paymentTitle: form.paymentTitle || '',
@@ -232,6 +233,22 @@ export default function FormBuilder({ id, initial = null }) {
               <input type="checkbox" checked={form.notifyBale} onChange={(e) => set('notifyBale', e.target.checked)} />
               <span>با هر پاسخ، در بله خبر بده</span>
             </label>
+            <label className="fb-check">
+              <input
+                type="checkbox"
+                checked={Boolean(form.smsToRespondent)}
+                onChange={(e) => set('smsToRespondent', e.target.checked)}
+              />
+              <span>پس از ثبت، پیامک تأیید به شمارهٔ واردشده در فرم برود</span>
+            </label>
+            {form.smsToRespondent && !fields.some((f) => f.type === 'tel') ? (
+              <p className="fb-alert" role="alert">
+                فرم فیلد «شمارهٔ تماس» ندارد؛ بدون آن پیامکی ارسال نمی‌شود. یکی اضافه کنید.
+              </p>
+            ) : null}
+            {form.smsToRespondent && fields.some((f) => f.type === 'tel') ? (
+              <p className="fb-help">متن پیامک را در پنل ← «متن‌های سایت» ← «پیامک تأیید فرم‌ها» می‌توانید عوض کنید.</p>
+            ) : null}
           </section>
 
           <section className="fb-card">

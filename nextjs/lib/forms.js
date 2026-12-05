@@ -203,6 +203,17 @@ export function sanitizeImageUrl(value) {
   return /^https:\/\//i.test(v) ? v : null;
 }
 
+// نامِ پاسخ‌دهنده برای متن پیامک: اولین فیلد متنی که مقدار دارد. اگر فرم فیلد
+// نام نداشته باشد، رشتهٔ خالی برمی‌گردد تا متن پیامک بدون نام هم خوانا بماند.
+export function responseName(fields, data) {
+  for (const field of Array.isArray(fields) ? fields : []) {
+    if (!field || !['text', 'textarea'].includes(field.type)) continue;
+    const value = data?.[field.id];
+    if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 80);
+  }
+  return '';
+}
+
 // تنظیمات پرداخت فرم. مبلغ به تومان ذخیره می‌شود و حداقلِ درگاه (۱۰۰۰ تومان)
 // رعایت می‌شود؛ مبلغ نامعتبر یعنی پرداخت خاموش، نه فرم خراب.
 export function sanitizePayment(input = {}) {

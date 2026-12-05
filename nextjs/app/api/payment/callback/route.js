@@ -4,6 +4,8 @@ import { grantCourseAccess } from '@/lib/onlineCourses';
 import { notifyPayment } from '@/lib/paymentNotify';
 import { sendPurchaseSms } from '@/lib/purchaseSms';
 import { sendMessage, isBaleConfigured } from '@/lib/bale';
+import { sendFormSms } from '@/lib/formSms';
+import { responseMobile, responseName } from '@/lib/forms';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +39,7 @@ export async function GET(request) {
     ? null
     : await prisma.formResponse.findFirst({
         where: { gatewayTrackId: trackId },
-        include: { form: { select: { title: true, slug: true, fields: true } } },
+        include: { form: { select: { title: true, slug: true, fields: true, smsToRespondent: true } } },
       });
   if (!payment && !order && !formResponse) return back('failed');
 
@@ -118,6 +120,26 @@ export async function GET(request) {
         }
       } catch {
         /* اطلاع‌رسانی نباید مسیر پرداخت را مختل کند */
+      }
+
+      // پیامک تأیید پرداخت به خودِ پرداخت‌کننده (فقط اگر فرم پیامک داشته باشد).
+      try {
+        if (formResponse.form?.smsToRespondent) {
+          const fields = Array.isArray(formResponse.form?.fields) ? formResponse.form.fields : [];
+          const data = formResponse.data && typeof formResponse.data === 'object'
+            ? formResponse.data
+            : {};
+          await sendFormSms({
+            kind: 'paid',
+            phone: responseMobile(fields, data),
+            name: responseName(fields, data),
+            form: formResponse.form?.title,
+            amount: formResponse.paymentAmount,
+            refId: v.refNumber,
+          });
+        }
+      } catch {
+        /* پیامک نباید مسیر پرداخت را مختل کند */
       }
     }
     return back('success', v.refNumber, true);

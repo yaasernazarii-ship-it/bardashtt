@@ -1,0 +1,66 @@
+// پیامک تأیید پس از ثبت فرم سایت، به شماره‌ای که خودِ پاسخ‌دهنده وارد کرده است.
+// متن‌ها از «متن‌های سایت» خوانده می‌شوند تا مدیر بدون تغییر کد ویرایششان کند.
+// مثل پیامک خرید، هرگز خطا را به بالادست پرتاب نمی‌کند تا ثبت فرم و پرداخت مختل نشوند.
+import { sendTextSms, isTextSmsConfigured } from './sms';
+import { loadContent } from './siteContent';
+import { normalizePhone } from './auth';
+
+const money = (n) => Number(n || 0).toLocaleString('fa-IR');
+
+const PLACEHOLDERS = {
+  '{نام}': 'name',
+  '{فرم}': 'form',
+  '{مبلغ}': 'amount',
+  '{کدپیگیری}': 'refId',
+};
+
+function fillTemplate(template, vars) {
+  let out = String(template || '');
+  for (const [token, field] of Object.entries(PLACEHOLDERS)) {
+    out = out.split(token).join(vars[field] ?? '');
+  }
+  // خط‌های بی‌مقدار (مثل «کد پیگیری:» بدون شماره) نباید در پیامک بمانند.
+  return out
+    .split('\n')
+    .map((line) => line.replace(/[ \t]{2,}/g, ' ').trim())
+    .filter((line) => line && !/^[^:：]{1,30}[:：]$/.test(line))
+    .join('\n');
+}
+
+/**
+ * @param {'submitted'|'paid'} kind نوع پیام: ثبت فرم یا پرداخت موفق.
+ * @returns {{ delivered: boolean, reason?: string }}
+ */
+export async function sendFormSms({ kind = 'submitted', phone, name, form, amount, refId }) {
+  try {
+    if (!isTextSmsConfigured()) return { delivered: false, reason: 'not_configured' };
+
+    const mobile = normalizePhone(phone);
+    if (!mobile) return { delivered: false, reason: 'invalid_phone' };
+
+    const t = await loadContent();
+    if (String(t('formSms.enabled') || '').trim() === 'خاموش') {
+      return { delivered: false, reason: 'disabled' };
+    }
+
+    const text = fillTemplate(t(kind === 'paid' ? 'formSms.paid' : 'formSms.submitted'), {
+      name: String(name || '').trim(),
+      form: String(form || 'فرم سایت').trim(),
+      amount: amount ? money(amount) : '',
+      refId: refId ? String(refId) : '',
+    });
+    if (!text) return { delivered: false, reason: 'empty_template' };
+
+    const result = await sendTextSms(mobile, text);
+    if (result.delivered) {
+      // یک خط کوتاه برای پیگیری: مشخص است کدام فرم و چه زمانی پیامک رفت.
+      console.log('form sms sent:', kind, mobile.slice(-4).padStart(7, '*'), `(${text.length} chars)`);
+    } else {
+      console.error('form sms failed:', result.reason, result.detail || '');
+    }
+    return result;
+  } catch (err) {
+    console.error('sendFormSms failed:', err?.message || err);
+    return { delivered: false, reason: 'error' };
+  }
+}

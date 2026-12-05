@@ -1,7 +1,8 @@
 import { prisma } from '@/lib/prisma';
 import { isBaleConfigured, sendMessage } from '@/lib/bale';
 import { isLocked, recordFailure } from '@/lib/rateLimit';
-import { validateSubmission, responseMobile } from '@/lib/forms';
+import { validateSubmission, responseMobile, responseName } from '@/lib/forms';
+import { sendFormSms } from '@/lib/formSms';
 import { zibalRequest, isZibalConfigured } from '@/lib/zibal';
 import { siteUrl } from '@/lib/siteUrl';
 
@@ -30,7 +31,7 @@ export async function POST(request, { params }) {
     const form = await prisma.form.findUnique({
       where: { slug },
       select: {
-        id: true, title: true, status: true, fields: true, successText: true, notifyBale: true,
+        id: true, title: true, status: true, fields: true, successText: true, notifyBale: true, smsToRespondent: true,
         paymentEnabled: true, paymentAmount: true, paymentTitle: true, paymentOptional: true,
       },
     });
@@ -93,6 +94,18 @@ export async function POST(request, { params }) {
         `پنل: https://www.bardashtt.com/dashboard/admin/forms/${form.id}`,
       ].filter(Boolean).join('\n');
       sendMessage(ping).catch(() => {});
+    }
+
+    // پیامک تأیید به خودِ پاسخ‌دهنده. عمداً بعد از ذخیره و بدون await مسدودکننده
+    // اجرا می‌شود که خطای سرویس پیامک هرگز ثبت فرم را مختل نکند.
+    const mobile = responseMobile(fields, data);
+    if (form.smsToRespondent && mobile) {
+      sendFormSms({
+        kind: 'submitted',
+        phone: mobile,
+        name: responseName(fields, data),
+        form: form.title,
+      }).catch(() => {});
     }
 
     if (!wantsPayment) {
