@@ -2,6 +2,7 @@ import { Vazirmatn } from 'next/font/google';
 import './globals.css';
 import BookPromo from '@/components/BookPromo';
 import PwaRegistration from '@/components/PwaRegistration';
+import AssetGuard from '@/components/AssetGuard';
 import { siteUrl } from '@/lib/siteUrl';
 
 const vazirmatn = Vazirmatn({
@@ -117,6 +118,7 @@ export default async function RootLayout({ children }) {
       </head>
       <body>
         <PwaRegistration />
+        <AssetGuard />
         {children}
         <BookPromo />
       </body>
