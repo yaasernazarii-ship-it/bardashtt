@@ -3592,7 +3592,7 @@ div.admin-stat { cursor: default; }
 .fb-field input, .fb-field textarea { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: .88rem; }
 .fb-file { padding: 8px; border: 1px dashed #d8c9a8; border-radius: 10px; background: #fffdf7; width: 100%; }
 .fb-poster { display: flex; align-items: flex-end; gap: 10px; margin-top: 8px; }
-.fb-poster img { width: 160px; aspect-ratio: 16 / 9; height: auto; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
+.fb-poster img { width: 160px; height: auto; max-height: 160px; object-fit: contain; border-radius: 10px; border: 1px solid var(--border); background: #f4efe4; }
 .fb-help { margin: 0 0 6px; font-size: .76rem; line-height: 1.9; color: var(--muted); }
 .fb-img-link { color: #8a6400; font-weight: 700; font-size: .76rem; text-decoration: underline; text-underline-offset: 3px; }
 .fb-pay { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .7rem; font-weight: 700; white-space: nowrap; }
@@ -3740,10 +3740,13 @@ div.admin-stat { cursor: default; }
 }
 .pf-option input { width: auto; accent-color: #b8860b; flex-shrink: 0; }
 
-/* پوستر همیشه با نسبت ۱۶:۹ نمایش داده می‌شود؛ عکس با هر نسبتی از وسط برش
-   می‌خورد تا چیدمان صفحه در موبایل و دسکتاپ یکسان بماند. */
-.pf-poster { margin: -4px -4px 18px; border-radius: 14px; overflow: hidden; background: #f4efe4; aspect-ratio: 16 / 9; }
-.pf-poster img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+/* پوستر کامل و بدون برش دیده می‌شود: عرض صفحه را پر می‌کند و ارتفاعش با نسبت
+   خودِ عکس جلو می‌رود. محدودیت ارتفاع فقط برای پوسترهای بسیار بلند است. */
+.pf-poster { margin: -4px -4px 18px; border-radius: 14px; overflow: hidden; background: #f4efe4; }
+.pf-poster img {
+  display: block; width: 100%; height: auto; max-height: 78vh;
+  object-fit: contain; object-position: center; margin: 0 auto;
+}
 
 .pf-upload { display: grid; gap: 8px; }
 .pf-upload__drop {

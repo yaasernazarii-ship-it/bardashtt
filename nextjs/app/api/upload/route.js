@@ -69,17 +69,19 @@ export async function POST(request) {
       } catch { /* در صورت خطای تبدیل، فایل اصلی بدون تغییر ذخیره می‌شود */ }
     }
 
-    // پوستر با نسبت ثابت ۱۶:۹ برش می‌خورد تا هم چیدمان صفحه و هم پیش‌نمایش لینک
-    // در پیام‌رسان‌ها یکسان باشد؛ برش از مرکز انجام می‌شود.
-    const ratio = new URL(request.url).searchParams.get('ratio');
-    if (!audioExt && !videoExt && ratio === '16:9') {
+    // پوستر فقط کوچک می‌شود و هیچ بخشی از آن بریده نمی‌شود؛ نسبت اصلی عکس
+    // دست‌نخورده می‌ماند تا نوشته و حاشیهٔ طراحی از دست نرود.
+    // (fit: 'inside' یعنی بزرگ‌ترین اندازه‌ای که کامل داخل ۱۶۰۰×۱۶۰۰ جا شود.)
+    const poster = new URL(request.url).searchParams.get('poster') === '1';
+    if (!audioExt && !videoExt && poster) {
       try {
         buf = await sharp(buf, { failOn: 'none' })
-          .resize({ width: 1600, height: 900, fit: 'cover', position: 'centre' })
-          .webp({ quality: 84 })
+          .rotate()
+          .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+          .webp({ quality: 86 })
           .toBuffer();
         finalExt = 'webp';
-      } catch { /* اگر برش ممکن نشد، نسخهٔ قبلی ذخیره می‌شود */ }
+      } catch { /* اگر تبدیل ممکن نشد، نسخهٔ قبلی ذخیره می‌شود */ }
     }
 
     const dir = path.join(process.cwd(), 'uploads');

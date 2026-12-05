@@ -14,13 +14,13 @@ function messageForStatus(status) {
   return `آپلود ناموفق بود (خطای ${status}).`;
 }
 
-export async function uploadFile(file, { ratio } = {}) {
+export async function uploadFile(file, { poster = false } = {}) {
   const fd = new FormData();
   fd.append('file', file);
 
   let res;
   try {
-    const query = ratio ? `?ratio=${encodeURIComponent(ratio)}` : '';
+    const query = poster ? '?poster=1' : '';
     res = await fetch(`/api/upload${query}`, { method: 'POST', body: fd });
   } catch {
     return { ok: false, error: 'ارتباط با سرور برقرار نشد؛ اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.' };
