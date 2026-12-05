@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { getSessionUser, isManager } from '@/lib/auth';
 import { responsesCsv } from '@/lib/forms';
+import { siteUrl } from '@/lib/siteUrl';
 
 async function guard() {
   const user = await getSessionUser();
@@ -25,7 +26,7 @@ export async function GET(request, { params }) {
   });
 
   if (new URL(request.url).searchParams.get('format') === 'csv') {
-    const csv = responsesCsv(Array.isArray(form.fields) ? form.fields : [], rows);
+    const csv = responsesCsv(Array.isArray(form.fields) ? form.fields : [], rows, { site: await siteUrl() });
     const filename = `form-${form.id}.csv`;
     return new Response(csv, {
       headers: {

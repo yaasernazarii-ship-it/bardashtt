@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { getSessionUser, isManager } from '@/lib/auth';
-import { normalizeSlug, sanitizeFields, sanitizePayment } from '@/lib/forms';
+import { normalizeSlug, sanitizeFields, sanitizePayment, sanitizeImageUrl } from '@/lib/forms';
 
 // خواندن، ویرایش و حذف یک فرم.
 async function guard() {
@@ -33,6 +33,7 @@ export async function GET(_request, { params }) {
       submitText: form.submitText,
       successText: form.successText,
       notifyBale: form.notifyBale,
+      posterImage: form.posterImage,
       paymentEnabled: form.paymentEnabled,
       paymentAmount: form.paymentAmount,
       paymentTitle: form.paymentTitle,
@@ -83,6 +84,7 @@ export async function PUT(request, { params }) {
         submitText: String(body?.submitText ?? '').trim().slice(0, 80) || 'ارسال فرم',
         successText: String(body?.successText ?? '').trim().slice(0, 500) || 'پاسخ شما ثبت شد. ممنون!',
         notifyBale: body?.notifyBale !== false,
+        posterImage: sanitizeImageUrl(body?.posterImage),
         ...payment,
       },
     });

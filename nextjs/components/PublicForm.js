@@ -17,6 +17,9 @@ export default function PublicForm({ slug, fields, submitText, successText, paym
   const [sentMessage, setSentMessage] = useState('');
   const [error, setError] = useState('');
   const [redirecting, setRedirecting] = useState(false);
+  // وضعیت آپلود عکس برای هر فیلد: uploading | error message
+  const [uploading, setUploading] = useState({});
+  const [uploadError, setUploadError] = useState({});
 
   // فیلدهای شماره‌ای همیشه با ارقام لاتین نمایش داده می‌شوند؛ اگر کاربر با صفحه‌کلید
   // فارسی تایپ کند، همان لحظه تبدیل می‌شود و ثبت هم انگلیسی انجام می‌گیرد.
@@ -43,6 +46,30 @@ export default function PublicForm({ slug, fields, submitText, successText, paym
     if (errors[id]) setErrors((e) => { const nextErrors = { ...e }; delete nextErrors[id]; return nextErrors; });
   }
 
+  // عکس همان لحظهٔ انتخاب آپلود می‌شود و نشانی‌اش در مقدار فیلد می‌نشیند؛
+  // این‌طور هنگام ارسال فرم، فایل بزرگ دوباره فرستاده نمی‌شود.
+  async function uploadImage(fieldId, file) {
+    if (!file) return;
+    setUploadError((e) => ({ ...e, [fieldId]: '' }));
+    setUploading((u) => ({ ...u, [fieldId]: true }));
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`/api/forms/${slug}/upload`, { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!data.ok) {
+        setUploadError((e) => ({ ...e, [fieldId]: data.error || 'بارگذاری عکس انجام نشد.' }));
+        return;
+      }
+      setValues((v) => ({ ...v, [fieldId]: data.url }));
+      if (errors[fieldId]) setErrors((e) => { const n = { ...e }; delete n[fieldId]; return n; });
+    } catch {
+      setUploadError((e) => ({ ...e, [fieldId]: 'ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.' }));
+    } finally {
+      setUploading((u) => ({ ...u, [fieldId]: false }));
+    }
+  }
+
   // خطاها را برمی‌گرداند تا فراخوان بتواند به همان فیلد اسکرول کند؛
   // setState ناهمگام است و خواندن errors بلافاصله بعد از آن مقدار قبلی را می‌دهد.
   function localCheck() {
@@ -61,6 +88,10 @@ export default function PublicForm({ slug, fields, submitText, successText, paym
   async function submit(e) {
     e.preventDefault();
     if (sending) return;
+    if (Object.values(uploading).some(Boolean)) {
+      setError('عکس در حال بارگذاری است؛ چند لحظه صبر کنید.');
+      return;
+    }
     const found = localCheck();
     if (Object.keys(found).length) {
       // کاربر را به اولین خطا می‌بریم تا در فرم بلند گم نشود.
@@ -121,6 +152,7 @@ export default function PublicForm({ slug, fields, submitText, successText, paym
           for (const f of fields) reset[f.id] = f.type === 'checkbox' ? [] : '';
           setValues(reset);
           setErrors({});
+          setUploadError({});
           setError('');
           setSent(false);
         }}>
@@ -194,6 +226,45 @@ export default function PublicForm({ slug, fields, submitText, successText, paym
                     <span>{o}</span>
                   </label>
                 ))}
+              </div>
+            ) : f.type === 'image' ? (
+              <div className="pf-upload" aria-describedby={describedBy}>
+                {values[f.id] ? (
+                  <div className="pf-upload__preview">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={values[f.id]} alt={f.label} />
+                    <div className="pf-upload__actions">
+                      <label className="pf-upload__replace">
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={(e) => uploadImage(f.id, e.target.files?.[0])}
+                        />
+                        <span>{uploading[f.id] ? 'در حال بارگذاری…' : 'تغییر عکس'}</span>
+                      </label>
+                      <button
+                        type="button"
+                        className="pf-upload__remove"
+                        onClick={() => setValues((v) => ({ ...v, [f.id]: '' }))}
+                      >
+                        حذف عکس
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <label className="pf-upload__drop">
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => uploadImage(f.id, e.target.files?.[0])}
+                      disabled={Boolean(uploading[f.id])}
+                    />
+                    <span className="pf-upload__ico" aria-hidden="true">＋</span>
+                    <span>{uploading[f.id] ? 'در حال بارگذاری…' : (f.placeholder || 'انتخاب عکس (jpg، png یا webp)')}</span>
+                    <small>حداکثر ۸ مگابایت</small>
+                  </label>
+                )}
+                {uploadError[f.id] ? <p className="pf-error" role="alert">{uploadError[f.id]}</p> : null}
               </div>
             ) : f.type === 'checkbox' ? (
               <div className="pf-options" aria-describedby={describedBy}>

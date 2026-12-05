@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Icon from './Icon';
 import { shareOrigin } from '@/lib/shareOrigin';
+import { uploadFile } from '@/lib/uploadClient';
 
 const FIELD_TYPES = [
   { type: 'text', label: 'متن کوتاه' },
@@ -15,6 +16,7 @@ const FIELD_TYPES = [
   { type: 'select', label: 'انتخاب از فهرست' },
   { type: 'radio', label: 'تک‌گزینه‌ای' },
   { type: 'checkbox', label: 'چندگزینه‌ای' },
+  { type: 'image', label: 'آپلود عکس' },
 ];
 const CHOICE = new Set(['select', 'radio', 'checkbox']);
 const STATUS_LABEL = { draft: 'پیش‌نویس', published: 'منتشرشده', closed: 'بسته' };
@@ -36,6 +38,7 @@ export default function FormBuilder({ id, initial = null }) {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [copied, setCopied] = useState(false);
+  const [posterBusy, setPosterBusy] = useState(false);
   const [origin, setOrigin] = useState('');
 
   useEffect(() => { setOrigin(shareOrigin()); }, []);
@@ -84,6 +87,18 @@ export default function FormBuilder({ id, initial = null }) {
     setSaved('');
   }
 
+  // پوستر فرم: عکس عمودی/افقی ورکشاپ که بالای فرم عمومی دیده می‌شود.
+  async function uploadPoster(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPosterBusy(true);
+    setError('');
+    const data = await uploadFile(file);
+    setPosterBusy(false);
+    if (data.ok) set('posterImage', data.url);
+    else setError(data.error || 'بارگذاری پوستر انجام نشد.');
+  }
+
   async function save(overrides = {}) {
     if (saving) return;
     setSaving(true);
@@ -97,6 +112,7 @@ export default function FormBuilder({ id, initial = null }) {
       submitText: form.submitText,
       successText: form.successText,
       notifyBale: form.notifyBale,
+      posterImage: form.posterImage || '',
       paymentEnabled: Boolean(form.paymentEnabled),
       paymentAmount: form.paymentAmount || '',
       paymentTitle: form.paymentTitle || '',
@@ -187,6 +203,20 @@ export default function FormBuilder({ id, initial = null }) {
               <span>توضیح کوتاه (زیر عنوان نمایش داده می‌شود)</span>
               <textarea rows={2} value={form.description} onChange={(e) => set('description', e.target.value)} maxLength={2000} />
             </label>
+            <div className="fb-field">
+              <span>پوستر فرم (بالای فرم عمومی دیده می‌شود)</span>
+              <input type="file" accept="image/*" className="fb-file" onChange={uploadPoster} disabled={posterBusy} />
+              {posterBusy ? <small className="fb-help">در حال بارگذاری…</small> : null}
+              {form.posterImage ? (
+                <div className="fb-poster">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={form.posterImage} alt="پوستر فرم" />
+                  <button type="button" className="fb-btn fb-btn--ghost" onClick={() => set('posterImage', '')}>حذف پوستر</button>
+                </div>
+              ) : (
+                <small className="fb-help">اگر خالی بماند، فرم بدون پوستر نمایش داده می‌شود. اندازهٔ پیشنهادی: ۱۲۰۰×۶۳۰ یا ۱۰۸۰×۱۳۵۰.</small>
+              )}
+            </div>
             <div className="fb-grid2">
               <label className="fb-field">
                 <span>متن دکمهٔ ارسال</span>

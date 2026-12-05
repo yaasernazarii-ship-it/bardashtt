@@ -3,6 +3,7 @@ import { isBaleConfigured, sendMessage } from '@/lib/bale';
 import { isLocked, recordFailure } from '@/lib/rateLimit';
 import { validateSubmission, responseMobile } from '@/lib/forms';
 import { zibalRequest, isZibalConfigured } from '@/lib/zibal';
+import { siteUrl } from '@/lib/siteUrl';
 
 // مبلغ تومان را با جداکنندهٔ هزارگان فارسی برای نمایش در پیام‌ها.
 function money(value) {
@@ -72,12 +73,15 @@ export async function POST(request, { params }) {
       },
     });
 
+    const site = await siteUrl();
     const lines = fields
       .map((f) => {
         const value = data[f.id];
         if (value === undefined || value === '') return null;
         const text = Array.isArray(value) ? value.join('، ') : String(value);
-        return `${f.label}: ${text.slice(0, 300)}`;
+        // عکس با نشانی کامل می‌رود تا در بله هم باز شود.
+        const shown = f.type === 'image' ? `${site}${text}` : text;
+        return `${f.label}: ${shown.slice(0, 300)}`;
       })
       .filter(Boolean);
 

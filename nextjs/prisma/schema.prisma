@@ -1255,6 +1255,7 @@ model Form {
   submitText  String   @default("ارسال فرم")
   successText String   @default("پاسخ شما ثبت شد. ممنون!")
   notifyBale  Boolean  @default(true)
+  posterImage String? // پوستر/تصویر بالای فرم عمومی (آپلودشده یا نشانی https)
   // ثبت‌نام پرداخت‌دار (مثلاً شهریهٔ ورکشاپ): پس از تکمیل فرم، کاربر به درگاه می‌رود.
   paymentEnabled  Boolean @default(false)
   paymentAmount   Int? // مبلغ به تومان

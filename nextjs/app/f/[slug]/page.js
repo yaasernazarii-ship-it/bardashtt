@@ -9,10 +9,18 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const site = await siteUrl();
-  const form = await prisma.form.findUnique({ where: { slug }, select: { title: true, description: true, status: true } }).catch(() => null);
+  const form = await prisma.form.findUnique({
+    where: { slug },
+    select: { title: true, description: true, status: true, posterImage: true },
+  }).catch(() => null);
   if (!form) return { title: 'فرم پیدا نشد', robots: { index: false, follow: false } };
   const url = `${site}/f/${slug}`;
   const description = form.description || 'فرم آنلاین خانواده برداشت';
+  // پیش‌نمایش لینک در پیام‌رسان‌ها با پوسترِ خود فرم ساخته می‌شود؛ اگر پوستری
+  // نباشد به لوگوی پیش‌فرض برمی‌گردد.
+  const previewImage = form.posterImage
+    ? (form.posterImage.startsWith('/') ? `${site}${form.posterImage}` : form.posterImage)
+    : `${site}/pwa-512.png`;
   return {
     title: form.title,
     description,
@@ -26,13 +34,13 @@ export async function generateMetadata({ params }) {
       description,
       siteName: 'خانواده برداشت',
       locale: 'fa_IR',
-      images: [{ url: `${site}/pwa-512.png`, width: 512, height: 512, alt: 'خانواده برداشت' }],
+      images: [{ url: previewImage, alt: form.title }],
     },
     twitter: {
       card: 'summary',
       title: form.title,
       description,
-      images: [`${site}/pwa-512.png`],
+      images: [previewImage],
     },
     // فرم‌ها با لینک مستقیم به اشتراک گذاشته می‌شوند و ممکن است دادهٔ شخصی جمع کنند؛
     // عمداً از ایندکس گوگل بیرون می‌مانند.
@@ -50,7 +58,7 @@ export default async function PublicFormPage({ params }) {
     where: { slug },
     select: {
       slug: true, title: true, description: true, status: true, fields: true,
-      submitText: true, successText: true,
+      submitText: true, successText: true, posterImage: true,
       paymentEnabled: true, paymentAmount: true, paymentTitle: true, paymentOptional: true,
     },
   }).catch(() => null);
@@ -68,6 +76,12 @@ export default async function PublicFormPage({ params }) {
 
       <main className="pf-page">
         <div className="pf-card">
+          {form.posterImage ? (
+            <div className="pf-poster">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={form.posterImage} alt={form.title} />
+            </div>
+          ) : null}
           <header className="pf-head">
             <span className="pf-head__badge">فرم آنلاین</span>
             <h1 className="pf-title">{form.title}</h1>

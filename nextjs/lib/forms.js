@@ -12,6 +12,7 @@ export const FIELD_TYPES = [
   { type: 'select', label: 'انتخاب از فهرست' },
   { type: 'radio', label: 'تک‌گزینه‌ای' },
   { type: 'checkbox', label: 'چندگزینه‌ای' },
+  { type: 'image', label: 'آپلود عکس' },
 ];
 
 const TYPE_SET = new Set(FIELD_TYPES.map((t) => t.type));
@@ -20,7 +21,11 @@ const CHOICE_TYPES = new Set(['select', 'radio', 'checkbox']);
 export const MAX_FIELDS = 40;
 export const MAX_OPTIONS = 30;
 
-const LIMITS = { text: 500, textarea: 5000, email: 200, tel: 30, number: 20, date: 10, select: 200, radio: 200, checkbox: 200 };
+const LIMITS = { text: 500, textarea: 5000, email: 200, tel: 30, number: 20, date: 10, select: 200, radio: 200, checkbox: 200, image: 300 };
+
+// عکسِ آپلودشده با مسیر داخلی /media/ ذخیره می‌شود؛ هر نشانی دیگری (مثلاً ورودی
+// دستیِ کاربر) پذیرفته نمی‌شود تا محتوای فرم به بیرون ارجاع ندهد.
+const UPLOADED_IMAGE = /^\/media\/[A-Za-z0-9._-]+$/;
 
 function clean(value, max) {
   return String(value ?? '').replace(/\u0000/g, '').replace(/\r\n/g, '\n').trim().slice(0, max);
@@ -167,6 +172,14 @@ export function validateSubmission(fields, body) {
       data[field.id] = num;
       continue;
     }
+    if (field.type === 'image') {
+      if (!UPLOADED_IMAGE.test(value)) {
+        errors[field.id] = 'عکس را دوباره بارگذاری کنید.';
+        continue;
+      }
+      data[field.id] = value;
+      continue;
+    }
     if (field.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
       errors[field.id] = 'تاریخ معتبر نیست.';
       continue;
@@ -182,6 +195,14 @@ export function validateSubmission(fields, body) {
 }
 
 // خروجی CSV برای اکسل: BOM برای فارسی، و پیشوند «'» جلوی سلول‌هایی که می‌توانند فرمول باشند.
+// پوستر/تصویر فرم: یا فایل آپلودشدهٔ خودمان (/media/...) یا نشانی کامل https.
+export function sanitizeImageUrl(value) {
+  const v = clean(value, 500);
+  if (!v) return null;
+  if (UPLOADED_IMAGE.test(v)) return v;
+  return /^https:\/\//i.test(v) ? v : null;
+}
+
 // تنظیمات پرداخت فرم. مبلغ به تومان ذخیره می‌شود و حداقلِ درگاه (۱۰۰۰ تومان)
 // رعایت می‌شود؛ مبلغ نامعتبر یعنی پرداخت خاموش، نه فرم خراب.
 export function sanitizePayment(input = {}) {
@@ -206,7 +227,7 @@ export function responseMobile(fields, data) {
   return digits && digits.startsWith('0') ? digits : null;
 }
 
-export function responsesCsv(fields, responses) {
+export function responsesCsv(fields, responses, { site } = {}) {
   const cell = (value) => {
     const text = Array.isArray(value) ? value.join('، ') : String(value ?? '');
     return `"${(/^[=+\-@\t\r]/.test(text) ? "'" : '') + text.replace(/"/g, '""')}"`;
@@ -222,7 +243,11 @@ export function responsesCsv(fields, responses) {
     const data = r.data && typeof r.data === 'object' ? r.data : {};
     return [
       new Date(r.createdAt).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }),
-      ...fields.map((f) => data[f.id] ?? ''),
+      ...fields.map((f) => {
+        const value = data[f.id] ?? '';
+        // نشانی عکس نسبی است؛ در اکسل باید کامل باشد تا باز شود.
+        return f.type === 'image' && value && site ? `${site}${value}` : value;
+      }),
       ...(withPayment
         ? [PAY[r.paymentStatus] || r.paymentStatus || '', r.paymentAmount ?? '', r.gatewayRefId || '']
         : []),

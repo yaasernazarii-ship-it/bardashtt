@@ -84,6 +84,13 @@ export default function FormResponses({ formId, fields, responses }) {
                   {fields.map((f) => {
                     const value = r.data[f.id];
                     const text = Array.isArray(value) ? value.join('، ') : value === undefined || value === '' ? '—' : String(value);
+                    if (f.type === 'image' && text !== '—') {
+                      return (
+                        <td key={f.id}>
+                          <a href={text} target="_blank" rel="noopener noreferrer" className="fb-img-link">مشاهدهٔ عکس</a>
+                        </td>
+                      );
+                    }
                     return <td key={f.id} title={text}>{text}</td>;
                   })}
                   {hasPayment ? (
