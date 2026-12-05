@@ -365,6 +365,17 @@ export default function AdminPayments() {
                         <span className="dot">·</span>{dateFmt.format(new Date(p.paidAt || p.createdAt))}
                         {p.refId && <><span className="dot">·</span><span dir="ltr">پیگیری {p.refId}</span></>}
                       </div>
+                      {p.installments ? (
+                        <div className="pay-card__inst">
+                          <span>
+                            {money(p.installments.paidCount)} از {money(p.installments.count)} قسط پرداخت شده
+                            {' · '}مانده {money(p.installments.total - p.installments.paidSum)} تومان
+                          </span>
+                          {p.installments.nextDue && (
+                            <span> · سررسید بعدی {dateFmt.format(new Date(p.installments.nextDue))}</span>
+                          )}
+                        </div>
+                      ) : null}
                     </div>
                     <div className="pay-card__amount">{money(p.amount)}<span>تومان</span></div>
                     <StatusBadge status={['paid', 'canceled', 'failed'].includes(p.status) ? p.status : 'pending'} />

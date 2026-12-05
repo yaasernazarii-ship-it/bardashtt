@@ -1263,6 +1263,8 @@ model Form {
   paymentAmount   Int? // مبلغ به تومان
   paymentTitle    String? // بابت پرداخت، مثل «شهریهٔ ورکشاپ بازیگری»
   paymentOptional Boolean @default(false) // پرداخت اختیاری (حمایت/کمک)
+  paymentInstallments Int @default(1) // تعداد اقساط (۱ = پرداخت یک‌جا)
+  paymentIntervalDays Int @default(30) // فاصلهٔ اقساط بعدی به روز
   createdById String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -1285,9 +1287,32 @@ model FormResponse {
   gatewayTrackId String? // شناسهٔ تراکنش زیبال
   gatewayRefId   String? // شمارهٔ پیگیری درگاه پس از تأیید
   paidAt         DateTime?
+  payToken       String? @unique // لینک امن پرداخت اقساط بعدی برای همین پاسخ
   createdAt DateTime @default(now())
+  installments FormInstallment[]
 
   @@index([formId, createdAt])
   @@index([gatewayTrackId])
   @@index([paymentStatus])
+}
+
+// هر قسط یک ردیف است تا هر کدام جدا در درگاه پرداخت و تأیید شود.
+// جمع اقساط برابر مبلغ کل ثبت‌نام است؛ اختلافِ تقسیم به قسط آخر اضافه می‌شود.
+model FormInstallment {
+  id             String       @id @default(cuid())
+  responseId     String
+  response       FormResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  number         Int // شمارهٔ قسط از ۱
+  amount         Int // تومان
+  dueDate        DateTime
+  status         String       @default("pending") // pending | paid | canceled | failed
+  gatewayTrackId String?
+  gatewayRefId   String?
+  paidAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@unique([responseId, number])
+  @@index([responseId, number])
+  @@index([gatewayTrackId])
+  @@index([status, dueDate])
 }

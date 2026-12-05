@@ -1,4 +1,5 @@
 import { randomBytes } from 'crypto';
+import { normalizeInstallments, normalizeIntervalDays } from './installments';
 
 // انواع فیلد پشتیبانی‌شده در فرم‌ساز. برچسب‌ها در پنل و صفحهٔ عمومی از همین‌جا خوانده می‌شوند
 // تا هر دو طرف همیشه یک فهرست داشته باشند.
@@ -225,6 +226,8 @@ export function sanitizePayment(input = {}) {
     paymentAmount: enabled && valid ? amount : null,
     paymentTitle: clean(input?.paymentTitle, 120) || null,
     paymentOptional: input?.paymentOptional === true,
+    paymentInstallments: normalizeInstallments(input?.paymentInstallments),
+    paymentIntervalDays: normalizeIntervalDays(input?.paymentIntervalDays),
   };
 }
 

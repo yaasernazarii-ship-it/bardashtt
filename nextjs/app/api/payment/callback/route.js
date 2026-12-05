@@ -6,6 +6,7 @@ import { sendPurchaseSms } from '@/lib/purchaseSms';
 import { sendMessage, isBaleConfigured } from '@/lib/bale';
 import { sendFormSms } from '@/lib/formSms';
 import { responseMobile, responseName } from '@/lib/forms';
+import { installmentLabel } from '@/lib/installments';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,7 +40,10 @@ export async function GET(request) {
     ? null
     : await prisma.formResponse.findFirst({
         where: { gatewayTrackId: trackId },
-        include: { form: { select: { title: true, slug: true, fields: true, smsToRespondent: true, smsWorkshop: true } } },
+        include: {
+          form: { select: { title: true, slug: true, fields: true, smsToRespondent: true, smsWorkshop: true } },
+          installments: { orderBy: { number: 'asc' } },
+        },
       });
   if (!payment && !order && !formResponse) return back('failed');
 
@@ -93,6 +97,59 @@ export async function GET(request) {
 
   // ثبت‌نامِ فرم پرداخت‌دار
   if (formResponse) {
+    // اگر این ثبت‌نام اقساطی است، تراکنش به یکی از اقساط پرداخت‌نشده تعلق دارد.
+    // مبلغِ همان قسط ملاک تأیید است، نه کل مبلغ ثبت‌نام.
+    const installment = v.amountRial
+      ? formResponse.installments.find(
+        (i) => i.status !== 'paid' && Math.round(i.amount * 10) === v.amountRial,
+      )
+      : formResponse.installments.find((i) => i.status !== 'paid');
+
+    if (installment) {
+      if (installment.status !== 'paid') {
+        const expectedRial = Math.round(installment.amount * 10);
+        if (v.amountRial && v.amountRial !== expectedRial) return back('failed', null, true);
+        await prisma.formInstallment.update({
+          where: { id: installment.id },
+          data: { status: 'paid', paidAt: new Date(), gatewayRefId: v.refNumber },
+        });
+
+        const paidCount = formResponse.installments.filter((i) => i.status === 'paid').length + 1;
+        const allPaid = paidCount >= formResponse.installments.length;
+        // ثبت‌نام وقتی «پرداخت‌شده» می‌شود که همهٔ اقساط تسویه شوند؛ تا آن زمان
+        // وضعیت «در انتظار پرداخت» می‌ماند تا مانده در پنل مالی گم نشود.
+        if (allPaid) {
+          await prisma.formResponse.update({
+            where: { id: formResponse.id },
+            data: { paymentStatus: 'paid', paidAt: new Date(), gatewayRefId: v.refNumber },
+          });
+        }
+
+        try {
+          if (isBaleConfigured()) {
+            const fields = Array.isArray(formResponse.form?.fields) ? formResponse.form.fields : [];
+            const data = formResponse.data && typeof formResponse.data === 'object' ? formResponse.data : {};
+            const person = fields
+              .filter((f) => ['text', 'tel', 'email'].includes(f.type))
+              .map((f) => data[f.id])
+              .find((value) => value);
+            const amount = Number(installment.amount || 0).toLocaleString('fa-IR');
+            await sendMessage([
+              allPaid ? '✅ تسویهٔ کامل ثبت‌نام اقساطی' : '✅ پرداخت یک قسط انجام شد',
+              `فرم: ${formResponse.form?.title || 'فرم'}`,
+              person ? `نام: ${String(person).slice(0, 80)}` : null,
+              installmentLabel(installment.number, formResponse.installments.length),
+              `مبلغ: ${amount} تومان`,
+              `پیگیری: ${v.refNumber || '—'}`,
+            ].filter(Boolean).join('\n'));
+          }
+        } catch {
+          /* اطلاع‌رسانی نباید مسیر پرداخت را مختل کند */
+        }
+      }
+      return back('success', v.refNumber, true);
+    }
+
     // idempotent: اگر قبلاً پرداخت‌شده ثبت شده، دوباره اطلاع نده.
     if (formResponse.paymentStatus !== 'paid') {
       const expectedRial = Math.round((formResponse.paymentAmount || 0) * 10);

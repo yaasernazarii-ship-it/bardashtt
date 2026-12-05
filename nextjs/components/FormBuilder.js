@@ -120,6 +120,8 @@ export default function FormBuilder({ id, initial = null }) {
       paymentAmount: form.paymentAmount || '',
       paymentTitle: form.paymentTitle || '',
       paymentOptional: Boolean(form.paymentOptional),
+      paymentInstallments: form.paymentInstallments || 1,
+      paymentIntervalDays: form.paymentIntervalDays || 30,
       fields,
       ...overrides,
     };
@@ -320,6 +322,43 @@ export default function FormBuilder({ id, initial = null }) {
                   />
                   <span>پرداخت اختیاری است (فرم بدون پرداخت هم ثبت می‌شود)</span>
                 </label>
+
+                <div className="fb-grid2">
+                  <label className="fb-field">
+                    <span>تعداد اقساط (۱ = پرداخت یک‌جا)</span>
+                    <input
+                      dir="ltr"
+                      type="number"
+                      min={1}
+                      max={24}
+                      value={form.paymentInstallments || 1}
+                      onChange={(e) => set('paymentInstallments', Number(e.target.value) || 1)}
+                    />
+                  </label>
+                  <label className="fb-field">
+                    <span>فاصلهٔ اقساط بعدی (روز)</span>
+                    <input
+                      dir="ltr"
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={form.paymentIntervalDays || 30}
+                      onChange={(e) => set('paymentIntervalDays', Number(e.target.value) || 30)}
+                      disabled={Number(form.paymentInstallments || 1) <= 1}
+                    />
+                  </label>
+                </div>
+
+                {Number(form.paymentInstallments || 1) > 1 && Number(form.paymentAmount) > 0 ? (
+                  <p className="fb-help">
+                    هر قسط:{' '}
+                    <strong>
+                      {Math.floor(Number(form.paymentAmount) / Number(form.paymentInstallments)).toLocaleString('fa-IR')}
+                      {Number(form.paymentAmount) % Number(form.paymentInstallments) ? ' (قسط آخر کمی بیشتر)' : ''} تومان
+                    </strong>
+                    {' '}— قسط اول هنگام ثبت‌نام، بقیه هر {Number(form.paymentIntervalDays || 30).toLocaleString('fa-IR')} روز از لینک اختصاصی اقساط پرداخت می‌شوند.
+                  </p>
+                ) : null}
               </>
             ) : null}
           </section>

@@ -36,7 +36,10 @@ export async function GET() {
     where: { paymentStatus: { not: 'none' } },
     orderBy: { createdAt: 'desc' },
     take: 500,
-    include: { form: { select: { id: true, title: true, slug: true, fields: true } } },
+    include: {
+      form: { select: { id: true, title: true, slug: true, fields: true } },
+      installments: { orderBy: { number: 'asc' } },
+    },
   });
   const formPayments = formRows.map((r) => {
     const fields = Array.isArray(r.form?.fields) ? r.form.fields : [];
@@ -53,6 +56,16 @@ export async function GET() {
       refId: r.gatewayRefId || '',
       paidAt: r.paidAt ? r.paidAt.toISOString() : null,
       createdAt: r.createdAt.toISOString(),
+      // خلاصهٔ اقساط برای نمایش مانده در بخش مالی.
+      installments: r.installments.length
+        ? {
+          count: r.installments.length,
+          paidCount: r.installments.filter((i) => i.status === 'paid').length,
+          paidSum: r.installments.filter((i) => i.status === 'paid').reduce((sum, i) => sum + i.amount, 0),
+          total: r.installments.reduce((sum, i) => sum + i.amount, 0),
+          nextDue: (r.installments.find((i) => i.status !== 'paid') || {}).dueDate || null,
+        }
+        : null,
     };
   });
 

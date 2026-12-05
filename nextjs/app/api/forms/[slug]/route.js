@@ -5,6 +5,7 @@ import { validateSubmission, responseMobile, responseName } from '@/lib/forms';
 import { sendFormSms } from '@/lib/formSms';
 import { zibalRequest, isZibalConfigured } from '@/lib/zibal';
 import { siteUrl } from '@/lib/siteUrl';
+import { splitAmount, dueDates, normalizeInstallments, normalizeIntervalDays, newPayToken } from '@/lib/installments';
 
 // مبلغ تومان را با جداکنندهٔ هزارگان فارسی برای نمایش در پیام‌ها.
 function money(value) {
@@ -33,6 +34,7 @@ export async function POST(request, { params }) {
       select: {
         id: true, title: true, status: true, fields: true, successText: true, notifyBale: true, smsToRespondent: true, smsWorkshop: true,
         paymentEnabled: true, paymentAmount: true, paymentTitle: true, paymentOptional: true,
+        paymentInstallments: true, paymentIntervalDays: true,
       },
     });
     if (!form || form.status !== 'published') {
@@ -74,6 +76,27 @@ export async function POST(request, { params }) {
       },
     });
 
+    // اگر فرم اقساطی است، سهم هر قسط همین حالا محاسبه و ثبت می‌شود تا هم لینک
+    // پرداخت اقساط بعدی وجود داشته باشد و هم پنل بدهیِ هر نفر را بداند.
+    const installmentCount = wantsPayment ? normalizeInstallments(form.paymentInstallments) : 1;
+    let firstAmount = wantsPayment ? form.paymentAmount : null;
+    let payToken = null;
+    if (wantsPayment && installmentCount > 1) {
+      const parts = splitAmount(form.paymentAmount, installmentCount);
+      const dates = dueDates(installmentCount, normalizeIntervalDays(form.paymentIntervalDays));
+      payToken = newPayToken();
+      await prisma.formInstallment.createMany({
+        data: parts.map((amount, i) => ({
+          responseId: response.id,
+          number: i + 1,
+          amount,
+          dueDate: dates[i],
+        })),
+      });
+      await prisma.formResponse.update({ where: { id: response.id }, data: { payToken } });
+      firstAmount = parts[0];
+    }
+
     const site = await siteUrl();
     const lines = fields
       .map((f) => {
@@ -90,7 +113,10 @@ export async function POST(request, { params }) {
       const ping = [
         `📋 پاسخ تازه — ${form.title}`,
         ...lines.slice(0, 20),
-        wantsPayment ? `💰 مبلغ: ${money(form.paymentAmount)} تومان (در انتظار پرداخت)` : null,
+        wantsPayment
+          ? `💰 مبلغ: ${money(form.paymentAmount)} تومان (در انتظار پرداخت)`
+            + (installmentCount > 1 ? `\n🗓 ${money(installmentCount)} قسط · قسط اول: ${money(firstAmount)} تومان` : '')
+          : null,
         `پنل: https://www.bardashtt.com/dashboard/admin/forms/${form.id}`,
       ].filter(Boolean).join('\n');
       sendMessage(ping).catch(() => {});
@@ -109,17 +135,19 @@ export async function POST(request, { params }) {
       }).catch(() => {});
     }
 
+    const installmentsUrl = payToken ? `${site}/installments/${payToken}` : '';
+
     if (!wantsPayment) {
       return Response.json({ ok: true, message: form.successText });
     }
 
     // پرداخت اختیاری و درگاه خاموش: پاسخ ثبت شده، فقط پرداخت انجام نشده است.
     if (!gatewayReady) {
-      return Response.json({ ok: true, message: form.successText, paid: false });
+      return Response.json({ ok: true, message: form.successText, paid: false, installmentsUrl });
     }
 
     const r = await zibalRequest({
-      amountToman: form.paymentAmount,
+      amountToman: firstAmount,
       orderId: response.id,
       description: `${form.paymentTitle || form.title}`.slice(0, 200),
       mobile: responseMobile(fields, data),
@@ -130,7 +158,13 @@ export async function POST(request, { params }) {
         where: { id: response.id },
         data: { gatewayTrackId: r.trackId },
       });
-      return Response.json({ ok: true, redirectUrl: r.startUrl, amount: form.paymentAmount });
+      return Response.json({
+        ok: true,
+        redirectUrl: r.startUrl,
+        amount: firstAmount,
+        installmentsUrl,
+        installments: installmentCount > 1 ? { count: installmentCount, first: firstAmount } : undefined,
+      });
     }
 
     // تراکنش ساخته نشد: پاسخ ثبت است و مدیر پیگیری می‌کند.
@@ -138,6 +172,7 @@ export async function POST(request, { params }) {
       ok: true,
       paid: false,
       message: 'پاسخ شما ثبت شد، اما اتصال به درگاه پرداخت در این لحظه ممکن نشد. همکاران ما برای هماهنگیِ پرداخت با شما تماس می‌گیرند.',
+      installmentsUrl,
     });
   } catch {
     return Response.json({ ok: false, error: 'ثبت پاسخ انجام نشد؛ دوباره تلاش کنید.' }, { status: 500 });

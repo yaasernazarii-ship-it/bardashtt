@@ -15,6 +15,8 @@ export default function PublicForm({ slug, fields, submitText, successText, paym
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [sentMessage, setSentMessage] = useState('');
+  // لینک صفحهٔ اقساط برای ثبت‌نام اقساطی؛ کاربر باید بتواند ذخیره یا کپی کند.
+  const [installmentsUrl, setInstallmentsUrl] = useState('');
   const [error, setError] = useState('');
   const [redirecting, setRedirecting] = useState(false);
   // وضعیت آپلود عکس برای هر فیلد: uploading | error message
@@ -121,6 +123,7 @@ export default function PublicForm({ slug, fields, submitText, successText, paym
         return;
       }
       setSentMessage(data.message || successText);
+      setInstallmentsUrl(data.installmentsUrl || '');
       setSent(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
@@ -147,6 +150,23 @@ export default function PublicForm({ slug, fields, submitText, successText, paym
         <span className="pf-done__ico" aria-hidden="true"><Icon name="checkMark" size={26} /></span>
         <h2 className="pf-done__title">ثبت شد</h2>
         <p>{sentMessage || successText}</p>
+        {installmentsUrl ? (
+          <div className="pf-done__link">
+            <p>لینک اختصاصی اقساط شما (این را نگه دارید تا اقساط بعدی را از همین‌جا پرداخت کنید):</p>
+            <a href={installmentsUrl} dir="ltr">{installmentsUrl}</a>
+            <button
+              type="button"
+              className="pf-done__again"
+              onClick={() => {
+                navigator.clipboard?.writeText(installmentsUrl)
+                  .then(() => setSentMessage('لینک اقساط کپی شد.'))
+                  .catch(() => window.prompt('این لینک را کپی کنید:', installmentsUrl));
+              }}
+            >
+              کپی لینک اقساط
+            </button>
+          </div>
+        ) : null}
         <button type="button" className="pf-done__again" onClick={() => {
           const reset = {};
           for (const f of fields) reset[f.id] = f.type === 'checkbox' ? [] : '';
@@ -154,6 +174,7 @@ export default function PublicForm({ slug, fields, submitText, successText, paym
           setErrors({});
           setUploadError({});
           setError('');
+          setInstallmentsUrl('');
           setSent(false);
         }}>
           ارسال پاسخ دیگر
