@@ -12,6 +12,25 @@ function relTime(iso) {
   return dateFmt.format(d);
 }
 
+// درخواست‌های فرم «همکاری» صفحهٔ برداشت سینمای پارس با همین پیشوند در نام گفتگو
+// ذخیره می‌شوند؛ جداکردنشان در فهرست باعث می‌شود مدیر آن‌ها را با چت معمولی
+// اشتباه نگیرد و به‌سادگی پیدا کند.
+const COLLAB_PREFIX = 'درخواست همکاری';
+const isCollab = (c) => String(c?.visitorName || '').startsWith(COLLAB_PREFIX);
+
+// نام واقعی درخواست‌دهنده بدون پیشوند، تا در فهرست تمیز دیده شود و برچسب جدا بماند.
+function displayName(c) {
+  const name = String(c?.visitorName || '');
+  if (!name.startsWith(COLLAB_PREFIX)) return name;
+  return name.slice(COLLAB_PREFIX.length).replace(/^[·\s-]+/, '').trim() || 'درخواست همکاری';
+}
+
+const FILTERS = [
+  { key: 'all', label: 'همه' },
+  { key: 'collab', label: 'درخواست همکاری' },
+  { key: 'unread', label: 'خوانده‌نشده' },
+];
+
 export default function AdminSupport() {
   const [conversations, setConversations] = useState([]);
   const [activeId, setActiveId] = useState(null);
@@ -20,6 +39,7 @@ export default function AdminSupport() {
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [filter, setFilter] = useState('all');
   const msgsRef = useRef(null);
   const activeIdRef = useRef(null);
 
@@ -91,11 +111,37 @@ export default function AdminSupport() {
     setSending(false);
   }
 
+  const collabCount = conversations.filter(isCollab).length;
+  const visible = conversations.filter((c) => {
+    if (filter === 'collab') return isCollab(c);
+    if (filter === 'unread') return c.adminUnread > 0;
+    return true;
+  });
+
   return (
     <div className="admin-support">
       <div className="admin-support__list">
-        {conversations.length === 0 && <p className="admin-support__empty">هنوز گفتگویی ثبت نشده است.</p>}
-        {conversations.map((c) => (
+        <div className="admin-support__filters" role="tablist" aria-label="فیلتر گفتگوها">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              role="tab"
+              aria-selected={filter === f.key}
+              className={`admin-support__filter${filter === f.key ? ' active' : ''}`}
+              onClick={() => setFilter(f.key)}
+            >
+              {f.label}
+              {f.key === 'collab' && collabCount > 0 ? ` (${collabCount})` : ''}
+            </button>
+          ))}
+        </div>
+        {visible.length === 0 && (
+          <p className="admin-support__empty">
+            {conversations.length === 0 ? 'هنوز گفتگویی ثبت نشده است.' : 'در این فیلتر گفتگویی نیست.'}
+          </p>
+        )}
+        {visible.map((c) => (
           <button
             key={c.id}
             type="button"
@@ -103,10 +149,11 @@ export default function AdminSupport() {
             onClick={() => openConversation(c.id)}
           >
             <div className="admin-support__item-top">
-              <strong>{c.visitorName}</strong>
+              <strong>{displayName(c)}</strong>
               <span className="admin-support__time">{relTime(c.lastMessageAt)}</span>
             </div>
             <div className="admin-support__item-bottom">
+              {isCollab(c) && <span className="admin-support__tag">درخواست همکاری</span>}
               {c.visitorPhone && <span dir="ltr" className="admin-support__phone">{c.visitorPhone}</span>}
               {c.status === 'closed' && <span className="admin-support__closed">بسته</span>}
               {c.adminUnread > 0 && <span className="admin-support__badge">{c.adminUnread}</span>}
@@ -122,7 +169,8 @@ export default function AdminSupport() {
           <>
             <div className="admin-support__pane-head">
               <div>
-                <strong>{activeMeta?.visitorName || '...'}</strong>
+                <strong>{activeMeta ? displayName(activeMeta) : '...'}</strong>
+                {activeMeta && isCollab(activeMeta) && <span className="admin-support__tag">درخواست همکاری</span>}
                 {activeMeta?.visitorPhone && <span dir="ltr" className="admin-support__phone"> {activeMeta.visitorPhone}</span>}
               </div>
             </div>

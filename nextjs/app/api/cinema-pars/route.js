@@ -24,16 +24,46 @@ function clean(value, max) {
 }
 
 export async function POST(request) {
+  // اگر جاوااسکریپت صفحه اجرا نشود (کش کهنه، افزونه یا شبکهٔ پیام‌رسان‌ها)، فرم
+  // به‌صورت ارسال معمولی مرورگر می‌آید. در این حالت به‌جای پاسخ JSON به همان
+  // صفحه برگردانده می‌شویم تا کاربر پیام موفقیت/خطا را ببیند و درخواستش گم نشود.
+  const isNativeForm = String(request.headers.get('content-type') || '')
+    .includes('application/x-www-form-urlencoded');
+
+  const backToPage = (params) => {
+    let base = '';
+    try { base = new URL(String(request.headers.get('referer') || '')).pathname; } catch { base = ''; }
+    if (!base || base.startsWith('/api/')) base = '/cinema-pars';
+    // آدرس بازگشت باید با دامنهٔ عمومی ساخته شود؛ request.url پشت پروکسی به
+    // localhost اشاره می‌کند و کاربر را به آدرس داخلی می‌فرستاد.
+    const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || '';
+    const proto = request.headers.get('x-forwarded-proto') || 'https';
+    const origin = host ? `${proto}://${host}` : new URL(request.url).origin;
+    const url = new URL(base, origin);
+    Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
+    url.hash = 'collaborate';
+    return Response.redirect(url.toString(), 303);
+  };
+  const fail = (message, status) => (isNativeForm
+    ? backToPage({ formError: message })
+    : Response.json({ ok: false, error: message }, { status }));
+  const succeed = () => (isNativeForm ? backToPage({ sent: '1' }) : Response.json({ ok: true }));
+
   try {
     const ip = String(request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || '')
       .split(',')[0].trim().slice(0, 64) || 'unknown';
     const rateKey = `cinemaPars:${ip}`;
     if (await isLocked(rateKey, { max: 10 })) {
-      return Response.json({ ok: false, error: 'تعداد درخواست‌های ارسالی زیاد بود. کمی بعد دوباره تلاش کنید.' }, { status: 429 });
+      return fail('تعداد درخواست‌های ارسالی زیاد بود. کمی بعد دوباره تلاش کنید.', 429);
     }
 
     let data = {};
-    try { data = await request.json(); } catch { /* بدنهٔ نامعتبر */ }
+    if (isNativeForm) {
+      const formData = await request.formData().catch(() => null);
+      if (formData) data = Object.fromEntries(formData.entries());
+    } else {
+      try { data = await request.json(); } catch { /* بدنهٔ نامعتبر */ }
+    }
 
     const name = clean(data.name, 80);
     // شماره با هر زبان یا قالب (فارسی، عربی، +۹۸) پذیرفته و یکدست ذخیره می‌شود.
@@ -45,14 +75,14 @@ export async function POST(request) {
     const subject = subjects.includes(requestedSubject) ? requestedSubject : (subjects[subjects.length - 1] || 'سایر');
     const message = clean(data.message, 2000);
 
-    if (name.length < 3) return Response.json({ ok: false, error: 'نام و نام خانوادگی را کامل وارد کنید.' }, { status: 400 });
+    if (name.length < 3) return fail('نام و نام خانوادگی را کامل وارد کنید.', 400);
     if (!phone) {
-      return Response.json({ ok: false, error: 'شمارهٔ تماس معتبر نیست.' }, { status: 400 });
+      return fail('شمارهٔ تماس معتبر نیست.', 400);
     }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      return Response.json({ ok: false, error: 'نشانی ایمیل معتبر نیست.' }, { status: 400 });
+      return fail('نشانی ایمیل معتبر نیست.', 400);
     }
-    if (message.length < 10) return Response.json({ ok: false, error: 'شرح درخواست را کامل‌تر بنویسید.' }, { status: 400 });
+    if (message.length < 10) return fail('شرح درخواست را کامل‌تر بنویسید.', 400);
 
     await recordFailure(rateKey, { windowMs: 10 * 60 * 1000 });
 
@@ -90,8 +120,8 @@ export async function POST(request) {
       sendMessage(ping).catch(() => {});
     }
 
-    return Response.json({ ok: true });
+    return succeed();
   } catch {
-    return Response.json({ ok: false, error: 'ثبت درخواست انجام نشد. دوباره تلاش کنید.' }, { status: 500 });
+    return fail('ثبت درخواست انجام نشد. دوباره تلاش کنید.', 500);
   }
 }

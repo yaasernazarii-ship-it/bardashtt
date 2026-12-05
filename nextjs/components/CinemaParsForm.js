@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 // برچسب‌ها و گزینه‌های این فرم از رجیستری محتوای پنل (کلیدهای cp.form.*) می‌آیند
 // تا مدیر بتواند متن‌ها را بدون تغییر کد عوض کند.
@@ -33,6 +33,15 @@ export default function CinemaParsForm({ labels = {} }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
+
+  // اگر مرورگر جاوااسکریپت را اجرا نکرده باشد، فرم به‌صورت ارسال معمولی به همان
+  // مسیر API می‌رود و پاسخ با ?sent=1 یا ?formError=… به همین صفحه برمی‌گردد.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('sent') === '1') setSent(true);
+    const nativeError = params.get('formError');
+    if (nativeError) setError(nativeError);
+  }, []);
 
   // فیلد شماره همیشه با ارقام لاتین نمایش و ذخیره می‌شود، حتی اگر کاربر با
   // صفحه‌کلید فارسی تایپ کند.
@@ -84,7 +93,7 @@ export default function CinemaParsForm({ labels = {} }) {
   }
 
   return (
-    <form className="cp-form" onSubmit={submit} noValidate>
+    <form className="cp-form" action="/api/cinema-pars" method="post" onSubmit={submit} noValidate>
       <div className="cp-form__row">
         <label className="cp-form__field">
           <span>{L.name}</span>
