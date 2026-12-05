@@ -3786,6 +3786,18 @@ div.admin-stat { cursor: default; }
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .pf-pay__amount small { font-size: .7rem; font-weight: 600; color: var(--muted); }
+.pf-pay__label { display: inline-flex; flex-direction: column; gap: 3px; }
+.pf-pay__sub { font-size: .68rem; font-weight: 600; color: #8a6400; }
+.pf-inst {
+  display: grid; gap: 5px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid #ecdcb4; background: #fff8e6;
+}
+.pf-inst__pick {
+  display: flex; align-items: flex-start; gap: 8px;
+  font-size: .78rem; font-weight: 700; line-height: 1.8; color: var(--dark); cursor: pointer;
+}
+.pf-inst__pick input { width: 17px; height: 17px; margin: 3px 0 0; accent-color: #c9a227; flex: none; }
+.pf-inst__hint { margin: 0; font-size: .7rem; line-height: 1.9; color: var(--muted); }
 .pf-pay__note { margin: 0; font-size: .72rem; line-height: 1.9; color: var(--muted); }
 
 .pf-actions { display: grid; gap: 10px; padding-top: 4px; }

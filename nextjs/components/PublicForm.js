@@ -17,6 +17,11 @@ export default function PublicForm({ slug, fields, submitText, successText, paym
   const [sentMessage, setSentMessage] = useState('');
   // لینک صفحهٔ اقساط برای ثبت‌نام اقساطی؛ کاربر باید بتواند ذخیره یا کپی کند.
   const [installmentsUrl, setInstallmentsUrl] = useState('');
+  // طرح اقساط فرم؛ پیش‌فرض انتخاب‌شده است تا همان چیزی که مدیر تنظیم کرده
+  // روی فرم دیده شود. پرداخت‌کننده می‌تواند تیک را بردارد و کل مبلغ را یک‌جا بدهد.
+  const plan = payment?.installments || null;
+  const [installmentPay, setInstallmentPay] = useState(Boolean(payment?.installments));
+  const payNow = plan && installmentPay ? plan.first : payment?.amount;
   const [error, setError] = useState('');
   const [redirecting, setRedirecting] = useState(false);
   // وضعیت آپلود عکس برای هر فیلد: uploading | error message
@@ -107,7 +112,7 @@ export default function PublicForm({ slug, fields, submitText, successText, paym
       const res = await fetch(`/api/forms/${slug}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
+        body: JSON.stringify({ ...values, ...(plan ? { installments: installmentPay } : {}) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!data.ok) {
@@ -332,11 +337,37 @@ export default function PublicForm({ slug, fields, submitText, successText, paym
       {payment ? (
         <div className="pf-pay">
           <div className="pf-pay__row">
-            <span className="pf-pay__label">{payment.title || 'هزینهٔ ثبت‌نام'}</span>
+            <span className="pf-pay__label">
+              {payment.title || 'هزینهٔ ثبت‌نام'}
+              {plan && installmentPay ? <small className="pf-pay__sub">قسط اول از {plan.count.toLocaleString('fa-IR')} قسط</small> : null}
+            </span>
             <span className="pf-pay__amount">
-              {Number(payment.amount).toLocaleString('fa-IR')} <small>تومان</small>
+              {Number(payNow).toLocaleString('fa-IR')} <small>تومان</small>
             </span>
           </div>
+
+          {plan ? (
+            <div className="pf-inst">
+              <label className="pf-inst__pick">
+                <input
+                  type="checkbox"
+                  checked={installmentPay}
+                  onChange={(e) => setInstallmentPay(e.target.checked)}
+                />
+                <span>
+                  پرداخت اقساطی: {plan.count.toLocaleString('fa-IR')} قسط، هر{' '}
+                  {plan.intervalDays.toLocaleString('fa-IR')} روز — جمع{' '}
+                  {Number(payment.amount).toLocaleString('fa-IR')} تومان
+                </span>
+              </label>
+              <p className="pf-inst__hint">
+                {installmentPay
+                  ? `الان فقط قسط اول (${Number(plan.first).toLocaleString('fa-IR')} تومان) پرداخت می‌شود؛ بقیه از لینک اختصاصی اقساط که بعد از ثبت نشان داده می‌شود.`
+                  : `تیک را بزنید تا به‌جای کل مبلغ، اول فقط ${Number(plan.first).toLocaleString('fa-IR')} تومان پرداخت کنید.`}
+              </p>
+            </div>
+          ) : null}
+
           <p className="pf-pay__note">
             {payment.optional
               ? 'پرداخت اختیاری است؛ می‌توانید بدون پرداخت هم فرم را بفرستید.'
@@ -352,7 +383,7 @@ export default function PublicForm({ slug, fields, submitText, successText, paym
           ) : sending ? (
             <><span className="pf-spinner" aria-hidden="true" />در حال ارسال…</>
           ) : payment && !payment.optional ? (
-            `ثبت و پرداخت ${Number(payment.amount).toLocaleString('fa-IR')} تومان`
+            `ثبت و پرداخت ${Number(payNow).toLocaleString('fa-IR')} تومان`
           ) : (
             submitText || 'ارسال فرم'
           )}

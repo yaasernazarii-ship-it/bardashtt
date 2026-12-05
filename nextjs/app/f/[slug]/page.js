@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import PublicForm from '@/components/PublicForm';
 import { prisma } from '@/lib/prisma';
 import { siteUrl } from '@/lib/siteUrl';
+import { splitAmount, normalizeInstallments, normalizeIntervalDays } from '@/lib/installments';
 
 // فرم‌ها باید در هر درخواست خوانده شوند تا تغییر پنل بلافاصله اعمال شود.
 export const dynamic = 'force-dynamic';
@@ -60,12 +61,29 @@ export default async function PublicFormPage({ params }) {
       slug: true, title: true, description: true, status: true, fields: true,
       submitText: true, successText: true, posterImage: true,
       paymentEnabled: true, paymentAmount: true, paymentTitle: true, paymentOptional: true,
+      paymentInstallments: true, paymentIntervalDays: true,
     },
   }).catch(() => null);
 
   if (!form) notFound();
 
   const fields = Array.isArray(form.fields) ? form.fields : [];
+
+  // طرح اقساط همین‌جا محاسبه می‌شود تا فرم عمومی همان چیزی را نشان دهد که
+  // هنگام ثبت‌نام واقعاً پرداخت می‌شود؛ قبلاً تنظیم اقساط فقط در پنل دیده می‌شد.
+  const installments = form.paymentEnabled && form.paymentAmount
+    ? normalizeInstallments(form.paymentInstallments)
+    : 1;
+  const paymentPlan = form.paymentEnabled && form.paymentAmount ? {
+    amount: form.paymentAmount,
+    title: form.paymentTitle,
+    optional: form.paymentOptional,
+    installments: installments > 1 ? {
+      count: installments,
+      intervalDays: normalizeIntervalDays(form.paymentIntervalDays),
+      first: splitAmount(form.paymentAmount, installments)[0],
+    } : null,
+  } : null;
 
   return (
     <div className="pf-shell">
@@ -95,11 +113,7 @@ export default async function PublicFormPage({ params }) {
                 fields={fields}
                 submitText={form.submitText}
                 successText={form.successText}
-                payment={form.paymentEnabled && form.paymentAmount ? {
-                  amount: form.paymentAmount,
-                  title: form.paymentTitle,
-                  optional: form.paymentOptional,
-                } : null}
+                payment={paymentPlan}
               />
             ) : (
               <p className="pf-notice">این فرم هنوز فیلدی ندارد.</p>

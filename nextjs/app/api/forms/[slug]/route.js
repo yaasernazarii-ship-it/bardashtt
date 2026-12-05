@@ -78,7 +78,10 @@ export async function POST(request, { params }) {
 
     // اگر فرم اقساطی است، سهم هر قسط همین حالا محاسبه و ثبت می‌شود تا هم لینک
     // پرداخت اقساط بعدی وجود داشته باشد و هم پنل بدهیِ هر نفر را بداند.
-    const installmentCount = wantsPayment ? normalizeInstallments(form.paymentInstallments) : 1;
+    // اگر خود پاسخ‌دهنده صریحاً اقساط را نخواسته باشد (installments:false)،
+    // کل مبلغ یک‌جا می‌رود و ردیف اقساطی ساخته نمی‌شود.
+    const wantsInstallments = body?.installments !== false;
+    const installmentCount = wantsPayment && wantsInstallments ? normalizeInstallments(form.paymentInstallments) : 1;
     let firstAmount = wantsPayment ? form.paymentAmount : null;
     let payToken = null;
     if (wantsPayment && installmentCount > 1) {
