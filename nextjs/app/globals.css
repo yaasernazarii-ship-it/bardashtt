@@ -1872,6 +1872,8 @@ summary:focus-visible {
 .pay-badge--paid .pay-badge__dot     { background: #16A34A; }
 .pay-badge--canceled { background: #FEF2F2; color: #DC2626; border-color: #FECACA; }
 .pay-badge--canceled .pay-badge__dot { background: #DC2626; }
+.pay-badge--failed   { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+.pay-badge--failed .pay-badge__dot   { background: #B91C1C; }
 
 .pay-card__actions {
   display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;

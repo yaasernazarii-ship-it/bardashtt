@@ -10,6 +10,7 @@ const STATUS = {
   pending: { label: 'در انتظار پرداخت' },
   paid: { label: 'پرداخت‌شده' },
   canceled: { label: 'لغوشده' },
+  failed: { label: 'ناموفق' },
 };
 
 function StatusBadge({ status }) {
@@ -26,6 +27,7 @@ const emptyForm = { userIds: [], courseKey: '', title: '', amount: '', promote: 
 
 export default function AdminPayments() {
   const [payments, setPayments] = useState([]);
+  const [formPayments, setFormPayments] = useState([]);
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -43,7 +45,7 @@ export default function AdminPayments() {
     setLoading(true);
     const res = await fetch('/api/admin/payments');
     const d = await res.json();
-    if (d.ok) { setPayments(d.payments); setStudents(d.students); }
+    if (d.ok) { setPayments(d.payments); setStudents(d.students); setFormPayments(d.formPayments || []); }
     else setError(d.error || 'خطا در بارگذاری.');
     setLoading(false);
   }
@@ -143,7 +145,15 @@ export default function AdminPayments() {
     canceled: payments.filter((p) => p.status === 'canceled').length,
   };
   const paidTotal = payments.filter((p) => p.status === 'paid').reduce((sum, p) => sum + Number(p.amount || 0), 0);
+  // پرداخت‌های فرم‌ها (شهریهٔ ورکشاپ) جدا شمرده می‌شوند تا با پرداخت هنرجویان قاطی نشود.
+  const formPaid = formPayments.filter((p) => p.status === 'paid');
+  const formPaidTotal = formPaid.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+  const formPending = formPayments.filter((p) => p.status === 'pending');
   const needle = query.trim().toLowerCase();
+  const visibleFormPayments = formPayments.filter((p) => {
+    if (!needle) return true;
+    return [p.name, p.phone, p.formTitle, p.refId].filter(Boolean).join(' ').toLowerCase().includes(needle);
+  });
   const visiblePayments = payments.filter((p) => {
     if (filter !== 'all' && p.status !== filter) return false;
     if (!needle) return true;
@@ -163,6 +173,12 @@ export default function AdminPayments() {
         <button type="button" className={`admin-stat admin-stat--warning ${filter === 'pending' ? 'is-active' : ''}`} onClick={() => setFilter('pending')}><strong>{counts.pending.toLocaleString('fa-IR')}</strong><span>در انتظار پرداخت</span></button>
         <button type="button" className={`admin-stat admin-stat--success ${filter === 'paid' ? 'is-active' : ''}`} onClick={() => setFilter('paid')}><strong>{counts.paid.toLocaleString('fa-IR')}</strong><span>پرداخت‌شده</span></button>
         <div className="admin-stat admin-stat--money"><strong>{money(paidTotal)}</strong><span>مجموع وصول‌شده (تومان)</span></div>
+        {formPayments.length > 0 && (
+          <div className="admin-stat admin-stat--money">
+            <strong>{money(formPaidTotal)}</strong>
+            <span>وصول از فرم‌ها (تومان) · {money(formPaid.length)} پرداخت</span>
+          </div>
+        )}
       </div>
 
       <div className="admin-list-toolbar">
@@ -319,6 +335,48 @@ export default function AdminPayments() {
             );
           })}
         </div>
+      )}
+
+      {/* پرداخت‌های ثبت‌نام فرم‌ها (مثل شهریهٔ ورکشاپ) */}
+      {formPayments.length > 0 && (
+        <section style={{ marginTop: 28 }}>
+          <div className="dash-head" style={{ display: 'block', marginBottom: 12 }}>
+            <h2 className="dash-head__title" style={{ fontSize: '1.05rem' }}>پرداخت‌های فرم‌ها</h2>
+            <p className="dash-head__sub">
+              شهریه‌هایی که از فرم‌های سایت (مثل ثبت‌نام ورکشاپ) پرداخت شده‌اند.
+              {formPending.length > 0 ? ` ${money(formPending.length)} مورد هنوز در انتظار پرداخت است.` : ''}
+            </p>
+          </div>
+
+          {visibleFormPayments.length === 0 ? (
+            <p style={{ color: 'var(--muted)' }}>موردی با این جست‌وجو پیدا نشد.</p>
+          ) : (
+            <div className="pay-list">
+              {visibleFormPayments.map((p) => (
+                <div key={p.id} className={`pay-card pay-card--${p.status === 'paid' ? 'paid' : 'pending'}`}>
+                  <div className="pay-card__top" style={{ cursor: 'default' }}>
+                    <div className="pay-card__main">
+                      <div className="pay-card__title">
+                        {p.name}
+                        {p.phone && <span style={{ color: 'var(--muted)', fontWeight: 400 }} dir="ltr"> · {p.phone}</span>}
+                      </div>
+                      <div className="pay-card__sub">
+                        {p.formTitle}
+                        <span className="dot">·</span>{dateFmt.format(new Date(p.paidAt || p.createdAt))}
+                        {p.refId && <><span className="dot">·</span><span dir="ltr">پیگیری {p.refId}</span></>}
+                      </div>
+                    </div>
+                    <div className="pay-card__amount">{money(p.amount)}<span>تومان</span></div>
+                    <StatusBadge status={['paid', 'canceled', 'failed'].includes(p.status) ? p.status : 'pending'} />
+                    {p.formSlug && (
+                      <a className="btn btn--sm btn--outline" href={`/f/${p.formSlug}`} target="_blank" rel="noopener noreferrer">فرم</a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
     </div>
   );

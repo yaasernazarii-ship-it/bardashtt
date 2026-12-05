@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { getSessionUser, isManager } from '@/lib/auth';
 import { courseByKey } from '@/lib/courses';
+import { responseName, responseMobile } from '@/lib/forms';
 
 function serialize(p) {
   return {
@@ -28,7 +29,34 @@ export async function GET() {
     orderBy: { createdAt: 'desc' },
   });
 
-  return Response.json({ ok: true, payments: payments.map(serialize), students });
+  // پرداخت‌های ثبت‌نام فرم‌ها (مثل شهریهٔ ورکشاپ) حساب کاربری ندارند و در Payment
+  // نمی‌نشینند؛ وضعیتشان روی خودِ پاسخ فرم است. برای اینکه در بخش مالی دیده شوند،
+  // این‌جا جدا خوانده و با همان شکل سبک برگردانده می‌شوند.
+  const formRows = await prisma.formResponse.findMany({
+    where: { paymentStatus: { not: 'none' } },
+    orderBy: { createdAt: 'desc' },
+    take: 500,
+    include: { form: { select: { id: true, title: true, slug: true, fields: true } } },
+  });
+  const formPayments = formRows.map((r) => {
+    const fields = Array.isArray(r.form?.fields) ? r.form.fields : [];
+    const data = r.data && typeof r.data === 'object' ? r.data : {};
+    return {
+      id: r.id,
+      formId: r.formId,
+      formTitle: r.form?.title || 'فرم',
+      formSlug: r.form?.slug || '',
+      name: responseName(fields, data) || '—',
+      phone: responseMobile(fields, data) || '',
+      amount: r.paymentAmount || 0,
+      status: r.paymentStatus,
+      refId: r.gatewayRefId || '',
+      paidAt: r.paidAt ? r.paidAt.toISOString() : null,
+      createdAt: r.createdAt.toISOString(),
+    };
+  });
+
+  return Response.json({ ok: true, payments: payments.map(serialize), students, formPayments });
 }
 
 export async function POST(request) {
