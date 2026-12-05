@@ -43,6 +43,8 @@ export default function AdminPosts() {
   const [galleryUrl, setGalleryUrl] = useState('');
   const [importing, setImporting] = useState(false);
   const [importMsg, setImportMsg] = useState('');
+  const [announcing, setAnnouncing] = useState(null);
+  const [announceMsg, setAnnounceMsg] = useState({});
   const fileRef = useRef(null);
   const galleryRef = useRef(null);
   const audioRef = useRef(null);
@@ -185,6 +187,40 @@ export default function AdminPosts() {
     const res = await fetch(`/api/admin/posts/${id}`, { method: 'DELETE' });
     const data = await res.json();
     if (data.ok) { setPosts((prev) => prev.filter((p) => p.id !== id)); if (editingId === id) resetForm(); }
+  }
+
+  // ارسال دستی خبر به کانال‌های پیام‌رسان (بله/ایتا/روبیکا). اگر خبر قبلاً رفته
+  // باشد، با تأیید مدیر دوباره هم می‌رود.
+  async function announce(p) {
+    const force = window.confirm(
+      'ارسال این خبر به کانال‌ها؟\nاگر قبلاً هم ارسال شده باشد، دوباره یک نسخهٔ تازه منتشر می‌شود.',
+    );
+    if (!force) return;
+    setAnnouncing(p.id);
+    setAnnounceMsg((m) => ({ ...m, [p.id]: '' }));
+    try {
+      const res = await fetch(`/api/admin/posts/${p.id}/announce`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ force: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!data.ok && !data.results) {
+        setAnnounceMsg((m) => ({ ...m, [p.id]: data.error || 'ارسال انجام نشد.' }));
+      } else {
+        const parts = Object.entries(data.results || {}).map(([key, r]) => {
+          const label = key === 'bale' ? 'بله' : key === 'eitaa' ? 'ایتا' : key === 'rubika' ? 'روبیکا' : key;
+          if (r.ok) return `${label}: ارسال شد${r.hasCover ? ' (با کاور)' : ''}${r.partial ? ' — متن کامل نرفت' : ''}`;
+          if (r.skipped === 'not-configured') return `${label}: تنظیم نشده`;
+          return `${label}: ناموفق (${r.error || 'خطا'})`;
+        });
+        setAnnounceMsg((m) => ({ ...m, [p.id]: parts.join(' · ') || 'ارسال انجام نشد.' }));
+      }
+    } catch {
+      setAnnounceMsg((m) => ({ ...m, [p.id]: 'ارتباط با سرور برقرار نشد.' }));
+    } finally {
+      setAnnouncing(null);
+    }
   }
 
   async function togglePublish(p) {
@@ -374,8 +410,16 @@ export default function AdminPosts() {
               <div className="enroll-actions" style={{ marginTop: 10, gap: 8 }}>
                 <button className="btn btn--dark" onClick={() => editPost(p)}>ویرایش</button>
                 <button className="btn btn--ghost" onClick={() => togglePublish(p)}>{p.published ? 'پنهان کردن' : 'انتشار'}</button>
+                {p.section === 'news' && (
+                  <button className="btn btn--ghost" disabled={announcing === p.id} onClick={() => announce(p)}>
+                    {announcing === p.id ? 'در حال ارسال…' : 'ارسال در کانال‌ها'}
+                  </button>
+                )}
                 <button className="btn btn--danger" onClick={() => remove(p.id)}>حذف</button>
               </div>
+              {announceMsg[p.id] && (
+                <p className="enroll-admin-meta" style={{ marginTop: 8 }}>{announceMsg[p.id]}</p>
+              )}
             </div>
           ))}
         </div>

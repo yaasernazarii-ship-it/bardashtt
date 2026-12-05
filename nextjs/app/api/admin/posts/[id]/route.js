@@ -3,6 +3,7 @@ import { getSessionUser, isManager } from '@/lib/auth';
 import { SECTION_VALUES } from '@/lib/sections';
 import { BLOG_CATEGORY_VALUES } from '@/lib/blogCategories';
 import { logAction } from '@/lib/audit';
+import { announcePost } from '@/lib/newsAnnouncer';
 
 function serialize(p) {
   return {
@@ -67,6 +68,13 @@ export async function PATCH(request, { params }) {
     await logAction(g.user, {
       action: 'post.update', targetType: 'post', targetId: post.id, summary: `ویرایش مطلب «${post.title}»`,
     });
+
+    // خبری که همین حالا منتشر شد یا متن/کاورش عوض شد، بی‌درنگ در کانال‌ها می‌رود.
+    // (خبر قبلاً ارسال‌شده دوباره نمی‌رود؛ برای ارسال دوباره دکمهٔ پنل هست.)
+    if (post.section === 'news') {
+      announcePost(post.id).catch(() => {});
+    }
+
     return Response.json({ ok: true, post: serialize(post) });
   } catch {
     return Response.json({ ok: false, error: 'مطلب یافت نشد یا درخواست نامعتبر است.' }, { status: 400 });

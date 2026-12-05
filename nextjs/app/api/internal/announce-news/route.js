@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { announcePendingNews, announceOne, activeChannels } from '@/lib/newsAnnouncer';
+import { announcePendingNews, announceOne, announcePost, activeChannels } from '@/lib/newsAnnouncer';
 
 // همان الگوی امنیتی صف پیامک: فقط با راز مشترک در هدر Authorization.
 function authorized(request) {
@@ -15,6 +15,17 @@ export async function POST(request) {
   if (!authorized(request)) {
     return Response.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
+
+  // ?post=<id> یک خبر مشخص را (با force=1 حتی اگر قبلاً رفته) بی‌درنگ می‌فرستد؛
+  // بدون آن، همهٔ خبرهای در انتظار طبق روال بررسی می‌شوند.
+  const url = new URL(request.url);
+  const postId = url.searchParams.get('post');
+  if (postId) {
+    const force = url.searchParams.get('force') === '1';
+    const result = await announcePost(postId, { force });
+    return Response.json(result, { status: result.ok ? 200 : 502 });
+  }
+
   const result = await announcePendingNews();
   return Response.json({ ok: true, ...result });
 }

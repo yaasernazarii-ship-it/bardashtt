@@ -4,6 +4,7 @@ import { slugify } from '@/lib/slug';
 import { SECTION_VALUES, SECTIONS } from '@/lib/sections';
 import { BLOG_CATEGORY_VALUES } from '@/lib/blogCategories';
 import { notifyAll } from '@/lib/notifications';
+import { announcePost } from '@/lib/newsAnnouncer';
 import { logAction } from '@/lib/audit';
 import { randomBytes } from 'crypto';
 
@@ -95,6 +96,11 @@ export async function POST(request) {
       // مطلبی که از سایت دیگری برداشته شده، اعلانش هم مستقیم به همان سایت می‌برد.
       const href = post.sourceUrl || (meta ? (meta.kind === 'article' ? `${meta.path}/${post.slug}` : meta.path) : null);
       await notifyAll({ title: `مطلب جدید در ${label}`, body: post.title, href, kind: 'content' });
+      // انتشار خبر در کانال‌های پیام‌رسان بی‌درنگ و بدون انتظار برای تایمر؛
+      // خطای انتشار نباید ذخیرهٔ مطلب را خراب کند.
+      if (post.section === 'news') {
+        announcePost(post.id).catch(() => {});
+      }
     }
 
     return Response.json({ ok: true, post: serialize(post) });

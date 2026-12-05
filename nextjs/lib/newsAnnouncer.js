@@ -244,3 +244,44 @@ export async function announceOne(channelKeys, postId) {
 
   return { ok: Object.values(results).some((r) => r.ok), post: { id: post.id, title: post.title }, results };
 }
+
+// انتشار بی‌درنگ یک خبر مشخص در همهٔ کانال‌ها، بدون انتظار برای تایمر.
+// همین تابع پس از انتشار/ویرایش خبر از پنل مدیریت صدا زده می‌شود؛ اگر خبر
+// زمان‌بندی‌شده باشد (publishAt آینده) یا منتشرنشده باشد کاری نمی‌کند.
+// با force=true (دکمهٔ «ارسال در کانال‌ها») حتی خبر قبلاً ارسال‌شده هم دوباره می‌رود.
+export async function announcePost(postId, { force = false } = {}) {
+  const now = new Date();
+  const post = await prisma.post.findUnique({ where: { id: postId } });
+  if (!post) return { ok: false, error: 'خبر پیدا نشد' };
+  if (post.section !== 'news') return { ok: false, skipped: 'not-news' };
+  if (!post.published) return { ok: false, skipped: 'draft' };
+  if (post.publishAt && post.publishAt > now) return { ok: false, skipped: 'scheduled' };
+
+  const site = await siteUrl();
+  const results = {};
+
+  for (const channel of CHANNELS) {
+    if (!channel.enabled()) {
+      results[channel.key] = { skipped: 'not-configured' };
+      continue;
+    }
+    if (!force && post[channel.field]) {
+      results[channel.key] = { skipped: 'already-announced' };
+      continue;
+    }
+
+    const res = await deliver(channel, post, site);
+    if (res.ok) {
+      await prisma.post.update({ where: { id: post.id }, data: { [channel.field]: new Date() } });
+      results[channel.key] = res;
+    } else {
+      results[channel.key] = res;
+      await alertAdmin(
+        `⚠️ ارسال خودکار خبر «${post.title}» به کانال ${channel.label} انجام نشد.\n${res.error || ''}`,
+      );
+    }
+  }
+
+  const ok = Object.values(results).some((r) => r.ok);
+  return { ok, post: { id: post.id, title: post.title }, results };
+}

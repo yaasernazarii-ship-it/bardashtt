@@ -1,9 +1,10 @@
 [Unit]
-Description=Run the Bale news announcer every 10 minutes
+Description=Run the news announcer every 30 seconds (safety net for scheduled and worker-created news)
 
 [Timer]
-OnBootSec=3min
-OnUnitActiveSec=10min
+OnBootSec=30s
+OnUnitActiveSec=30s
+AccuracySec=1s
 Unit=announce-news.service
 
 [Install]
