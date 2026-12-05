@@ -3791,3 +3791,6 @@ div.admin-stat { cursor: default; }
   .fb-tabs button { font-size: .78rem; padding: 8px 6px; }
   .pf-submit { width: 100%; }
 }
+
+/* مهر نسخهٔ فایل استایل تا مرورگرها نسخهٔ تازه را بگیرند */
+:root { --asset-version: "20261205"; }
