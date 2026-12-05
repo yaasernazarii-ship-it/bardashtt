@@ -239,7 +239,13 @@ export async function announceOne(channelKeys, postId) {
       results[channel.key] = { ok: false, error: 'not-configured' };
       continue;
     }
-    results[channel.key] = await deliver(channel, post, site);
+    const res = await deliver(channel, post, site);
+    // ارسال آزمایشی هم مثل ارسال واقعی ثبت می‌شود؛ وگرنه تایمر همان خبر را
+    // در اجرای بعدی دوباره می‌فرستد و پیام تکراری در کانال می‌نشیند.
+    if (res.ok) {
+      await prisma.post.update({ where: { id: post.id }, data: { [channel.field]: new Date() } });
+    }
+    results[channel.key] = res;
   }
 
   return { ok: Object.values(results).some((r) => r.ok), post: { id: post.id, title: post.title }, results };
