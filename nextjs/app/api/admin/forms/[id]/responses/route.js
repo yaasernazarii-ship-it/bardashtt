@@ -42,6 +42,8 @@ export async function GET(request, { params }) {
       id: r.id,
       data: r.data,
       isRead: r.isRead,
+      paymentStatus: r.paymentStatus,
+      paymentAmount: r.paymentAmount,
       createdAt: r.createdAt.toISOString(),
     })),
   });

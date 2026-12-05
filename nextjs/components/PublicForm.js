@@ -5,7 +5,7 @@ import Icon from './Icon';
 
 // رندر فرم عمومی از تعریف فیلدها. اعتبارسنجی نهایی سمت سرور انجام می‌شود؛
 // این‌جا فقط جلوی ارسال خالی/نامعتبر گرفته می‌شود تا کاربر رفت‌وبرگشت اضافه نکند.
-export default function PublicForm({ slug, fields, submitText, successText }) {
+export default function PublicForm({ slug, fields, submitText, successText, payment = null }) {
   const [values, setValues] = useState(() => {
     const init = {};
     for (const f of fields) init[f.id] = f.type === 'checkbox' ? [] : '';
@@ -14,7 +14,9 @@ export default function PublicForm({ slug, fields, submitText, successText }) {
   const [errors, setErrors] = useState({});
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [sentMessage, setSentMessage] = useState('');
   const [error, setError] = useState('');
+  const [redirecting, setRedirecting] = useState(false);
 
   // فیلدهای شماره‌ای همیشه با ارقام لاتین نمایش داده می‌شوند؛ اگر کاربر با صفحه‌کلید
   // فارسی تایپ کند، همان لحظه تبدیل می‌شود و ثبت هم انگلیسی انجام می‌گیرد.
@@ -80,6 +82,14 @@ export default function PublicForm({ slug, fields, submitText, successText }) {
         setError(data.error || 'ارسال انجام نشد؛ دوباره تلاش کنید.');
         return;
       }
+      // پاسخ ثبت شد و باید به درگاه برود؛ فرم را «ثبت‌شده» نشان نمی‌دهیم تا
+      // کاربر فکر نکند پرداخت هم تمام شده است.
+      if (data.redirectUrl) {
+        setRedirecting(true);
+        window.location.assign(data.redirectUrl);
+        return;
+      }
+      setSentMessage(data.message || successText);
       setSent(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
@@ -105,7 +115,7 @@ export default function PublicForm({ slug, fields, submitText, successText }) {
       <div className="pf-done" role="status">
         <span className="pf-done__ico" aria-hidden="true"><Icon name="checkMark" size={26} /></span>
         <h2 className="pf-done__title">ثبت شد</h2>
-        <p>{successText}</p>
+        <p>{sentMessage || successText}</p>
         <button type="button" className="pf-done__again" onClick={() => {
           const reset = {};
           for (const f of fields) reset[f.id] = f.type === 'checkbox' ? [] : '';
@@ -227,9 +237,33 @@ export default function PublicForm({ slug, fields, submitText, successText }) {
 
       {error ? <p className="pf-error pf-error--form" role="alert">{error}</p> : null}
 
+      {payment ? (
+        <div className="pf-pay">
+          <div className="pf-pay__row">
+            <span className="pf-pay__label">{payment.title || 'هزینهٔ ثبت‌نام'}</span>
+            <span className="pf-pay__amount">
+              {Number(payment.amount).toLocaleString('fa-IR')} <small>تومان</small>
+            </span>
+          </div>
+          <p className="pf-pay__note">
+            {payment.optional
+              ? 'پرداخت اختیاری است؛ می‌توانید بدون پرداخت هم فرم را بفرستید.'
+              : 'پس از تکمیل فرم به درگاه پرداخت امن منتقل می‌شوید. ثبت‌نام شما پس از پرداخت نهایی می‌شود.'}
+          </p>
+        </div>
+      ) : null}
+
       <div className="pf-actions">
-        <button type="submit" className="pf-submit" disabled={sending}>
-          {sending ? <><span className="pf-spinner" aria-hidden="true" />در حال ارسال…</> : (submitText || 'ارسال فرم')}
+        <button type="submit" className="pf-submit" disabled={sending || redirecting}>
+          {redirecting ? (
+            <><span className="pf-spinner" aria-hidden="true" />در حال انتقال به درگاه…</>
+          ) : sending ? (
+            <><span className="pf-spinner" aria-hidden="true" />در حال ارسال…</>
+          ) : payment && !payment.optional ? (
+            `ثبت و پرداخت ${Number(payment.amount).toLocaleString('fa-IR')} تومان`
+          ) : (
+            submitText || 'ارسال فرم'
+          )}
         </button>
         <p className="pf-actions__note">با ارسال، اطلاعات شما فقط برای پیگیری همین درخواست استفاده می‌شود.</p>
       </div>

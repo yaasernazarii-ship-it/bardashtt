@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { getSessionUser, isManager } from '@/lib/auth';
-import { normalizeSlug, sanitizeFields } from '@/lib/forms';
+import { normalizeSlug, sanitizeFields, sanitizePayment } from '@/lib/forms';
 
 // خواندن، ویرایش و حذف یک فرم.
 async function guard() {
@@ -33,6 +33,10 @@ export async function GET(_request, { params }) {
       submitText: form.submitText,
       successText: form.successText,
       notifyBale: form.notifyBale,
+      paymentEnabled: form.paymentEnabled,
+      paymentAmount: form.paymentAmount,
+      paymentTitle: form.paymentTitle,
+      paymentOptional: form.paymentOptional,
       updatedAt: form.updatedAt.toISOString(),
       responses: form._count.responses,
     },
@@ -57,6 +61,11 @@ export async function PUT(request, { params }) {
   const fields = sanitizeFields(body?.fields);
   if (!fields) return Response.json({ ok: false, error: 'یکی از فیلدها نامعتبر است؛ برچسب و گزینه‌ها را بررسی کنید.' }, { status: 400 });
 
+  const payment = sanitizePayment(body);
+  if (body?.paymentEnabled === true && !payment.paymentEnabled) {
+    return Response.json({ ok: false, error: 'برای پرداخت، مبلغ را به تومان و بزرگ‌تر از ۱۰۰۰ وارد کنید.' }, { status: 400 });
+  }
+
   const status = ['draft', 'published', 'closed'].includes(body?.status) ? body.status : 'draft';
   if (status === 'published' && fields.length === 0) {
     return Response.json({ ok: false, error: 'فرم بدون فیلد منتشر نمی‌شود؛ اول حداقل یک فیلد اضافه کنید.' }, { status: 400 });
@@ -74,6 +83,7 @@ export async function PUT(request, { params }) {
         submitText: String(body?.submitText ?? '').trim().slice(0, 80) || 'ارسال فرم',
         successText: String(body?.successText ?? '').trim().slice(0, 500) || 'پاسخ شما ثبت شد. ممنون!',
         notifyBale: body?.notifyBale !== false,
+        ...payment,
       },
     });
     return Response.json({ ok: true, form: { id: form.id, slug: form.slug, status: form.status } });

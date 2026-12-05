@@ -8,6 +8,14 @@ const dateFmt = new Intl.DateTimeFormat('fa-IR', {
   year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
 });
 
+// وضعیت پرداخت هر ثبت‌نام؛ فرم‌های رایگان ستون پرداخت ندارند.
+const PAY_LABEL = {
+  pending: 'در انتظار پرداخت',
+  paid: 'پرداخت شد',
+  canceled: 'لغو شد',
+  failed: 'ناموفق',
+};
+
 // جدول پاسخ‌ها. خودِ داده از سرور رندر شده می‌آید؛ این کامپوننت فقط برای
 // دکمه‌های حذف و «همه خوانده شد» است و بعد از هر تغییر صفحه را تازه می‌کند.
 export default function FormResponses({ formId, fields, responses }) {
@@ -17,6 +25,7 @@ export default function FormResponses({ formId, fields, responses }) {
   const [busyId, setBusyId] = useState('');
 
   const unread = responses.filter((r) => !r.isRead).length;
+  const hasPayment = responses.some((r) => r.paymentStatus && r.paymentStatus !== 'none');
 
   async function markAllRead() {
     setError('');
@@ -64,6 +73,7 @@ export default function FormResponses({ formId, fields, responses }) {
               <tr>
                 <th>تاریخ</th>
                 {fields.map((f) => <th key={f.id}>{f.label}</th>)}
+                {hasPayment ? <th>پرداخت</th> : null}
                 <th aria-label="عملیات" />
               </tr>
             </thead>
@@ -76,6 +86,16 @@ export default function FormResponses({ formId, fields, responses }) {
                     const text = Array.isArray(value) ? value.join('، ') : value === undefined || value === '' ? '—' : String(value);
                     return <td key={f.id} title={text}>{text}</td>;
                   })}
+                  {hasPayment ? (
+                    <td>
+                      {r.paymentStatus && r.paymentStatus !== 'none' ? (
+                        <span className={`fb-pay fb-pay--${r.paymentStatus}`}>
+                          {PAY_LABEL[r.paymentStatus] || r.paymentStatus}
+                          {r.paymentAmount ? ` · ${Number(r.paymentAmount).toLocaleString('fa-IR')}` : ''}
+                        </span>
+                      ) : '—'}
+                    </td>
+                  ) : null}
                   <td>
                     <button
                       type="button"

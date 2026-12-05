@@ -24,6 +24,9 @@ export default async function PaymentResultPage({ searchParams }) {
   const t = await loadContent();
   const r = { ...TONES[status], title: t(`payment.${status}.title`), desc: t(`payment.${status}.desc`) };
   const ref = sp?.ref ? String(sp.ref) : '';
+  // ثبت‌نامِ فرم پرداخت‌دار از حساب کاربری انجام نمی‌شود؛ دکمهٔ داشبورد برایش
+  // گمراه‌کننده است و جای آن به خودِ سایت برمی‌گردد.
+  const fromForm = sp?.from === 'form';
 
   return (
     <PageLayout>
@@ -40,8 +43,17 @@ export default async function PaymentResultPage({ searchParams }) {
               </div>
             )}
             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <Link className="btn btn--dark" href="/dashboard">{t('payment.btn.dashboard')}</Link>
-              <Link className="btn" href="/">{t('payment.btn.home')}</Link>
+              {fromForm ? (
+                <>
+                  <Link className="btn btn--dark" href="/news">{t('payment.btn.home')}</Link>
+                  <Link className="btn" href="/courses">{t('payment.btn.dashboard')}</Link>
+                </>
+              ) : (
+                <>
+                  <Link className="btn btn--dark" href="/dashboard">{t('payment.btn.dashboard')}</Link>
+                  <Link className="btn" href="/">{t('payment.btn.home')}</Link>
+                </>
+              )}
             </div>
           </div>
         </div>

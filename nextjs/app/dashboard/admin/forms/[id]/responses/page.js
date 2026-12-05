@@ -33,6 +33,8 @@ export default async function FormResponsesPage({ params }) {
     id: r.id,
     data: r.data && typeof r.data === 'object' ? r.data : {},
     isRead: r.isRead,
+    paymentStatus: r.paymentStatus,
+    paymentAmount: r.paymentAmount,
     createdAt: r.createdAt.toISOString(),
   }));
 

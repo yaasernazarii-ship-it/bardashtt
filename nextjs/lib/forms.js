@@ -182,15 +182,51 @@ export function validateSubmission(fields, body) {
 }
 
 // خروجی CSV برای اکسل: BOM برای فارسی، و پیشوند «'» جلوی سلول‌هایی که می‌توانند فرمول باشند.
+// تنظیمات پرداخت فرم. مبلغ به تومان ذخیره می‌شود و حداقلِ درگاه (۱۰۰۰ تومان)
+// رعایت می‌شود؛ مبلغ نامعتبر یعنی پرداخت خاموش، نه فرم خراب.
+export function sanitizePayment(input = {}) {
+  const enabled = input?.paymentEnabled === true;
+  const amount = Math.round(Number(input?.paymentAmount));
+  const valid = Number.isFinite(amount) && amount >= 1000 && amount <= 500000000;
+  return {
+    paymentEnabled: enabled && valid,
+    paymentAmount: enabled && valid ? amount : null,
+    paymentTitle: clean(input?.paymentTitle, 120) || null,
+    paymentOptional: input?.paymentOptional === true,
+  };
+}
+
+// شمارهٔ موبایلِ پاسخ‌دهنده برای درگاه؛ اولین فیلد «شمارهٔ تماس» که مقدار معتبر دارد.
+// اگر فرم چنین فیلدی نداشته باشد، پرداخت بدون موبایل انجام می‌شود (درگاه اجباری نمی‌کند).
+export function responseMobile(fields, data) {
+  const field = (Array.isArray(fields) ? fields : []).find((f) => f && f.type === 'tel');
+  if (!field) return null;
+  const value = data?.[field.id];
+  const digits = normalizePhone(value);
+  return digits && digits.startsWith('0') ? digits : null;
+}
+
 export function responsesCsv(fields, responses) {
   const cell = (value) => {
     const text = Array.isArray(value) ? value.join('، ') : String(value ?? '');
     return `"${(/^[=+\-@\t\r]/.test(text) ? "'" : '') + text.replace(/"/g, '""')}"`;
   };
-  const header = ['تاریخ ثبت', ...fields.map((f) => f.label)];
+  const PAY = { pending: 'در انتظار پرداخت', paid: 'پرداخت شد', canceled: 'لغو شد', failed: 'ناموفق' };
+  const withPayment = responses.some((r) => r.paymentStatus && r.paymentStatus !== 'none');
+  const header = [
+    'تاریخ ثبت',
+    ...fields.map((f) => f.label),
+    ...(withPayment ? ['وضعیت پرداخت', 'مبلغ (تومان)', 'شمارهٔ پیگیری'] : []),
+  ];
   const rows = responses.map((r) => {
     const data = r.data && typeof r.data === 'object' ? r.data : {};
-    return [new Date(r.createdAt).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }), ...fields.map((f) => data[f.id] ?? '')];
+    return [
+      new Date(r.createdAt).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }),
+      ...fields.map((f) => data[f.id] ?? ''),
+      ...(withPayment
+        ? [PAY[r.paymentStatus] || r.paymentStatus || '', r.paymentAmount ?? '', r.gatewayRefId || '']
+        : []),
+    ];
   });
   return '﻿' + [header, ...rows].map((row) => row.map(cell).join(',')).join('\r\n');
 }

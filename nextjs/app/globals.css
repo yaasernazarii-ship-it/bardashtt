@@ -3590,6 +3590,12 @@ div.admin-stat { cursor: default; }
 .fb-field { display: grid; gap: 6px; }
 .fb-field > span { font-size: .78rem; font-weight: 600; color: var(--muted); }
 .fb-field input, .fb-field textarea { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: .88rem; }
+.fb-help { margin: 0 0 6px; font-size: .76rem; line-height: 1.9; color: var(--muted); }
+.fb-pay { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .7rem; font-weight: 700; white-space: nowrap; }
+.fb-pay--paid { background: #e8f7ee; color: #1c7a44; }
+.fb-pay--pending { background: #fff6e0; color: #8a6400; }
+.fb-pay--canceled, .fb-pay--failed { background: #fdecec; color: #b02a2a; }
+
 .fb-check { display: flex; align-items: center; gap: 8px; font-size: .85rem; }
 
 .fb-fields { display: grid; gap: 10px; }
@@ -3729,6 +3735,19 @@ div.admin-stat { cursor: default; }
   box-shadow: 0 0 0 3px rgba(255, 215, 0, .14);
 }
 .pf-option input { width: auto; accent-color: #b8860b; flex-shrink: 0; }
+
+.pf-pay {
+  display: grid; gap: 8px; padding: 14px 16px; border-radius: 12px;
+  border: 1px dashed #d8c9a8; background: #fffdf5;
+}
+.pf-pay__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pf-pay__label { font-size: .84rem; font-weight: 700; color: var(--dark); }
+.pf-pay__amount {
+  font-size: 1.05rem; font-weight: 800; color: #8a6400;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.pf-pay__amount small { font-size: .7rem; font-weight: 600; color: var(--muted); }
+.pf-pay__note { margin: 0; font-size: .72rem; line-height: 1.9; color: var(--muted); }
 
 .pf-actions { display: grid; gap: 10px; padding-top: 4px; }
 .pf-submit {

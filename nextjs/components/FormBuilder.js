@@ -97,6 +97,10 @@ export default function FormBuilder({ id, initial = null }) {
       submitText: form.submitText,
       successText: form.successText,
       notifyBale: form.notifyBale,
+      paymentEnabled: Boolean(form.paymentEnabled),
+      paymentAmount: form.paymentAmount || '',
+      paymentTitle: form.paymentTitle || '',
+      paymentOptional: Boolean(form.paymentOptional),
       fields,
       ...overrides,
     };
@@ -200,6 +204,67 @@ export default function FormBuilder({ id, initial = null }) {
           </section>
 
           <section className="fb-card">
+            <h2 className="fb-card__title">پرداخت و شهریه</h2>
+            <p className="fb-help">
+              با فعال‌کردن این بخش، پاسخ‌دهنده پس از تکمیل فرم به درگاه پرداخت منتقل می‌شود.
+              ثبت‌نام فقط پس از پرداخت موفق نهایی می‌شود و وضعیت هر نفر در «پاسخ‌ها» دیده می‌شود.
+            </p>
+            <label className="fb-check">
+              <input
+                type="checkbox"
+                checked={Boolean(form.paymentEnabled)}
+                onChange={(e) => {
+                  set('paymentEnabled', e.target.checked);
+                  if (e.target.checked && !form.paymentAmount) set('paymentAmount', 500000);
+                }}
+              />
+              <span>این فرم پرداخت دارد (مثلاً شهریهٔ ورکشاپ)</span>
+            </label>
+
+            {form.paymentEnabled ? (
+              <>
+                <div className="fb-grid2">
+                  <label className="fb-field">
+                    <span>مبلغ (تومان)</span>
+                    <input
+                      dir="ltr"
+                      inputMode="numeric"
+                      value={form.paymentAmount ?? ''}
+                      onChange={(e) => set('paymentAmount', String(e.target.value).replace(/[^\d]/g, ''))}
+                      placeholder="500000"
+                      maxLength={12}
+                    />
+                  </label>
+                  <label className="fb-field">
+                    <span>بابت پرداخت (روی فرم و درگاه دیده می‌شود)</span>
+                    <input
+                      value={form.paymentTitle || ''}
+                      onChange={(e) => set('paymentTitle', e.target.value)}
+                      placeholder="شهریهٔ ورکشاپ بازیگری"
+                      maxLength={120}
+                    />
+                  </label>
+                </div>
+                {form.paymentAmount && Number(form.paymentAmount) > 0 ? (
+                  <p className="fb-help">
+                    مبلغ نمایش‌داده‌شده به کاربر: <strong>{Number(form.paymentAmount).toLocaleString('fa-IR')} تومان</strong>
+                  </p>
+                ) : (
+                  <p className="fb-alert" role="alert">مبلغ را وارد کنید؛ پرداخت بدون مبلغ ذخیره نمی‌شود.</p>
+                )}
+                <label className="fb-check">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.paymentOptional)}
+                    onChange={(e) => set('paymentOptional', e.target.checked)}
+                  />
+                  <span>پرداخت اختیاری است (فرم بدون پرداخت هم ثبت می‌شود)</span>
+                </label>
+              </>
+            ) : null}
+          </section>
+
+          <section className="fb-card">
             <h2 className="fb-card__title">فیلدها ({fields.length.toLocaleString('fa-IR')})</h2>
 
             {fields.length === 0 ? <p className="fb-empty">هنوز فیلدی اضافه نشده است.</p> : null}
@@ -299,7 +364,19 @@ export default function FormBuilder({ id, initial = null }) {
                 )}
               </div>
             ))}
-            <div className="fb-preview__submit">{form.submitText || 'ارسال فرم'}</div>
+            {form.paymentEnabled && Number(form.paymentAmount) > 0 ? (
+              <div className="fb-preview__field">
+                <span className="fb-preview__label">{form.paymentTitle || 'هزینهٔ ثبت‌نام'}</span>
+                <div className="fb-preview__box">
+                  {Number(form.paymentAmount).toLocaleString('fa-IR')} تومان
+                </div>
+              </div>
+            ) : null}
+            <div className="fb-preview__submit">
+              {form.paymentEnabled && Number(form.paymentAmount) > 0 && !form.paymentOptional
+                ? `ثبت و پرداخت ${Number(form.paymentAmount).toLocaleString('fa-IR')} تومان`
+                : (form.submitText || 'ارسال فرم')}
+            </div>
           </div>
         </section>
       ) : null}

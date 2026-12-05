@@ -1255,6 +1255,11 @@ model Form {
   submitText  String   @default("ارسال فرم")
   successText String   @default("پاسخ شما ثبت شد. ممنون!")
   notifyBale  Boolean  @default(true)
+  // ثبت‌نام پرداخت‌دار (مثلاً شهریهٔ ورکشاپ): پس از تکمیل فرم، کاربر به درگاه می‌رود.
+  paymentEnabled  Boolean @default(false)
+  paymentAmount   Int? // مبلغ به تومان
+  paymentTitle    String? // بابت پرداخت، مثل «شهریهٔ ورکشاپ بازیگری»
+  paymentOptional Boolean @default(false) // پرداخت اختیاری (حمایت/کمک)
   createdById String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -1271,7 +1276,15 @@ model FormResponse {
   ip        String?
   userAgent String?
   isRead    Boolean  @default(false)
+  // وضعیت پرداختِ همین پاسخ: none (فرم رایگان) | pending | paid | canceled | failed
+  paymentStatus  String    @default("none")
+  paymentAmount  Int? // مبلغ به تومان در لحظهٔ ثبت
+  gatewayTrackId String? // شناسهٔ تراکنش زیبال
+  gatewayRefId   String? // شمارهٔ پیگیری درگاه پس از تأیید
+  paidAt         DateTime?
   createdAt DateTime @default(now())
 
   @@index([formId, createdAt])
+  @@index([gatewayTrackId])
+  @@index([paymentStatus])
 }

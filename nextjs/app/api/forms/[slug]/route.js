@@ -1,10 +1,20 @@
 import { prisma } from '@/lib/prisma';
 import { isBaleConfigured, sendMessage } from '@/lib/bale';
 import { isLocked, recordFailure } from '@/lib/rateLimit';
-import { validateSubmission } from '@/lib/forms';
+import { validateSubmission, responseMobile } from '@/lib/forms';
+import { zibalRequest, isZibalConfigured } from '@/lib/zibal';
+
+// مبلغ تومان را با جداکنندهٔ هزارگان فارسی برای نمایش در پیام‌ها.
+function money(value) {
+  return Number(value || 0).toLocaleString('fa-IR');
+}
 
 // دریافت پاسخ فرم عمومی. فقط فرم منتشرشده پاسخ می‌گیرد؛
 // محدودیت نرخ جلوی پر شدن دیتابیس با ارسال انبوه را می‌گیرد.
+//
+// فرمِ پرداخت‌دار: پاسخ ابتدا ذخیره می‌شود، بعد تراکنش درگاه ساخته می‌شود و
+// کاربر به درگاه می‌رود. اگر ساخت تراکنش شکست بخورد، پاسخ ذخیره‌شده می‌ماند و
+// وضعیتش «در انتظار پرداخت» است تا مدیر پیگیری کند؛ پاسخ کاربر از بین نمی‌رود.
 export async function POST(request, { params }) {
   try {
     const { slug } = await params;
@@ -16,7 +26,13 @@ export async function POST(request, { params }) {
       return Response.json({ ok: false, error: 'تعداد ارسال‌ها زیاد بود. چند دقیقه بعد دوباره تلاش کنید.' }, { status: 429 });
     }
 
-    const form = await prisma.form.findUnique({ where: { slug }, select: { id: true, title: true, status: true, fields: true, successText: true, notifyBale: true } });
+    const form = await prisma.form.findUnique({
+      where: { slug },
+      select: {
+        id: true, title: true, status: true, fields: true, successText: true, notifyBale: true,
+        paymentEnabled: true, paymentAmount: true, paymentTitle: true, paymentOptional: true,
+      },
+    });
     if (!form || form.status !== 'published') {
       return Response.json({ ok: false, error: 'این فرم در دسترس نیست.' }, { status: 404 });
     }
@@ -34,33 +50,77 @@ export async function POST(request, { params }) {
 
     await recordFailure(rateKey, { windowMs: 10 * 60 * 1000 });
 
-    await prisma.formResponse.create({
+    // پرداخت فقط وقتی معنا دارد که مبلغ تنظیم شده باشد. اگر پرداخت «اختیاری» نباشد
+    // و درگاه آماده نباشد، پاسخ ثبت نمی‌شود تا ثبت‌نام ناقص به مدیر نرسد.
+    const wantsPayment = Boolean(form.paymentEnabled && form.paymentAmount);
+    const gatewayReady = isZibalConfigured();
+    if (wantsPayment && !form.paymentOptional && !gatewayReady) {
+      return Response.json(
+        { ok: false, error: 'پرداخت آنلاین در این لحظه در دسترس نیست؛ لطفاً بعداً دوباره تلاش کنید یا با ما تماس بگیرید.' },
+        { status: 503 },
+      );
+    }
+
+    const response = await prisma.formResponse.create({
       data: {
         formId: form.id,
         data,
         ip: ip === 'unknown' ? null : ip,
         userAgent: String(request.headers.get('user-agent') || '').slice(0, 300) || null,
+        paymentStatus: wantsPayment ? 'pending' : 'none',
+        paymentAmount: wantsPayment ? form.paymentAmount : null,
       },
     });
 
+    const lines = fields
+      .map((f) => {
+        const value = data[f.id];
+        if (value === undefined || value === '') return null;
+        const text = Array.isArray(value) ? value.join('، ') : String(value);
+        return `${f.label}: ${text.slice(0, 300)}`;
+      })
+      .filter(Boolean);
+
     if (form.notifyBale && isBaleConfigured()) {
-      const lines = fields
-        .map((f) => {
-          const value = data[f.id];
-          if (value === undefined || value === '') return null;
-          const text = Array.isArray(value) ? value.join('، ') : String(value);
-          return `${f.label}: ${text.slice(0, 300)}`;
-        })
-        .filter(Boolean);
       const ping = [
         `📋 پاسخ تازه — ${form.title}`,
         ...lines.slice(0, 20),
+        wantsPayment ? `💰 مبلغ: ${money(form.paymentAmount)} تومان (در انتظار پرداخت)` : null,
         `پنل: https://www.bardashtt.com/dashboard/admin/forms/${form.id}`,
-      ].join('\n');
+      ].filter(Boolean).join('\n');
       sendMessage(ping).catch(() => {});
     }
 
-    return Response.json({ ok: true, message: form.successText });
+    if (!wantsPayment) {
+      return Response.json({ ok: true, message: form.successText });
+    }
+
+    // پرداخت اختیاری و درگاه خاموش: پاسخ ثبت شده، فقط پرداخت انجام نشده است.
+    if (!gatewayReady) {
+      return Response.json({ ok: true, message: form.successText, paid: false });
+    }
+
+    const r = await zibalRequest({
+      amountToman: form.paymentAmount,
+      orderId: response.id,
+      description: `${form.paymentTitle || form.title}`.slice(0, 200),
+      mobile: responseMobile(fields, data),
+    });
+
+    if (r.ok) {
+      await prisma.formResponse.update({
+        where: { id: response.id },
+        data: { gatewayTrackId: r.trackId },
+      });
+      return Response.json({ ok: true, redirectUrl: r.startUrl, amount: form.paymentAmount });
+    }
+
+    // تراکنش ساخته نشد: پاسخ ثبت است و مدیر پیگیری می‌کند.
+    return Response.json({
+      ok: true,
+      paid: false,
+      message: 'پاسخ شما ثبت شد، اما اتصال به درگاه پرداخت در این لحظه ممکن نشد. همکاران ما برای هماهنگیِ پرداخت با شما تماس می‌گیرند.',
+    });
   } catch {
     return Response.json({ ok: false, error: 'ثبت پاسخ انجام نشد؛ دوباره تلاش کنید.' }, { status: 500 });
   }

@@ -11,8 +11,13 @@ export const dynamic = 'force-dynamic';
 // امنیت: پارامترهای callback امضا ندارند و قابل جعل‌اند؛ پس «تنها منبعِ حقیقت» فراخوانیِ verify است.
 export async function GET(request) {
   const site = siteUrl();
-  const back = (status, ref) =>
-    Response.redirect(`${site}/payment/result?status=${status}${ref ? `&ref=${encodeURIComponent(ref)}` : ''}`, 302);
+  // from=form یعنی بازگشت به همان فرمِ ثبت‌نام، نه داشبورد؛ کاربر فرم‌دهنده
+  // حساب کاربری ندارد و دکمهٔ «داشبورد» برایش بی‌معناست.
+  const back = (status, ref, fromForm) =>
+    Response.redirect(
+      `${site}/payment/result?status=${status}${ref ? `&ref=${encodeURIComponent(ref)}` : ''}${fromForm ? '&from=form' : ''}`,
+      302,
+    );
 
   const { searchParams } = new URL(request.url);
   const trackId = searchParams.get('trackId');
@@ -27,14 +32,31 @@ export async function GET(request) {
         where: { gatewayTrackId: trackId },
         include: { book: { select: { title: true } } },
       });
-  if (!payment && !order) return back('failed');
+  // ثبت‌نامِ فرم پرداخت‌دار (بدون حساب کاربری)
+  const formResponse = payment || order
+    ? null
+    : await prisma.formResponse.findFirst({
+        where: { gatewayTrackId: trackId },
+        include: { form: { select: { title: true, slug: true, fields: true } } },
+      });
+  if (!payment && !order && !formResponse) return back('failed');
 
   // اگر کاربر پرداخت را لغو کرد یا ناموفق بود.
-  if (success !== '1') return back('canceled');
+  if (success !== '1') {
+    if (formResponse && formResponse.paymentStatus !== 'paid') {
+      await prisma.formResponse.update({ where: { id: formResponse.id }, data: { paymentStatus: 'canceled' } });
+    }
+    return back('canceled', null, Boolean(formResponse));
+  }
 
   // تأیید نهایی از سمت درگاه.
   const v = await zibalVerify({ trackId });
-  if (!v.ok) return back('failed');
+  if (!v.ok) {
+    if (formResponse && formResponse.paymentStatus !== 'paid') {
+      await prisma.formResponse.update({ where: { id: formResponse.id }, data: { paymentStatus: 'failed' } });
+    }
+    return back('failed', null, Boolean(formResponse));
+  }
 
   if (payment) {
     // idempotent: اگر قبلاً پرداخت‌شده ثبت شده، دوباره اعطا/اطلاع نده.
@@ -65,6 +87,40 @@ export async function GET(request) {
       });
     }
     return back('success', v.refNumber);
+  }
+
+  // ثبت‌نامِ فرم پرداخت‌دار
+  if (formResponse) {
+    // idempotent: اگر قبلاً پرداخت‌شده ثبت شده، دوباره اطلاع نده.
+    if (formResponse.paymentStatus !== 'paid') {
+      const expectedRial = Math.round((formResponse.paymentAmount || 0) * 10);
+      if (expectedRial && v.amountRial && v.amountRial !== expectedRial) return back('failed', null, true);
+      await prisma.formResponse.update({
+        where: { id: formResponse.id },
+        data: { paymentStatus: 'paid', paidAt: new Date(), gatewayRefId: v.refNumber },
+      });
+      try {
+        if (isBaleConfigured()) {
+          const fields = Array.isArray(formResponse.form?.fields) ? formResponse.form.fields : [];
+          const data = formResponse.data && typeof formResponse.data === 'object' ? formResponse.data : {};
+          const person = fields
+            .filter((f) => ['text', 'tel', 'email'].includes(f.type))
+            .map((f) => data[f.id])
+            .find((value) => value);
+          const money = Number(formResponse.paymentAmount || 0).toLocaleString('fa-IR');
+          await sendMessage([
+            '✅ پرداخت شهریه انجام شد',
+            `فرم: ${formResponse.form?.title || 'فرم'}`,
+            person ? `نام: ${String(person).slice(0, 80)}` : null,
+            `مبلغ: ${money} تومان`,
+            `پیگیری: ${v.refNumber || '—'}`,
+          ].filter(Boolean).join('\n'));
+        }
+      } catch {
+        /* اطلاع‌رسانی نباید مسیر پرداخت را مختل کند */
+      }
+    }
+    return back('success', v.refNumber, true);
   }
 
   // سفارشِ کتاب

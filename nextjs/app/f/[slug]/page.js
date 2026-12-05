@@ -48,7 +48,11 @@ export default async function PublicFormPage({ params }) {
   const { slug } = await params;
   const form = await prisma.form.findUnique({
     where: { slug },
-    select: { slug: true, title: true, description: true, status: true, fields: true, submitText: true, successText: true },
+    select: {
+      slug: true, title: true, description: true, status: true, fields: true,
+      submitText: true, successText: true,
+      paymentEnabled: true, paymentAmount: true, paymentTitle: true, paymentOptional: true,
+    },
   }).catch(() => null);
 
   if (!form) notFound();
@@ -77,6 +81,11 @@ export default async function PublicFormPage({ params }) {
                 fields={fields}
                 submitText={form.submitText}
                 successText={form.successText}
+                payment={form.paymentEnabled && form.paymentAmount ? {
+                  amount: form.paymentAmount,
+                  title: form.paymentTitle,
+                  optional: form.paymentOptional,
+                } : null}
               />
             ) : (
               <p className="pf-notice">این فرم هنوز فیلدی ندارد.</p>
