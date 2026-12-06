@@ -2,6 +2,7 @@ import Link from 'next/link';
 import PageLayout from '@/components/PageLayout';
 import Icon from '@/components/Icon';
 import { loadContent } from '@/lib/siteContent';
+import { siteUrl } from '@/lib/siteUrl';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,10 @@ export default async function PaymentResultPage({ searchParams }) {
   // ثبت‌نامِ فرم پرداخت‌دار از حساب کاربری انجام نمی‌شود؛ دکمهٔ داشبورد برایش
   // گمراه‌کننده است و جای آن به خودِ سایت برمی‌گردد.
   const fromForm = sp?.from === 'form';
+  // ثبت‌نام اقساطی: لینک اختصاصی اقساط بعد از پرداخت قسط اول همین‌جا نشان داده
+  // می‌شود؛ وگرنه کاربر (که حساب کاربری ندارد) راهی به قسط‌های بعدی نداشت.
+  const instToken = /^[a-f0-9]{32}$/.test(String(sp?.inst || '')) ? String(sp.inst) : '';
+  const instUrl = instToken ? `${await siteUrl()}/installments/${instToken}` : '';
 
   return (
     <PageLayout>
@@ -40,6 +45,15 @@ export default async function PaymentResultPage({ searchParams }) {
             {status === 'success' && ref && (
               <div className="alert alert--info" style={{ marginBottom: 20 }} dir="ltr">
                 {t('payment.refLabel')}: {ref}
+              </div>
+            )}
+            {instUrl && (
+              <div className="alert alert--info" style={{ marginBottom: 20, textAlign: 'right' }}>
+                <p style={{ margin: '0 0 10px', lineHeight: 2 }}>
+                  ثبت‌نام شما اقساطی است. لینک اختصاصی اقساط را نگه دارید؛ قسط‌های بعدی را از همین صفحه پرداخت می‌کنید.
+                </p>
+                <a className="btn btn--gold" href={instUrl}>صفحهٔ اقساط من</a>
+                <p style={{ margin: '10px 0 0', fontSize: '.72rem', wordBreak: 'break-all' }} dir="ltr">{instUrl}</p>
               </div>
             )}
             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>

@@ -157,7 +157,8 @@ export function validateSubmission(fields, body) {
       continue;
     }
     if (field.type === 'number') {
-      const num = Number(value.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))));
+      const text = toLatinDigits(value).trim();
+      const num = Number(text);
       if (!Number.isFinite(num)) {
         errors[field.id] = 'عدد معتبر وارد کنید.';
         continue;
@@ -170,7 +171,9 @@ export function validateSubmission(fields, body) {
         errors[field.id] = `عدد نباید بیشتر از ${field.max} باشد.`;
         continue;
       }
-      data[field.id] = num;
+      // کد ملی و کد پستی با صفر شروع می‌شوند؛ اگر عدد را به Number تبدیل و ذخیره کنیم
+      // صفر اولش می‌افتد و کد ناقص می‌شود. پس هر عددی که صفرِ ابتدایی دارد رشته می‌ماند.
+      data[field.id] = /^0\d/.test(text) ? text : num;
       continue;
     }
     if (field.type === 'image') {

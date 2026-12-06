@@ -16,9 +16,11 @@ export async function GET(request) {
   const site = siteUrl();
   // from=form یعنی بازگشت به همان فرمِ ثبت‌نام، نه داشبورد؛ کاربر فرم‌دهنده
   // حساب کاربری ندارد و دکمهٔ «داشبورد» برایش بی‌معناست.
-  const back = (status, ref, fromForm) =>
+  // inst= توکن اقساط؛ بدون آن کاربر بعد از پرداخت قسط اول هیچ راهی به لینک
+  // پرداخت قسط‌های بعدی نداشت.
+  const back = (status, ref, fromForm, inst) =>
     Response.redirect(
-      `${site}/payment/result?status=${status}${ref ? `&ref=${encodeURIComponent(ref)}` : ''}${fromForm ? '&from=form' : ''}`,
+      `${site}/payment/result?status=${status}${ref ? `&ref=${encodeURIComponent(ref)}` : ''}${fromForm ? '&from=form' : ''}${inst ? `&inst=${encodeURIComponent(inst)}` : ''}`,
       302,
     );
 
@@ -35,11 +37,18 @@ export async function GET(request) {
         where: { gatewayTrackId: trackId },
         include: { book: { select: { title: true } } },
       });
-  // ثبت‌نامِ فرم پرداخت‌دار (بدون حساب کاربری)
+  // ثبت‌نامِ فرم پرداخت‌دار (بدون حساب کاربری). قسط‌های بعدی که از صفحهٔ اقساط
+  // پرداخت می‌شوند trackId را روی خودِ قسط نگه می‌دارند، نه روی پاسخ؛ پس هر دو
+  // حالت بررسی می‌شود وگرنه پول از درگاه کم می‌شد ولی قسط «پرداخت‌شده» نمی‌شد.
   const formResponse = payment || order
     ? null
     : await prisma.formResponse.findFirst({
-        where: { gatewayTrackId: trackId },
+        where: {
+          OR: [
+            { gatewayTrackId: trackId },
+            { installments: { some: { gatewayTrackId: trackId } } },
+          ],
+        },
         include: {
           form: { select: { title: true, slug: true, fields: true, smsToRespondent: true, smsWorkshop: true } },
           installments: { orderBy: { number: 'asc' } },
@@ -49,19 +58,30 @@ export async function GET(request) {
 
   // اگر کاربر پرداخت را لغو کرد یا ناموفق بود.
   if (success !== '1') {
-    if (formResponse && formResponse.paymentStatus !== 'paid') {
+    // لغو پرداختِ یک قسط، کل ثبت‌نام را لغو نمی‌کند؛ فقط همان قسط علامت می‌خورد.
+    const ownInstallment = formResponse?.installments.find((i) => i.gatewayTrackId === trackId);
+    if (ownInstallment) {
+      if (ownInstallment.status !== 'paid') {
+        await prisma.formInstallment.update({ where: { id: ownInstallment.id }, data: { status: 'canceled' } });
+      }
+    } else if (formResponse && formResponse.paymentStatus !== 'paid') {
       await prisma.formResponse.update({ where: { id: formResponse.id }, data: { paymentStatus: 'canceled' } });
     }
-    return back('canceled', null, Boolean(formResponse));
+    return back('canceled', null, Boolean(formResponse), formResponse?.payToken);
   }
 
   // تأیید نهایی از سمت درگاه.
   const v = await zibalVerify({ trackId });
   if (!v.ok) {
-    if (formResponse && formResponse.paymentStatus !== 'paid') {
+    const ownInstallment = formResponse?.installments.find((i) => i.gatewayTrackId === trackId);
+    if (ownInstallment) {
+      if (ownInstallment.status !== 'paid') {
+        await prisma.formInstallment.update({ where: { id: ownInstallment.id }, data: { status: 'failed' } });
+      }
+    } else if (formResponse && formResponse.paymentStatus !== 'paid') {
       await prisma.formResponse.update({ where: { id: formResponse.id }, data: { paymentStatus: 'failed' } });
     }
-    return back('failed', null, Boolean(formResponse));
+    return back('failed', null, Boolean(formResponse), formResponse?.payToken);
   }
 
   if (payment) {
@@ -99,16 +119,26 @@ export async function GET(request) {
   if (formResponse) {
     // اگر این ثبت‌نام اقساطی است، تراکنش به یکی از اقساط پرداخت‌نشده تعلق دارد.
     // مبلغِ همان قسط ملاک تأیید است، نه کل مبلغ ثبت‌نام.
-    const installment = v.amountRial
+    // اول قسطی که همین trackId روی خودش ثبت شده (پرداخت از صفحهٔ اقساط)؛ اگر نبود
+    // (پرداخت قسط اول هنگام ثبت‌نام) با مبلغ تطبیق داده می‌شود. بدون این ترتیب،
+    // پرداخت دوبارهٔ یک قسط می‌توانست قسط بعدیِ هم‌مبلغ را اشتباهاً تسویه کند.
+    const byTrack = formResponse.installments.find((i) => i.gatewayTrackId === trackId);
+    const unpaidByAmount = v.amountRial
       ? formResponse.installments.find(
         (i) => i.status !== 'paid' && Math.round(i.amount * 10) === v.amountRial,
       )
       : formResponse.installments.find((i) => i.status !== 'paid');
+    // اگر همهٔ اقساطِ هم‌مبلغ قبلاً پرداخت شده باشند، همین تراکنش قبلاً ثبت شده است؛
+    // نتیجهٔ موفق (idempotent) برمی‌گردد تا رفرشِ صفحهٔ نتیجه «ناموفق» نشان ندهد.
+    const paidByAmount = v.amountRial
+      ? formResponse.installments.find((i) => Math.round(i.amount * 10) === v.amountRial)
+      : null;
+    const installment = byTrack || unpaidByAmount || paidByAmount;
 
     if (installment) {
       if (installment.status !== 'paid') {
         const expectedRial = Math.round(installment.amount * 10);
-        if (v.amountRial && v.amountRial !== expectedRial) return back('failed', null, true);
+        if (v.amountRial && v.amountRial !== expectedRial) return back('failed', null, true, formResponse.payToken);
         await prisma.formInstallment.update({
           where: { id: installment.id },
           data: { status: 'paid', paidAt: new Date(), gatewayRefId: v.refNumber },
@@ -146,14 +176,34 @@ export async function GET(request) {
         } catch {
           /* اطلاع‌رسانی نباید مسیر پرداخت را مختل کند */
         }
+
+        // پیامک تأیید پرداخت قسط به خودِ پرداخت‌کننده؛ مثل حالت یک‌جا، فقط اگر
+        // فرم پیامک داشته باشد. مبلغِ پیامک همان مبلغ همین قسط است.
+        try {
+          if (formResponse.form?.smsToRespondent) {
+            const fields = Array.isArray(formResponse.form?.fields) ? formResponse.form.fields : [];
+            const data = formResponse.data && typeof formResponse.data === 'object' ? formResponse.data : {};
+            await sendFormSms({
+              kind: 'paid',
+              phone: responseMobile(fields, data),
+              name: responseName(fields, data),
+              form: formResponse.form?.title,
+              workshop: formResponse.form?.smsWorkshop,
+              amount: installment.amount,
+              refId: v.refNumber,
+            });
+          }
+        } catch {
+          /* پیامک نباید مسیر پرداخت را مختل کند */
+        }
       }
-      return back('success', v.refNumber, true);
+      return back('success', v.refNumber, true, formResponse.payToken);
     }
 
     // idempotent: اگر قبلاً پرداخت‌شده ثبت شده، دوباره اطلاع نده.
     if (formResponse.paymentStatus !== 'paid') {
       const expectedRial = Math.round((formResponse.paymentAmount || 0) * 10);
-      if (expectedRial && v.amountRial && v.amountRial !== expectedRial) return back('failed', null, true);
+      if (expectedRial && v.amountRial && v.amountRial !== expectedRial) return back('failed', null, true, formResponse.payToken);
       await prisma.formResponse.update({
         where: { id: formResponse.id },
         data: { paymentStatus: 'paid', paidAt: new Date(), gatewayRefId: v.refNumber },
@@ -200,7 +250,7 @@ export async function GET(request) {
         /* پیامک نباید مسیر پرداخت را مختل کند */
       }
     }
-    return back('success', v.refNumber, true);
+    return back('success', v.refNumber, true, formResponse.payToken);
   }
 
   // سفارشِ کتاب
