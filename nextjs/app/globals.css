@@ -893,7 +893,7 @@ body:has(.sup-fab.open) .cafe-fab { opacity: 0; pointer-events: none; }
 .sidebar-support { background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08); border-radius: 16px; padding: 14px 12px; text-align: center; }
 .sidebar-support__label { font-size: .72rem; color: rgba(255,255,255,.45); }
 .sidebar-support__phone { display: block; font-size: 1rem; font-weight: 800; color: var(--gold); margin: 6px 0 10px; }
-.sidebar-support__chat { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; color: rgba(255,255,255,.62); }
+.sidebar-support__chat { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .78rem; color: rgba(255,255,255,.62); background: transparent; border: 0; padding: 0; cursor: pointer; }
 .sidebar-support__chat:hover { color: #fff; }
 .sidebar-logout {
   display: flex; align-items: center; justify-content: center; gap: 8px;

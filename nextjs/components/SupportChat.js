@@ -10,6 +10,17 @@ function loadStored() {
 }
 
 export default function SupportChat({ isOpen, onClose }) {
+  // پنل، نوار سایت (ClientChrome) را ندارد؛ پس خودِ چت باید رویداد باز شدن را
+  // بشنود، وگرنه دکمهٔ «پشتیبانی آنلاین» در پنل هیچ کاری نمی‌کرد.
+  const [selfOpen, setSelfOpen] = useState(false);
+  const open = Boolean(isOpen || selfOpen);
+  useEffect(() => {
+    const handler = () => setSelfOpen(true);
+    window.addEventListener('bardasht:open-chat', handler);
+    return () => window.removeEventListener('bardasht:open-chat', handler);
+  }, []);
+  const close = () => { setSelfOpen(false); onClose?.(); };
+
   const [step, setStep] = useState('name'); // 'name' | 'chat'
   const [userName, setUserName] = useState('');
   const [userPhone, setUserPhone] = useState('');
@@ -37,9 +48,9 @@ export default function SupportChat({ isOpen, onClose }) {
   }, []);
 
   useEffect(() => {
-    if (isOpen && step === 'name') setTimeout(() => nameRef.current?.focus(), 100);
-    if (isOpen && step === 'chat') setTimeout(() => inputRef.current?.focus(), 100);
-  }, [isOpen, step]);
+    if (open && step === 'name') setTimeout(() => nameRef.current?.focus(), 100);
+    if (open && step === 'chat') setTimeout(() => inputRef.current?.focus(), 100);
+  }, [open, step]);
 
   useEffect(() => {
     if (msgsRef.current) msgsRef.current.scrollTop = msgsRef.current.scrollHeight;
@@ -104,14 +115,14 @@ export default function SupportChat({ isOpen, onClose }) {
   }
 
   return (
-    <div className={`support-chat-box${isOpen ? ' open' : ''}`}>
+    <div className={`support-chat-box${open ? ' open' : ''}`}>
       <div className="support-chat-head">
         <div className="av"><Icon name="clapperboard" size={20} /></div>
         <div>
           <h4>پشتیبانی خانواده برداشت</h4>
           <p>● آنلاین</p>
         </div>
-        <button className="close-btn" onClick={onClose} aria-label="بستن"><Icon name="close" size={20} /></button>
+        <button className="close-btn" onClick={close} aria-label="بستن"><Icon name="close" size={20} /></button>
       </div>
 
       {step === 'name' ? (

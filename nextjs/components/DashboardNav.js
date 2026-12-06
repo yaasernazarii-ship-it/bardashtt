@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import Icon from './Icon';
 import LogoutButton from './LogoutButton';
+import OpenChatButton from './OpenChatButton';
 
 const STUDENT_ITEMS = [
   { key: 'dashboard', href: '/dashboard', icon: 'home', label: 'داشبورد' },
@@ -229,9 +230,9 @@ export default function DashboardNav({
               <a href={`tel:${supportPhone}`} className="sidebar-support__phone" dir="ltr">
                 {supportPhoneText || supportPhone}
               </a>
-              <Link href="/contact" className="sidebar-support__chat" onClick={close}>
+              <OpenChatButton className="sidebar-support__chat" onOpen={close}>
                 <Icon name="chat" size={15} /> پشتیبانی آنلاین
-              </Link>
+              </OpenChatButton>
             </div>
           )}
           <LogoutButton className="sidebar-logout">

@@ -1,5 +1,4 @@
 import { getSessionUser } from '@/lib/auth';
-import { isFullManager } from '@/lib/staffPermissions';
 import { loadContent } from '@/lib/siteContent';
 import DashboardNav from './DashboardNav';
 
