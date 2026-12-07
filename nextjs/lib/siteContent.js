@@ -639,7 +639,7 @@ export const CONTENT_GROUPS = [
       { key: 'cp.legal.kicker', label: 'اطلاعات حقوقی — برچسب', type: 'text', default: 'حقوقی' },
       { key: 'cp.legal.heading', label: 'اطلاعات حقوقی — عنوان', type: 'text', default: 'اطلاعات ثبتی و حقوقی' },
       { key: 'cp.legal.name', label: 'اطلاعات حقوقی — نام مجموعه', type: 'text', default: 'برداشت سینمای پارس' },
-      { key: 'cp.legal.nationalId', label: 'اطلاعات حقوقی — شناسهٔ ملی', type: 'text', default: '۱۴۰۱۵۹۰۹۳۹۶' },
+      { key: 'cp.legal.nationalId', label: 'اطلاعات حقوقی — شماره ثبت', type: 'text', default: '۱۴۰۱۵۹۰۹۳۹۶' },
       { key: 'cp.legal.subject', label: 'اطلاعات حقوقی — موضوع فعالیت', type: 'textarea', default: 'طراحی، مشاوره و تولید خدمات فرهنگی، هنری و رسانه‌ای' },
 
       { key: 'cp.collaborate.kicker', label: 'همکاری — برچسب', type: 'text', default: 'همکاری' },

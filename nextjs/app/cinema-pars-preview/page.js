@@ -91,7 +91,7 @@ export default async function CinemaParsPreview() {
               {/* ردیف فنی اسلیت */}
               <dl className="cpx-slate">
                 <div><dt>مجموعه</dt><dd>{t('cp.legal.name')}</dd></div>
-                <div><dt>شناسهٔ ملی</dt><dd><span dir="ltr">{t('cp.legal.nationalId')}</span></dd></div>
+                <div><dt>شماره ثبت</dt><dd><span dir="ltr">{t('cp.legal.nationalId')}</span></dd></div>
                 <div><dt>وضعیت</dt><dd>{t('cp.projects.statusValue')}</dd></div>
               </dl>
             </div>
@@ -236,7 +236,7 @@ export default async function CinemaParsPreview() {
             </div>
             <dl className="cpx-credits">
               {t('cp.legal.name') ? <div><dt>نام مجموعه</dt><dd>{t('cp.legal.name')}</dd></div> : null}
-              {t('cp.legal.nationalId') ? <div><dt>شناسهٔ ملی</dt><dd><span dir="ltr">{t('cp.legal.nationalId')}</span></dd></div> : null}
+              {t('cp.legal.nationalId') ? <div><dt>شماره ثبت</dt><dd><span dir="ltr">{t('cp.legal.nationalId')}</span></dd></div> : null}
               {t('cp.legal.subject') ? <div><dt>موضوع فعالیت</dt><dd>{t('cp.legal.subject')}</dd></div> : null}
             </dl>
           </div>

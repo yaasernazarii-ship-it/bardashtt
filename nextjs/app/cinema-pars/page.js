@@ -77,7 +77,7 @@ export default async function CinemaParsPage() {
         telephone: phone ? `+98${phone.replace(/^0/, '')}` : undefined,
         address: { '@type': 'PostalAddress', addressLocality: 'تهران', streetAddress: t('contact.tehranAddress'), addressCountry: 'IR' },
         sameAs: [t('contact.instagramUrl')].filter(Boolean),
-        identifier: { '@type': 'PropertyValue', name: 'شناسه ملی', value: t('cp.legal.nationalId') },
+        identifier: { '@type': 'PropertyValue', name: 'شماره ثبت', value: t('cp.legal.nationalId') },
         founder: { '@type': 'Person', name: t('cp.management.name'), jobTitle: t('cp.management.role') },
         knowsAbout: ['تولید فیلم', 'سینما', 'مشاوره فرهنگی', 'تولید محتوای رسانه‌ای'],
       },
@@ -247,7 +247,7 @@ export default async function CinemaParsPage() {
             </div>
             <dl className="cp-legal">
               {t('cp.legal.name') ? <div><dt>نام مجموعه</dt><dd>{t('cp.legal.name')}</dd></div> : null}
-              {t('cp.legal.nationalId') ? <div><dt>شناسهٔ ملی</dt><dd><span dir="ltr">{t('cp.legal.nationalId')}</span></dd></div> : null}
+              {t('cp.legal.nationalId') ? <div><dt>شماره ثبت</dt><dd><span dir="ltr">{t('cp.legal.nationalId')}</span></dd></div> : null}
               {t('cp.legal.subject') ? <div><dt>موضوع فعالیت</dt><dd>{t('cp.legal.subject')}</dd></div> : null}
             </dl>
           </div>
