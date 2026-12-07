@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# انتشار بدون اخلال (bardasht-nextjs)
+# ---------------------------------------------------------------
+# چرا این اسکریپت؟ `next build` مستقیم روی .next می‌نویسد و اگر هنگام بیلد
+# سایت در حال سرو باشد، در ۲ تا ۳ دقیقهٔ بیلد صفحه‌ها ممکن است خطای ۵۰۰ بدهند
+# یا فایل‌های نیمه‌کاره سرو شوند. اینجا بیلد در پوشهٔ جدا (.next-build) انجام
+# می‌شود، سایت در تمام مدت بیلد از نسخهٔ قبلی سرو می‌شود، و در پایان فقط یک
+# جابه‌جایی + ری‌استارت چندثانیه‌ای لازم است. اگر بیلد شکست بخورد، هیچ تغییری
+# روی نسخهٔ زنده اعمال نمی‌شود.
+#
+# استفاده:
+#   sudo -u ubuntu bash deploy/safe-deploy.sh            # بیلد و انتشار
+#   sudo -u ubuntu bash deploy/safe-deploy.sh --no-build # فقط جابه‌جایی بیلد آمادهٔ .next-build
+#   sudo -u ubuntu bash deploy/safe-deploy.sh --migrate  # قبل از بیلد prisma db push هم بزند
+#
+# بازگشت به نسخهٔ قبلی در صورت خطای سلامت به‌صورت خودکار انجام می‌شود؛
+# نسخهٔ قبلی در .next-prev-<timestamp> نگه داشته می‌شود.
+set -euo pipefail
+
+APP_DIR="${APP_DIR:-/var/www/bardasht-nextjs}"
+SERVICE="${SERVICE:-bardasht-nextjs}"
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:3000/}"
+BUILD_DIR=".next-build"
+TS="$(date +%Y%m%d-%H%M%S)"
+
+DO_BUILD=1
+DO_MIGRATE=0
+for arg in "$@"; do
+  case "$arg" in
+    --no-build) DO_BUILD=0 ;;
+    --migrate) DO_MIGRATE=1 ;;
+    *) echo "آرگومان ناشناخته: $arg"; exit 2 ;;
+  esac
+done
+
+cd "$APP_DIR"
+log() { echo "[$(date '+%H:%M:%S')] $*"; }
+
+health_ok() {
+  for _ in $(seq 1 30); do
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$HEALTH_URL" || true)"
+    if [ "$code" = "200" ]; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
+if [ "$DO_MIGRATE" = "1" ]; then
+  log "اعمال تغییرات دیتابیس (prisma db push)…"
+  npx prisma db push --skip-generate
+  npx prisma generate
+fi
+
+if [ "$DO_BUILD" = "1" ]; then
+  log "بیلد در $BUILD_DIR (سایت همچنان از نسخهٔ فعلی سرو می‌شود)…"
+  rm -rf "$BUILD_DIR"
+  if ! NEXT_DIST_DIR="$BUILD_DIR" npx next build; then
+    log "بیلد شکست خورد؛ نسخهٔ زنده دست‌نخورده ماند."
+    rm -rf "$BUILD_DIR"
+    exit 1
+  fi
+fi
+
+if [ ! -f "$BUILD_DIR/BUILD_ID" ]; then
+  log "خروجی بیلد ($BUILD_DIR) پیدا نشد."
+  exit 1
+fi
+
+PREV=".next-prev-$TS"
+log "توقف کوتاه سرویس برای جابه‌جایی…"
+sudo systemctl stop "$SERVICE"
+if [ -d .next ]; then mv .next "$PREV"; fi
+mv "$BUILD_DIR" .next
+sudo systemctl start "$SERVICE"
+
+if health_ok; then
+  log "انتشار انجام شد (نسخهٔ قبلی: $PREV)."
+  # فقط دو نسخهٔ قبلی را نگه می‌داریم تا دیسک پر نشود.
+  ls -1dt .next-prev-* 2>/dev/null | tail -n +3 | xargs -r rm -rf
+  exit 0
+fi
+
+log "سلامت سایت تأیید نشد؛ بازگشت به نسخهٔ قبلی…"
+sudo systemctl stop "$SERVICE"
+mv .next ".next-broken-$TS"
+if [ -d "$PREV" ]; then mv "$PREV" .next; fi
+sudo systemctl start "$SERVICE"
+if health_ok; then
+  log "بازگشت انجام شد؛ نسخهٔ قبلی سرو می‌شود. بیلد خراب: .next-broken-$TS"
+else
+  log "هشدار: سایت پس از بازگشت هم پاسخ ۲۰۰ نداد. بررسی دستی لازم است."
+fi
+exit 1

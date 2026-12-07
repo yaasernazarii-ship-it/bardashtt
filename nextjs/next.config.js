@@ -1,6 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // انتشار بدون اخلال: بیلد در پوشهٔ جداگانه (مثلاً .next-build) ساخته می‌شود تا
+  // نسخهٔ در حال اجرا دست‌نخورده سرو شود؛ بعد فقط یک جابه‌جایی چندثانیه‌ای انجام
+  // می‌شود. در حالت عادی خالی است و خروجی همان .next همیشگی است.
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   experimental: {
     proxyClientMaxBodySize: '36mb',
   },

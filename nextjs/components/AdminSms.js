@@ -1,17 +1,20 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 
 // بخش «پیامک‌ها»: یک‌جا اعتبار و خط، متن همهٔ پیامک‌های خودکار، ارسال سریع و تاریخچه.
-// متن‌ها همان کلیدهای «متن‌های سایت» هستند و از همین صفحه هم ذخیره می‌شوند.
-const SMS_GROUPS = [
-  { id: 'formSms', hint: 'پس از پر کردن فرم سایت برای خودِ پاسخ‌دهنده می‌رود.' },
-  { id: 'formReminderSms', hint: 'اگر کسی فرم پرداخت‌دار را ثبت کند و پول ندهد، یک‌بار یادآوری می‌شود.' },
-  { id: 'purchaseSms', hint: 'پس از خرید کتاب یا دوره و برای فاکتور پرداخت‌نشده.' },
-  { id: 'bookOrderReminderSms', hint: 'اگر سفارش کتاب نیمه‌کاره بماند.' },
-  { id: 'resumeInviteSms', hint: 'برای هنرجویانی که حساب دارند ولی رزومه نساخته‌اند.' },
-];
+// نکتهٔ کارایی: هر کارتِ متن، state محلی خودش را دارد و memo شده است؛ تایپ در یک کادر
+// فقط همان کارت را دوباره رندر می‌کند، نه کل صفحه و جدول تاریخچه را.
+const SMS_GROUP_IDS = ['formSms', 'formReminderSms', 'purchaseSms', 'bookOrderReminderSms', 'resumeInviteSms'];
+
+const GROUP_HINTS = {
+  formSms: 'پس از پر کردن فرم سایت برای خودِ پاسخ‌دهنده می‌رود.',
+  formReminderSms: 'اگر کسی فرم پرداخت‌دار را ثبت کند و پول ندهد، یک‌بار یادآوری می‌شود.',
+  purchaseSms: 'پس از خرید کتاب یا دوره و برای فاکتور پرداخت‌نشده.',
+  bookOrderReminderSms: 'اگر سفارش کتاب نیمه‌کاره بماند.',
+  resumeInviteSms: 'برای هنرجویانی که حساب دارند ولی رزومه نساخته‌اند.',
+};
 
 function faDate(value) {
   if (!value) return '—';
@@ -22,16 +25,119 @@ function faDate(value) {
 
 const KIND_LABEL = { manual: 'دستی', group: 'گروهی', resume_invite: 'دعوت رزومه', form_reminder: 'یادآوری فرم' };
 
+// یک کارت متن پیامک. state محلی دارد تا تایپ، والد را دوباره رندر نکند.
+const SmsTextCard = memo(function SmsTextCard({ group, onSaved, onError }) {
+  const enabledField = group.fields.find((f) => f.key.endsWith('.enabled'));
+  const editable = group.fields.filter((f) => f !== enabledField);
+
+  const [values, setValues] = useState(() => {
+    const v = {};
+    for (const f of group.fields) v[f.key] = f.value;
+    return v;
+  });
+  const [saved, setSaved] = useState(() => {
+    const v = {};
+    for (const f of group.fields) v[f.key] = f.value;
+    return v;
+  });
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  const isOn = enabledField ? String(values[enabledField.key] || '').trim() !== 'خاموش' : true;
+  const dirty = group.fields.filter((f) => values[f.key] !== saved[f.key]).length;
+
+  function set(key, value) {
+    setValues((prev) => ({ ...prev, [key]: value }));
+    setDone(false);
+  }
+
+  async function save() {
+    const updates = {};
+    for (const f of group.fields) {
+      if (values[f.key] !== saved[f.key]) updates[f.key] = values[f.key];
+    }
+    if (!Object.keys(updates).length) return;
+    setBusy(true);
+    try {
+      const res = await fetch('/api/admin/content', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ updates }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        onError(data.error || 'ذخیره ناموفق بود.');
+        return;
+      }
+      setSaved((prev) => ({ ...prev, ...updates }));
+      setDone(true);
+      onSaved?.(group.id);
+    } catch {
+      onError('ارتباط با سرور برقرار نشد.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="form-shell" style={{ marginBottom: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
+        <h3 className="heading" style={{ fontSize: '1rem', margin: 0, flex: 1 }}>{group.title}</h3>
+        {enabledField ? (
+          <label className="fb-check" style={{ margin: 0 }}>
+            <input
+              type="checkbox"
+              checked={isOn}
+              onChange={(e) => set(enabledField.key, e.target.checked ? 'روشن' : 'خاموش')}
+            />
+            <span>{isOn ? 'روشن' : 'خاموش'}</span>
+          </label>
+        ) : null}
+      </div>
+      {GROUP_HINTS[group.id] ? <p className="fb-help">{GROUP_HINTS[group.id]}</p> : null}
+
+      {editable.map((f) => (
+        <label className="fb-field" key={f.key} style={{ display: 'block', marginBottom: 10 }}>
+          <span>{f.label}</span>
+          {f.type === 'textarea' ? (
+            <textarea
+              className="form-input"
+              rows={4}
+              style={{ display: 'block', width: '100%' }}
+              value={values[f.key] ?? ''}
+              onChange={(e) => set(f.key, e.target.value)}
+              disabled={!isOn}
+            />
+          ) : (
+            <input
+              className="form-input"
+              style={{ display: 'block', width: '100%' }}
+              value={values[f.key] ?? ''}
+              onChange={(e) => set(f.key, e.target.value)}
+              disabled={!isOn}
+            />
+          )}
+        </label>
+      ))}
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <button type="button" className="btn btn--primary btn--sm" disabled={!dirty || busy} onClick={save}>
+          {busy ? 'در حال ذخیره…' : 'ذخیره'}
+        </button>
+        {dirty ? <span className="tag tag--gold" style={{ fontSize: '.72rem' }}>{dirty} تغییر ذخیره‌نشده</span> : null}
+        {done && !dirty ? <span style={{ fontSize: '.78rem', color: '#1c7a44' }}>ذخیره شد ✓</span> : null}
+      </div>
+    </div>
+  );
+});
+
 export default function AdminSms() {
   const [overview, setOverview] = useState(null);
   const [recent, setRecent] = useState([]);
   const [groups, setGroups] = useState([]);
-  const [values, setValues] = useState({});
-  const [initial, setInitial] = useState({});
-  const [loading, setLoading] = useState(true);
+  const [loadingSms, setLoadingSms] = useState(true);
+  const [loadingTexts, setLoadingTexts] = useState(true);
   const [error, setError] = useState('');
-  const [savingGroup, setSavingGroup] = useState('');
-  const [savedGroup, setSavedGroup] = useState('');
 
   // ارسال
   const [mode, setMode] = useState('one'); // one | students
@@ -41,75 +147,34 @@ export default function AdminSms() {
   const [result, setResult] = useState(null);
   const [sendError, setSendError] = useState('');
 
-  async function load() {
-    setLoading(true);
-    setError('');
-    const [smsRes, contentRes] = await Promise.all([
-      fetch('/api/admin/sms', { cache: 'no-store' }),
-      fetch('/api/admin/content', { cache: 'no-store' }),
-    ]);
-    const smsData = await smsRes.json().catch(() => ({}));
-    const contentData = await contentRes.json().catch(() => ({}));
-
-    if (!smsRes.ok) setError(smsData.error || 'دریافت وضعیت پیامک ناموفق بود.');
-    else {
-      setOverview(smsData.overview);
-      setRecent(smsData.recent || []);
+  const loadSms = useCallback(async () => {
+    const res = await fetch('/api/admin/sms', { cache: 'no-store' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(data.error || 'دریافت وضعیت پیامک ناموفق بود.');
+    } else {
+      setOverview(data.overview);
+      setRecent(data.recent || []);
     }
+    setLoadingSms(false);
+  }, []);
 
-    if (contentData.ok) {
-      const picked = SMS_GROUPS
-        .map((meta) => {
-          const group = contentData.groups.find((g) => g.id === meta.id);
-          return group ? { ...group, hint: meta.hint } : null;
-        })
-        .filter(Boolean);
-      setGroups(picked);
-      const v = {};
-      for (const g of picked) for (const f of g.fields) v[f.key] = f.value;
-      setValues(v);
-      setInitial(v);
-    }
-    setLoading(false);
-  }
+  const loadTexts = useCallback(async () => {
+    const res = await fetch(`/api/admin/content?groups=${SMS_GROUP_IDS.join(',')}`, { cache: 'no-store' });
+    const data = await res.json().catch(() => ({}));
+    if (data.ok) setGroups(data.groups || []);
+    setLoadingTexts(false);
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    // دو درخواست موازی؛ بخش بالایی به متن‌ها منتظر نمی‌ماند.
+    loadSms();
+    loadTexts();
+  }, [loadSms, loadTexts]);
 
   const charCount = text.length;
   const estimatedParts = Math.max(1, Math.ceil(charCount / 70));
   const recipients = mode === 'students' ? overview?.studentsWithPhone ?? 0 : phone.trim() ? 1 : 0;
-
-  function setValue(key, value) {
-    setValues((prev) => ({ ...prev, [key]: value }));
-    setSavedGroup('');
-  }
-
-  function dirtyCount(group) {
-    return group.fields.filter((f) => values[f.key] !== initial[f.key]).length;
-  }
-
-  async function saveGroup(group) {
-    const updates = {};
-    for (const f of group.fields) {
-      if (values[f.key] !== initial[f.key]) updates[f.key] = values[f.key];
-    }
-    if (!Object.keys(updates).length) return;
-    setSavingGroup(group.id);
-    setError('');
-    const res = await fetch('/api/admin/content', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ updates }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setSavingGroup('');
-    if (!res.ok) {
-      setError(data.error || 'ذخیره ناموفق بود.');
-      return;
-    }
-    setInitial((prev) => ({ ...prev, ...updates }));
-    setSavedGroup(group.id);
-  }
 
   async function send() {
     setSendError('');
@@ -145,13 +210,11 @@ export default function AdminSms() {
     }
     setResult(data);
     setText('');
-    load();
+    loadSms();
   }
 
-  const isEmpty = useMemo(() => !loading && !overview, [loading, overview]);
-
-  if (loading) return <p>در حال بارگذاری…</p>;
-  if (isEmpty) return <p className="form-error">{error || 'اطلاعات پیامک در دسترس نیست.'}</p>;
+  if (loadingSms) return <p>در حال بارگذاری…</p>;
+  if (!overview) return <p className="form-error">{error || 'اطلاعات پیامک در دسترس نیست.'}</p>;
 
   return (
     <div>
@@ -186,7 +249,6 @@ export default function AdminSms() {
         </div>
       </div>
 
-      {/* ارسال پیامک */}
       <div className="form-shell" style={{ marginBottom: 16 }}>
         <h2 className="heading" style={{ fontSize: '1.1rem', marginTop: 0 }}>ارسال پیامک</h2>
         <p className="fb-help" style={{ marginBottom: 10 }}>
@@ -255,81 +317,24 @@ export default function AdminSms() {
         ) : null}
       </div>
 
-      {/* متن پیامک‌های خودکار */}
       <h2 className="heading" style={{ fontSize: '1.15rem' }}>متن پیامک‌های خودکار</h2>
       <p className="fb-help" style={{ marginBottom: 12 }}>
         هر بخش را می‌توانید همین‌جا روشن/خاموش کنید و متنش را عوض کنید. تغییر بلافاصله روی پیامک‌های بعدی اعمال می‌شود.
       </p>
 
-      {groups.map((group) => {
-        const enabledField = group.fields.find((f) => f.key.endsWith('.enabled'));
-        const isOn = enabledField ? String(values[enabledField.key] || '').trim() !== 'خاموش' : true;
-        const dirty = dirtyCount(group);
-        return (
-          <div className="form-shell" key={group.id} style={{ marginBottom: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
-              <h3 className="heading" style={{ fontSize: '1rem', margin: 0, flex: 1 }}>{group.title}</h3>
-              {enabledField ? (
-                <label className="fb-check" style={{ margin: 0 }}>
-                  <input
-                    type="checkbox"
-                    checked={isOn}
-                    onChange={(e) => setValue(enabledField.key, e.target.checked ? 'روشن' : 'خاموش')}
-                  />
-                  <span>{isOn ? 'روشن' : 'خاموش'}</span>
-                </label>
-              ) : null}
-            </div>
-            {group.hint ? <p className="fb-help">{group.hint}</p> : null}
-
-            {group.fields
-              .filter((f) => f !== enabledField)
-              .map((f) => (
-                <label className="fb-field" key={f.key} style={{ display: 'block', marginBottom: 10 }}>
-                  <span>{f.label}</span>
-                  {f.type === 'textarea' ? (
-                    <textarea
-                      className="form-input"
-                      rows={4}
-                      style={{ display: 'block', width: '100%' }}
-                      value={values[f.key] ?? ''}
-                      onChange={(e) => setValue(f.key, e.target.value)}
-                      disabled={!isOn}
-                    />
-                  ) : (
-                    <input
-                      className="form-input"
-                      style={{ display: 'block', width: '100%' }}
-                      value={values[f.key] ?? ''}
-                      onChange={(e) => setValue(f.key, e.target.value)}
-                      disabled={!isOn}
-                    />
-                  )}
-                </label>
-              ))}
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <button
-                type="button"
-                className="btn btn--primary btn--sm"
-                disabled={!dirty || savingGroup === group.id}
-                onClick={() => saveGroup(group)}
-              >
-                {savingGroup === group.id ? 'در حال ذخیره…' : 'ذخیره'}
-              </button>
-              {dirty ? <span className="tag tag--gold" style={{ fontSize: '.72rem' }}>{dirty} تغییر ذخیره‌نشده</span> : null}
-              {savedGroup === group.id ? <span style={{ fontSize: '.78rem', color: '#1c7a44' }}>ذخیره شد ✓</span> : null}
-            </div>
-          </div>
-        );
-      })}
+      {loadingTexts ? (
+        <p>در حال بارگذاری متن‌ها…</p>
+      ) : (
+        groups.map((group) => (
+          <SmsTextCard key={group.id} group={group} onError={setError} />
+        ))
+      )}
 
       <p className="fb-help" style={{ marginBottom: 20 }}>
         متن‌ها همان متن‌های «متن‌های سایت» هستند؛{' '}
         <Link href="/dashboard/admin/content">نسخهٔ کامل با همهٔ بخش‌های سایت</Link>.
       </p>
 
-      {/* تاریخچه */}
       <h2 className="heading" style={{ fontSize: '1.15rem' }}>آخرین پیامک‌های ارسالی از پنل</h2>
       {recent.length === 0 ? (
         <p>هنوز پیامکی از این صفحه ارسال نشده است.</p>

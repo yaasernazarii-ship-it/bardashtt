@@ -19,19 +19,33 @@ export function normalizeMobile(input) {
 // هزینهٔ تقریبی هر پیامک روی خط اختصاصی ۳ اعتبار است؛ فقط برای نمایش به مدیر.
 export const CREDIT_PER_SMS = 3;
 
-export async function smsCredit() {
+// اعتبار فقط برای نمایش است و هر بار خواندنش یک درخواست به سرویس بیرونی SMS.IR
+// می‌زند؛ اگر آن سرویس کند باشد کل صفحهٔ پیامک منتظر می‌ماند. برای همین نتیجه
+// ۹۰ ثانیه در حافظه نگه داشته می‌شود و درخواست با مهلت کوتاه انجام می‌شود.
+let creditCache = { value: null, at: 0 };
+const CREDIT_TTL_MS = 90 * 1000;
+
+export async function smsCredit({ force = false } = {}) {
   if (!process.env.SMS_IR_API_KEY) return null;
+  const now = Date.now();
+  if (!force && creditCache.value !== null && now - creditCache.at < CREDIT_TTL_MS) {
+    return creditCache.value;
+  }
   try {
     const res = await fetch(CREDIT_URL, {
       headers: { Accept: 'application/json', 'x-api-key': process.env.SMS_IR_API_KEY },
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(3500),
       cache: 'no-store',
     });
     const data = await res.json().catch(() => null);
-    if (data?.status === 1 && typeof data.data === 'number') return data.data;
-    return null;
+    if (data?.status === 1 && typeof data.data === 'number') {
+      creditCache = { value: data.data, at: now };
+      return data.data;
+    }
+    return creditCache.value;
   } catch {
-    return null;
+    // اگر درخواست رد شد، آخرین مقدار معلوم را نشان بده تا صفحه خالی نشود.
+    return creditCache.value;
   }
 }
 
@@ -146,6 +160,9 @@ export async function sendManualSms({ text, phone, userId, audience, actor }) {
     if (result.delivered) sent++;
     else failed++;
   }
+
+  // اعتبار پس از ارسال عوض شده؛ کش را کهنه کن تا بار بعد از سرویس خوانده شود.
+  if (sent > 0) creditCache.at = 0;
 
   return { ok: true, sent, failed, total: targets.length, batchId };
 }

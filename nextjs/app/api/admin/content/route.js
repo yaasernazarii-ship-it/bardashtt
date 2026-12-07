@@ -10,24 +10,33 @@ async function guard() {
   return { user };
 }
 
-export async function GET() {
+export async function GET(request) {
   const g = await guard();
   if (g.error) return g.error;
+
+  // صفحه‌های تخصصی (مثل «پیامک‌ها») فقط چند بخش را لازم دارند؛ بدون این فیلتر
+  // کل رجیستری محتوا (بیش از ۱۰۰ کیلوبایت) دانلود می‌شد و صفحه را کند می‌کرد.
+  const wanted = new URL(request.url).searchParams.get('groups');
+  const only = wanted
+    ? new Set(String(wanted).split(',').map((id) => id.trim()).filter(Boolean))
+    : null;
 
   let rows = [];
   try { rows = await prisma.siteContent.findMany(); } catch { rows = []; }
   const saved = new Map(rows.map((r) => [r.key, r.value]));
 
-  const groups = CONTENT_GROUPS.map((grp) => ({
-    id: grp.id,
-    title: grp.title,
-    fields: grp.fields.map((f) => ({
-      key: f.key,
-      label: f.label,
-      type: f.type,
-      value: saved.has(f.key) ? saved.get(f.key) : f.default,
-    })),
-  }));
+  const groups = CONTENT_GROUPS
+    .filter((grp) => !only || only.has(grp.id))
+    .map((grp) => ({
+      id: grp.id,
+      title: grp.title,
+      fields: grp.fields.map((f) => ({
+        key: f.key,
+        label: f.label,
+        type: f.type,
+        value: saved.has(f.key) ? saved.get(f.key) : f.default,
+      })),
+    }));
   return Response.json({ ok: true, groups });
 }
 
