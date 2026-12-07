@@ -23,7 +23,7 @@ function StatusBadge({ status }) {
   );
 }
 
-const emptyForm = { userIds: [], courseKey: '', title: '', amount: '', promote: false };
+const emptyForm = { userIds: [], courseKey: '', title: '', amount: '', promote: false, mode: 'paid' };
 
 export default function AdminPayments() {
   const [payments, setPayments] = useState([]);
@@ -104,12 +104,25 @@ export default function AdminPayments() {
     if (!form.title.trim()) { setError('بابتِ پرداخت (دلیل) را بنویسید.'); return; }
     setSaving(true);
     const res = await fetch('/api/admin/payments', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form),
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...form,
+        paid: form.mode === 'paid',
+        notifyLink: form.mode === 'link',
+      }),
     });
     const d = await res.json();
     setSaving(false);
     if (!d.ok) { setError(d.error || 'خطا.'); return; }
-    setMsg(`پرداخت برای ${money(d.count || form.userIds.length)} هنرجو ثبت شد و در پنلشان نمایش داده می‌شود.`);
+    setMsg(
+      form.mode === 'paid'
+        ? `پرداخت برای ${money(d.count || form.userIds.length)} هنرجو «دریافت‌شده» ثبت شد` +
+          (d.smsSent ? ` و پیامک تأیید برای ${money(d.smsSent)} نفر ارسال شد.` : ' و پیامک تأیید ارسال نشد؛ وضعیت را در «پیامک» بررسی کنید.')
+        : form.mode === 'link'
+          ? `فاکتور برای ${money(d.count || form.userIds.length)} هنرجو ثبت شد` +
+            (d.smsSent ? ` و لینک پرداخت برای ${money(d.smsSent)} نفر پیامک شد.` : ' و پیامک لینک پرداخت ارسال نشد.')
+          : `فاکتور برای ${money(d.count || form.userIds.length)} هنرجو ثبت شد و در پنلشان نمایش داده می‌شود.`,
+    );
     setForm(emptyForm); setStudentQuery(''); setCreateOpen(false);
     load();
   }
@@ -266,6 +279,24 @@ export default function AdminPayments() {
             <label className="form-label">مبلغ (تومان) *</label>
             <input className="form-input" type="number" min={1000} step={1000} value={form.amount}
               onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="مثلاً ۵۰۰۰۰۰" />
+          </div>
+        </div>
+
+        <div className="cal-form-grid">
+          <div className="form-group">
+            <label className="form-label">وضعیت این پرداخت</label>
+            <select className="form-input" value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })}>
+              <option value="paid">دریافت شد — پیامک تأیید برای هنرجو برود</option>
+              <option value="link">در انتظار پرداخت — لینک پرداخت پیامک شود</option>
+              <option value="pending">در انتظار پرداخت — بدون پیامک</option>
+            </select>
+            <p className="form-hint">
+              {form.mode === 'paid'
+                ? 'مناسب وقتی پول نقد/کارت را همین حالا گرفته‌اید؛ پرداخت «پرداخت‌شده» ثبت و گزارشش به بله می‌رود.'
+                : form.mode === 'link'
+                  ? 'فاکتور در پنل هنرجو ساخته می‌شود و لینک پرداخت آنلاین برایش پیامک می‌شود.'
+                  : 'فقط فاکتور ثبت می‌شود؛ بعداً از فهرست، «ثبت پرداختِ دستی» را بزنید.'}
+            </p>
           </div>
         </div>
 

@@ -2,6 +2,9 @@ import { prisma } from '@/lib/prisma';
 import { getSessionUser, isManager } from '@/lib/auth';
 import { courseByKey } from '@/lib/courses';
 import { responseName, responseMobile } from '@/lib/forms';
+import { notifyPayment } from '@/lib/paymentNotify';
+import { sendPurchaseSms, sendPaymentLinkSms } from '@/lib/purchaseSms';
+import { siteUrl } from '@/lib/siteUrl';
 
 function serialize(p) {
   return {
@@ -94,7 +97,7 @@ export async function POST(request) {
     // فقط هنرجویانِ معتبر را نگه می‌داریم.
     const targets = await prisma.user.findMany({
       where: { id: { in: userIds }, role: 'student' },
-      select: { id: true },
+      select: { id: true, phone: true, displayName: true },
     });
     if (targets.length === 0) {
       return Response.json({ ok: false, error: 'هنرجوی معتبری انتخاب نشده است.' }, { status: 400 });
@@ -103,8 +106,14 @@ export async function POST(request) {
     // اگر به یکی از ۵ دوره وصل باشد؛ در غیر این صورت پرداختِ جدا (افیش/متفرقه).
     const course = b.courseKey ? courseByKey(String(b.courseKey)) : null;
 
+    // وضعیت هنگام ثبت: «دریافت‌شده» یعنی پول همین حالا گرفته شده است؛ در این حالت
+    // پیامک تأیید برای هنرجو می‌رود. «در انتظار» یعنی فاکتور است و اگر مدیر بخواهد
+    // لینک پرداخت هم پیامک می‌شود.
+    const paidNow = b.paid === true;
+    const notifyLink = b.notifyLink === true && !paidNow;
+
     // یک فاکتور برای هر هنرجوی انتخاب‌شده، به‌صورت یک‌جا.
-    const ops = targets.map((t) => prisma.payment.create({
+    const created = await prisma.$transaction(targets.map((t) => prisma.payment.create({
       data: {
         userId: t.id,
         title,
@@ -112,15 +121,45 @@ export async function POST(request) {
         courseKey: course ? course.key : null,
         courseTitle: course ? course.title : null,
         createdById: user.id,
+        status: paidNow ? 'paid' : 'pending',
+        method: paidNow ? 'manual' : null,
+        paidAt: paidNow ? new Date() : null,
       },
-    }));
+    })));
     // ارتقای هنرجویانِ انتخاب‌شده به همین دوره (فقط وقتی به دوره وصل و ارتقا خواسته شده باشد).
     if (course && b.promote) {
-      ops.push(...targets.map((t) => prisma.user.update({ where: { id: t.id }, data: { courseTitle: course.title } })));
+      await prisma.user.updateMany({ where: { id: { in: targets.map((t) => t.id) } }, data: { courseTitle: course.title } });
     }
-    await prisma.$transaction(ops);
 
-    return Response.json({ ok: true, count: targets.length });
+    // اطلاع‌رسانی بعد از ثبت؛ خطای پیامک هرگز ثبت پرداخت را برنمی‌گرداند.
+    const byId = new Map(targets.map((t) => [t.id, t]));
+    let smsSent = 0;
+    for (const payment of created) {
+      const student = byId.get(payment.userId);
+      if (paidNow) {
+        await notifyPayment(payment, student);
+        const r = await sendPurchaseSms({
+          kind: 'course',
+          phone: student?.phone,
+          name: student?.displayName,
+          title: payment.courseTitle || payment.title,
+          amount: payment.amount,
+        });
+        if (r?.delivered) smsSent += 1;
+      } else if (notifyLink) {
+        const link = `${(await siteUrl())}/dashboard/pay/${payment.id}`;
+        const r = await sendPaymentLinkSms({
+          phone: student?.phone,
+          name: student?.displayName,
+          title: payment.title,
+          amount: payment.amount,
+          link,
+        });
+        if (r?.delivered) smsSent += 1;
+      }
+    }
+
+    return Response.json({ ok: true, count: targets.length, paid: paidNow, smsSent });
   } catch {
     return Response.json({ ok: false, error: 'درخواست نامعتبر است.' }, { status: 400 });
   }

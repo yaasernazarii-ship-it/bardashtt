@@ -31,8 +31,7 @@ function fillTemplate(template, vars) {
 /**
  * @param {'book'|'course'} kind نوع خرید؛ متنِ متناظر از پنل خوانده می‌شود.
  */
-export async function sendPurchaseSms({ kind, phone, name, title, amount, quantity, refId }) {
-  try {
+export async function sendPurchaseSms({ kind, phone, name, title, amount, quantity, refId }) {  try {
     if (!isTextSmsConfigured()) return { delivered: false, reason: 'not_configured' };
 
     const mobile = normalizePhone(phone);
@@ -59,6 +58,40 @@ export async function sendPurchaseSms({ kind, phone, name, title, amount, quanti
     return result;
   } catch (err) {
     console.error('sendPurchaseSms failed:', err?.message || err);
+    return { delivered: false, reason: 'error' };
+  }
+}
+
+// پیامک «فاکتور پرداخت» برای پرداختی که هنوز تسویه نشده است؛ لینک پرداخت را
+// می‌فرستد تا هنرجو از همان‌جا پرداخت کند. وقتی مدیر پرداخت را «دریافت‌شده»
+// ثبت می‌کند، به‌جای این، پیامک تأیید خرید (sendPurchaseSms) می‌رود.
+export async function sendPaymentLinkSms({ phone, name, title, amount, link }) {
+  try {
+    if (!isTextSmsConfigured()) return { delivered: false, reason: 'not_configured' };
+
+    const mobile = normalizePhone(phone);
+    if (!mobile) return { delivered: false, reason: 'invalid_phone' };
+
+    const t = await loadContent();
+    if (String(t('purchaseSms.enabled') || '').trim() === 'خاموش') {
+      return { delivered: false, reason: 'disabled' };
+    }
+
+    const text = fillTemplate(t('purchaseSms.paymentLink'), {
+      name: String(name || '').trim(),
+      title: String(title || '').trim(),
+      amount: money(amount),
+      refId: String(link || ''),
+    });
+    if (!text) return { delivered: false, reason: 'empty_template' };
+
+    const result = await sendTextSms(mobile, text);
+    if (!result.delivered) {
+      console.error('payment link sms failed:', result.reason, result.detail || '');
+    }
+    return result;
+  } catch (err) {
+    console.error('sendPaymentLinkSms failed:', err?.message || err);
     return { delivered: false, reason: 'error' };
   }
 }

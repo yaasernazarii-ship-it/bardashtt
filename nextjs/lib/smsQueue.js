@@ -21,6 +21,10 @@ export async function enqueueSmsForUsers(userIds, { kind, body, dedupePrefix }, 
     body: text,
     dedupeKey: `${dedupePrefix}:${user.id}`,
   })).filter((row) => row.phone);
+  // شمارهٔ نامعتبر نباید بی‌صدا حذف شود؛ در لاگ می‌ماند تا مدیر بتواند پیگیری کند.
+  if (rows.length < users.length) {
+    console.error('sms queue skipped: invalid phone for', users.length - rows.length, 'user(s) of kind', kind);
+  }
   if (rows.length === 0) return 0;
 
   const result = await db.smsNotificationQueue.createMany({ data: rows, skipDuplicates: true });
@@ -40,13 +44,15 @@ async function deliver(item) {
     ? await sendGroupNotificationSms(item.phone, item.body)
     : await sendTextSms(item.phone, item.body);
   if (result.delivered) {
+    const providerId = String(result.packId || result.messageId || '');
+    console.log('sms queue sent:', item.kind, String(item.phone).slice(-4).padStart(7, '*'), `id=${providerId || '-'}`);
     await prisma.smsNotificationQueue.update({
       where: { id: item.id },
       data: {
         status: 'sent',
         attempts: { increment: 1 },
         sentAt: new Date(),
-        providerId: String(result.packId || result.messageId || ''),
+        providerId,
         lastError: null,
       },
     });
@@ -54,6 +60,7 @@ async function deliver(item) {
   }
 
   const detail = [result.reason, result.detail].filter(Boolean).join(': ').slice(0, 500);
+  console.error('sms queue failed:', item.kind, String(item.phone).slice(-4).padStart(7, '*'), detail || 'unknown_error');
   await prisma.smsNotificationQueue.update({
     where: { id: item.id },
     data: {
