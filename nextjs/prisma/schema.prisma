@@ -1249,6 +1249,28 @@ model SmsNotificationQueue {
 
 // فرم‌ساز: مدیر فرم می‌سازد، لینک عمومی می‌گیرد و پاسخ‌ها اینجا جمع می‌شوند.
 // ساختار فیلدها در ستون JSON نگه داشته می‌شود تا افزودن نوع فیلد تازه به مهاجرت نیاز نداشته باشد.
+// دفتر پیامک‌های ارسالی از پنل مدیریت (ارسال دستی و گروهی).
+// برای پاسخ‌دهی به «آخرین پیامک‌ها چه بود و به چند نفر رفت» نگه داشته می‌شود؛
+// پیامک‌های خودکارِ سیستم در SmsNotificationQueue و لاگ سرور هستند.
+model SmsMessage {
+  id         String   @id @default(cuid())
+  phone      String
+  body       String
+  kind       String   @default("manual") // manual | group | resume_invite
+  status     String   @default("sent") // sent | failed
+  providerId String?
+  error      String?
+  actorId    String?
+  actorName  String?
+  userId     String?
+  batchId    String? // ارسال گروهی: همهٔ پیامک‌های یک دسته با همین شناسه
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([batchId])
+  @@index([status])
+}
+
 model Form {
   id          String   @id @default(cuid())
   slug        String   @unique

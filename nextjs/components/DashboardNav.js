@@ -74,6 +74,7 @@ const MANAGER_GROUPS = [
       { key: 'reports', href: '/dashboard/admin/reports', icon: 'clipboard', label: 'گزارش و گفت‌وگوی تیم' },
       { key: 'social-admin', href: '/dashboard/admin/social', icon: 'users', label: 'برداشتگرام' },
       { key: 'forms', href: '/dashboard/admin/forms', icon: 'clipboard', label: 'فرم‌ساز' },
+      { key: 'sms', href: '/dashboard/admin/sms', icon: 'megaphone', label: 'پیامک‌ها' },
     ],
   },
   {

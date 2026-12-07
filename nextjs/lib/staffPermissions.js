@@ -32,6 +32,7 @@ export const STAFF_PERMISSION_GROUPS = [
       { key: 'chat-groups', label: 'گفت‌وگوی هنرجویان', description: 'مدیریت گروه‌ها و پیام‌ها' },
       { key: 'reports', label: 'گزارش و گفت‌وگوی تیم', description: 'گزارش‌های کاری و گفت‌وگوی داخلی' },
       { key: 'social', label: 'برداشتگرام', description: 'انتشار رسمی و نظارت بر محتوا' },
+      { key: 'sms', label: 'پیامک‌ها', description: 'مشاهدهٔ اعتبار، ویرایش متن پیامک‌ها و ارسال پیامک' },
     ],
   },
   {
@@ -102,6 +103,7 @@ const ADMIN_SEGMENTS = {
   content: 'content',
   links: 'links',
   analytics: 'analytics',
+  sms: 'sms',
 };
 
 export function permissionForPath(pathname) {

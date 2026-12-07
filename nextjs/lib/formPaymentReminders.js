@@ -231,6 +231,21 @@ export async function sendFormPaymentReminders() {
       }
 
       const result = await sendTextSms(mobile, text);
+      // ثبت در تاریخچهٔ «پیامک‌ها»ی پنل (فهرست واحد ارسال‌ها).
+      await prisma.smsMessage
+        .create({
+          data: {
+            phone: mobile,
+            body: text,
+            kind: 'form_reminder',
+            status: result.delivered ? 'sent' : 'failed',
+            providerId: result.delivered ? String(result.messageId || result.packId || '') || null : null,
+            error: result.delivered ? null : String(result.detail || result.reason || '').slice(0, 300) || null,
+            userId: null,
+            actorName: 'سیستم',
+          },
+        })
+        .catch(() => {});
       if (result.delivered) {
         await prisma.formResponse.update({
           where: { id: response.id },

@@ -92,7 +92,7 @@ export async function resumeInviteRecipients() {
     invalidPhone: invalid.length,
     sample: ready.slice(0, 8).map((u) => ({
       name: u.displayName || 'هنرجو',
-      phone: u.mobile.replace(/^(\d{4})\d{4}(\d{2})$/, '$1***$2'),
+      phone: u.mobile.replace(/^(\d{4})\d+(\d{3})$/, '$1***$2'),
     })),
     link,
     preview: fillTemplate(text, { '{نام}': firstName(ready[0] || {}) || 'هنرجو', '{لینک}': link }),
@@ -165,6 +165,21 @@ export async function sendResumeInviteSms({ limit = 50, dryRun = false, userIds 
         continue;
       }
       const result = await sendTextSms(mobile, text);
+      // در تاریخچهٔ بخش «پیامک‌ها»ی پنل هم ثبت می‌شود تا مدیر یک فهرست واحد ببیند.
+      await prisma.smsMessage
+        .create({
+          data: {
+            phone: mobile,
+            body: text,
+            kind: 'resume_invite',
+            status: result.delivered ? 'sent' : 'failed',
+            providerId: result.delivered ? String(result.messageId || result.packId || '') || null : null,
+            error: result.delivered ? null : String(result.detail || result.reason || '').slice(0, 300) || null,
+            userId: user.id,
+            actorName: 'سیستم',
+          },
+        })
+        .catch(() => {});
       if (result.delivered) {
         console.log('resume invite sms sent:', mobile.slice(-4).padStart(7, '*'), `id=${result.messageId || '-'}`, user.id);
         summary.sent++;
