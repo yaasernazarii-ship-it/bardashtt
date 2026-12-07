@@ -67,10 +67,30 @@ if [ ! -f "$BUILD_DIR/BUILD_ID" ]; then
 fi
 
 PREV=".next-prev-$TS"
+PREV=".next-prev-$TS"
+SWAPPING=0
+
+# اگر جابه‌جایی به هر دلیلی (قطعی ssh، Ctrl-C، خطای دیسک) نیمه‌کاره بماند و
+# .next وجود نداشته باشد، پیش از خروج نسخهٔ قبلی برگردانده می‌شود تا سایت
+# هرگز بدون خروجی بیلد نماند.
+on_exit() {
+  local rc=$?
+  trap - EXIT
+  if [ "$SWAPPING" = "1" ] && [ ! -d .next ]; then
+    log "جابه‌جایی نیمه‌کاره ماند؛ بازگردانی نسخهٔ قبلی…"
+    if [ -d "$PREV" ]; then mv "$PREV" .next; fi
+    sudo systemctl start "$SERVICE" || true
+  fi
+  exit "$rc"
+}
+trap on_exit EXIT
+
 log "توقف کوتاه سرویس برای جابه‌جایی…"
 sudo systemctl stop "$SERVICE"
+SWAPPING=1
 if [ -d .next ]; then mv .next "$PREV"; fi
 mv "$BUILD_DIR" .next
+SWAPPING=0
 sudo systemctl start "$SERVICE"
 
 if health_ok; then
