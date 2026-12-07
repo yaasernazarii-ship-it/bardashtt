@@ -12,6 +12,24 @@ const SupportChat = dynamic(() => import('./SupportChat'), { ssr: false });
 
 export default function DashboardOverlays({ showAssistant }) {
   const [ready, setReady] = useState(false);
+  // دکمهٔ «پشتیبانی آنلاین» ممکن است پیش از سوار شدن چت زده شود. رویداد را
+  // همان لحظه می‌گیریم و بعد از آماده شدن چت دوباره می‌فرستیم تا کلیک گم نشود.
+  const [pendingOpen, setPendingOpen] = useState(false);
+
+  useEffect(() => {
+    const handler = () => {
+      if (!ready) setPendingOpen(true);
+    };
+    window.addEventListener('bardasht:open-chat', handler);
+    return () => window.removeEventListener('bardasht:open-chat', handler);
+  }, [ready]);
+
+  useEffect(() => {
+    if (!ready || !pendingOpen) return;
+    setPendingOpen(false);
+    // افکتِ فرزند پیش از افکتِ والد اجرا می‌شود، پس شنوندهٔ چت همین حالا ثبت شده است.
+    window.dispatchEvent(new CustomEvent('bardasht:open-chat'));
+  }, [ready, pendingOpen]);
 
   useEffect(() => {
     const w = window;
