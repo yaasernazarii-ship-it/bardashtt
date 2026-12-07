@@ -209,6 +209,53 @@
   flex-shrink: 0;
 }
 
+/* ---------- منوی موبایل ---------- */
+/* منوی افقی زیر ۱۰۲۴px پنهان می‌شود؛ این کشو جایش را می‌گیرد تا هیچ بخشی از
+   صفحه (از جمله فرم همکاری) از دسترس کاربر موبایل بیرون نماند. */
+.cp-menu {
+  display: none;
+  position: relative;
+  margin-inline-start: auto;
+}
+.cp-menu__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--cp-line);
+  border-radius: 10px;
+  color: var(--cp-cream);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.cp-menu__btn::-webkit-details-marker { display: none; }
+.cp-menu__btn:hover { border-color: var(--cp-gold); color: var(--cp-gold); }
+.cp-menu[open] .cp-menu__btn { border-color: var(--cp-gold); color: var(--cp-gold); }
+.cp-menu__list {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 10px);
+  z-index: 20;
+  min-width: 220px;
+  display: grid;
+  padding: 8px;
+  border: 1px solid var(--cp-line);
+  border-radius: 14px;
+  background: rgba(26, 21, 23, 0.98);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+.cp-menu__list a {
+  padding: 11px 12px;
+  border-radius: 9px;
+  font-size: 0.88rem;
+  color: var(--cp-cream);
+}
+.cp-menu__list a:hover,
+.cp-menu__list a:focus-visible { background: rgba(255, 255, 255, 0.07); color: var(--cp-gold); }
+
 /* ---------- Hero ---------- */
 .cp-hero {
   position: relative;
@@ -256,6 +303,15 @@
   font-size: clamp(1.05rem, 0.95rem + 0.7vw, 1.5rem);
   font-weight: 600;
   color: var(--cp-gold);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+.cp-hero__motto {
+  font-size: 0.82em;
+  font-weight: 500;
+  color: var(--cp-muted);
 }
 .cp-hero__text {
   max-width: 520px;
@@ -817,6 +873,9 @@ a.cp-contact__item:hover {
 @media (max-width: 1024px) {
   .cp-nav {
     display: none;
+  }
+  .cp-menu {
+    display: block;
   }
   .cp-cards {
     grid-template-columns: repeat(2, 1fr);

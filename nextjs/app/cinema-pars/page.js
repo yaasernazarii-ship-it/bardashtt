@@ -27,11 +27,14 @@ export async function generateMetadata() {
   const site = await siteUrl();
   const t = await loadContent();
   const url = `${site}/cinema-pars`;
-  const title = `${t('cp.hero.title')} | ${t('cp.services.heading')} و ${t('cp.projects.heading')}`;
+  // قالب سایت خودش «| برداشت» را اضافه می‌کند؛ با absolute از تکرار نام برند
+  // در عنوان جلوگیری می‌شود و طول عنوان زیر ۶۰ کاراکتر می‌ماند.
+  const title = `${t('cp.hero.title')} | تولید فیلم و خدمات رسانه‌ای`;
   const description = `${t('cp.hero.text')} — ${t('cp.projects.title')}.`;
   const image = t('cp.hero.image') || '/cinema-pars/cp-hero.webp';
   return {
-    title,
+    // absolute چون قالب «| برداشت» سایت نام برند را دو بار تکرار می‌کرد.
+    title: { absolute: title },
     description,
     alternates: { canonical: url },
     openGraph: {
@@ -70,8 +73,10 @@ export default async function CinemaParsPage() {
         alternateName: 'Cinema Pars',
         description: t('cp.hero.text'),
         url: `${site}/cinema-pars`,
-        ...(logo ? { logo: `${site}${logo.startsWith('http') ? '' : ''}${logo}` } : {}),
+        ...(logo ? { logo: `${site}${logo}` } : {}),
         telephone: phone ? `+98${phone.replace(/^0/, '')}` : undefined,
+        address: { '@type': 'PostalAddress', addressLocality: 'تهران', streetAddress: t('contact.tehranAddress'), addressCountry: 'IR' },
+        sameAs: [t('contact.instagramUrl')].filter(Boolean),
         identifier: { '@type': 'PropertyValue', name: 'شناسه ملی', value: t('cp.legal.nationalId') },
         founder: { '@type': 'Person', name: t('cp.management.name'), jobTitle: t('cp.management.role') },
         knowsAbout: ['تولید فیلم', 'سینما', 'مشاوره فرهنگی', 'تولید محتوای رسانه‌ای'],
@@ -80,7 +85,10 @@ export default async function CinemaParsPage() {
         '@type': 'Movie',
         name: t('cp.projects.title'),
         url: `${site}/cinema-pars#projects`,
+        image: t('cp.projects.image') ? `${site}${t('cp.projects.image')}` : undefined,
+        director: { '@type': 'Person', name: t('cp.management.name') },
         productionCompany: { '@id': `${site}/cinema-pars#organization` },
+        inLanguage: 'fa-IR',
         description: `${t('cp.projects.title')}، ${t('cp.projects.registerLabel')} ${t('cp.projects.registerValue')}، ${t('cp.projects.statusValue')}.`,
       },
       {
@@ -112,19 +120,37 @@ export default async function CinemaParsPage() {
             <nav className="cp-nav" aria-label="بخش‌های صفحه">
               {NAV.map((n) => <a key={n.id} href={`#${n.id}`}>{n.label}</a>)}
             </nav>
+
+            {/* منوی موبایل: زیر ۱۰۲۴px منوی افقی جا نمی‌شود، پس یک کشوی جمع‌وجور
+                می‌ماند تا کاربر موبایل هم به همهٔ بخش‌ها و فرم برسد. بدون جاوااسکریپت
+                هم با <details> باز و بسته می‌شود. */}
+            <details className="cp-menu">
+              <summary className="cp-menu__btn" aria-label="منوی بخش‌های صفحه">
+                <Icon name="menu" size={20} />
+                <span>بخش‌ها</span>
+              </summary>
+              <nav className="cp-menu__list" aria-label="بخش‌های صفحه">
+                {NAV.map((n) => <a key={n.id} href={`#${n.id}`}>{n.label}</a>)}
+              </nav>
+            </details>
           </div>
         </header>
 
         {/* Hero */}
         <section id="top" className="cp-hero">
           {t('cp.hero.image') ? (
-            <img className="cp-hero__img" src={t('cp.hero.image')} alt="" width="1568" height="837" fetchPriority="high" />
+            <img className="cp-hero__img" src={t('cp.hero.image')} alt="" width="1376" height="768" fetchPriority="high" />
           ) : null}
           <div className="cp-hero__veil" aria-hidden="true" />
           <div className="cp-wrap cp-hero__inner">
             {t('cp.hero.eyebrow') ? <p className="cp-kicker">{t('cp.hero.eyebrow')}</p> : null}
             <h1 className="cp-hero__title">{brandName}</h1>
-            {t('cp.hero.slogan') ? <p className="cp-hero__slogan">«{t('cp.hero.slogan')}»</p> : null}
+            {/* نام برند به‌تنهایی کلیدواژهٔ اصلی («تولید فیلم») را به گوگل نمی‌گفت؛
+                این تیتر کوتاه آن را اضافه می‌کند. شعارِ پنل هم اگر پر باشد در ادامه می‌آید. */}
+            <p className="cp-hero__slogan">
+              تولید فیلم، مشاوره و خدمات رسانه‌ای
+              {t('cp.hero.slogan') ? <span className="cp-hero__motto">«{t('cp.hero.slogan')}»</span> : null}
+            </p>
             {t('cp.hero.text') ? <p className="cp-hero__text">{t('cp.hero.text')}</p> : null}
             <div className="cp-hero__actions">
               <a href="#about" className="cp-btn cp-btn--solid">{t('cp.hero.ctaPrimary')}</a>
@@ -144,7 +170,7 @@ export default async function CinemaParsPage() {
             </div>
             {t('cp.about.image') ? (
               <figure className="cp-figure">
-                <img src={t('cp.about.image')} alt={t('cp.about.imageAlt')} width="1200" height="675" loading="lazy" decoding="async" />
+                <img src={t('cp.about.image')} alt={t('cp.about.imageAlt')} width="1376" height="768" loading="lazy" decoding="async" />
                 {t('cp.about.imageCaption') ? <figcaption>{t('cp.about.imageCaption')}</figcaption> : null}
               </figure>
             ) : null}
@@ -182,7 +208,7 @@ export default async function CinemaParsPage() {
             <article className="cp-project">
               {t('cp.projects.image') ? (
                 <figure className="cp-project__media">
-                  <img src={t('cp.projects.image')} alt={t('cp.projects.imageAlt')} width="1200" height="675" loading="lazy" decoding="async" />
+                  <img src={t('cp.projects.image')} alt={t('cp.projects.imageAlt')} width="1408" height="768" loading="lazy" decoding="async" />
                 </figure>
               ) : null}
               <div className="cp-project__body">
@@ -231,7 +257,7 @@ export default async function CinemaParsPage() {
         <section id="collaborate" className="cp-sec cp-sec--alt">
           <div className="cp-wrap cp-collab">
             <figure className="cp-collab__banner">
-              <img src={t('cp.collaborate.image') || '/cinema-pars/cp-workshop.webp'} alt={t('cp.collaborate.imageAlt')} width="1200" height="525" loading="lazy" decoding="async" />
+              <img src={t('cp.collaborate.image') || '/cinema-pars/cp-workshop.webp'} alt={t('cp.collaborate.imageAlt')} width="1200" height="675" loading="lazy" decoding="async" />
             </figure>
 
             <div className="cp-collab__head">

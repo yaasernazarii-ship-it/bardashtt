@@ -661,6 +661,8 @@ export const CONTENT_GROUPS = [
       { key: 'cp.form.note', label: 'فرم — یادداشت زیر دکمه', type: 'text', default: 'اطلاعات شما فقط برای بررسی همین درخواست استفاده می‌شود.' },
       { key: 'cp.form.successTitle', label: 'فرم — عنوان پیام موفقیت', type: 'text', default: 'درخواست شما ثبت شد' },
       { key: 'cp.form.successText', label: 'فرم — متن پیام موفقیت', type: 'textarea', default: 'درخواست همکاری شما در صندوق پیام مدیریت ثبت شد و تیم ما برای بررسی با شما تماس می‌گیرد.' },
+      { key: 'cp.form.smsEnabled', label: 'فرم — پیامک تأیید به متقاضی (برای خاموش‌کردن بنویسید: خاموش)', type: 'text', default: 'روشن' },
+      { key: 'cp.form.smsText', label: 'فرم — متن پیامک تأیید — می‌توانید از {نام} {موضوع} استفاده کنید', type: 'textarea', default: '{نام} عزیز، درخواست همکاری شما با موضوع «{موضوع}» ثبت شد.\nتیم برداشت سینمای پارس برای بررسی با شما تماس می‌گیرد.\nwww.bardashtt.com/cinema-pars' },
       { key: 'cp.form.successAgain', label: 'فرم — دکمهٔ ارسال درخواست دیگر', type: 'text', default: 'ارسال درخواست دیگر' },
 
       { key: 'cp.contact.kicker', label: 'تماس — برچسب', type: 'text', default: 'ارتباط' },

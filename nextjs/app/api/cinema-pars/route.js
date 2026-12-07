@@ -3,6 +3,7 @@ import { sendMessage, isBaleConfigured } from '@/lib/bale';
 import { isLocked, recordFailure } from '@/lib/rateLimit';
 import { loadContent, splitLines } from '@/lib/siteContent';
 import { normalizePhone } from '@/lib/forms';
+import { sendTextSms } from '@/lib/sms';
 
 // فرم «درخواست همکاری» صفحهٔ برداشت سینمای پارس.
 // درخواست در همان صندوق گفت‌وگوی پشتیبانیِ پنل ثبت می‌شود تا مدیر بدون زیرساخت تازه‌ای آن را ببیند،
@@ -118,6 +119,15 @@ export async function POST(request) {
         `پاسخ از پنل: ${ADMIN_URL}`,
       ].filter(Boolean).join('\n');
       sendMessage(ping).catch(() => {});
+    }
+
+    // پیامک تأیید به خودِ متقاضی تا بداند درخواستش ثبت شده است.
+    // مثل بقیهٔ مسیرها، خطای پیامک هرگز ثبت درخواست را برنمی‌گرداند.
+    if (String(t('cp.form.smsEnabled') || '').trim() !== 'خاموش') {
+      const smsText = String(t('cp.form.smsText') || '')
+        .split('{نام}').join(name)
+        .split('{موضوع}').join(subject);
+      if (smsText.trim()) sendTextSms(phone, smsText).catch(() => {});
     }
 
     return succeed();
