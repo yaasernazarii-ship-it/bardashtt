@@ -35,10 +35,12 @@ export async function generateMetadata({ params }) {
       title: post.title,
       description,
       url,
-      images: [{ url: image }],
+      images: [{ url: image, alt: post.title }],
       publishedTime: new Date(post.createdAt).toISOString(),
+      // زمان آخرین ویرایش به گوگل می‌گوید این خبر تازه‌سازی شده است.
+      modifiedTime: post.updatedAt ? new Date(post.updatedAt).toISOString() : undefined,
     },
-    twitter: { card: 'summary_large_image', title: post.title, description },
+    twitter: { card: 'summary_large_image', title: post.title, description, images: [image] },
   };
 }
 

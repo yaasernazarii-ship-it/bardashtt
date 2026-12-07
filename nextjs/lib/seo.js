@@ -119,6 +119,37 @@ export function courseListJsonLd(courses, { site, url }) {
   };
 }
 
+// صفحهٔ یک دورهٔ آنلاین (فروشی): نبودِ این داده یعنی گوگل و دستیارهای هوش مصنوعی
+// صفحه را «یک صفحهٔ معمولی» می‌بینند، نه یک دورهٔ قابل‌خرید با قیمت و ارائه‌دهنده.
+export function courseJsonLd({ title, description, url, image, price, site, lessons }) {
+  const priceToman = Number(price) || 0;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Course',
+    name: title,
+    description: description || undefined,
+    url,
+    image: image ? [image] : undefined,
+    inLanguage: 'fa-IR',
+    provider: { '@id': `${site}/#organization` },
+    ...(lessons ? { numberOfCredits: lessons } : {}),
+    offers: {
+      '@type': 'Offer',
+      // قیمت در سایت به تومان است و schema.org واحد رسمی ایران را ریال می‌داند.
+      price: priceToman * 10,
+      priceCurrency: 'IRR',
+      availability: 'https://schema.org/InStock',
+      url,
+      category: priceToman > 0 ? 'PaedCourses' : 'Free',
+    },
+    hasCourseInstance: {
+      '@type': 'CourseInstance',
+      courseMode: 'Online',
+      location: { '@type': 'VirtualLocation', url },
+    },
+  };
+}
+
 export function jsonLdScript(data) {
   // escape '<' تا اگر متنِ عنوان/توضیحات حاوی «</script>» بود، از تگ اسکریپت خارج نشود.
   return { __html: JSON.stringify(data).replace(/</g, '\\u003c') };

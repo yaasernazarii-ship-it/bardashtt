@@ -34,13 +34,84 @@ const LLMS_CONTENT = `# خانواده برداشت
 ## زبان و دسترسی
 
 زبان اصلی سایت فارسی است. صفحات عمومی برای خزش موتورهای جست‌وجو در دسترس‌اند؛ صفحات حساب کاربری، پنل مدیریت و APIها عمومی نیستند.
+
+## نسخهٔ کامل
+
+- راهنمای کامل برای دستیارهای هوش مصنوعی: https://www.bardashtt.com/llms-full.txt
 `;
+
+// نسخهٔ کامل و واقعیت‌محور برای دستیارهای هوش مصنوعی (GEO). همهٔ این موارد از
+// محتوای همین سایت گرفته شده‌اند و نباید از خودمان چیزی به آن اضافه شود.
+const LLMS_FULL_CONTENT = `# خانواده برداشت — راهنمای کامل
+
+## هویت
+
+- نام رسمی آموزشی: آموزشگاه آزاد سینمایی تک برداشت (دارای مجوز)
+- نام مرکز: خانه برداشت
+- نام جامعهٔ مخاطبان: خانواده برداشت
+- آغاز فعالیت: سال ۱۳۹۷
+- بنیان‌گذار: یاسر نظری، کارگردان و نویسندهٔ سینما
+- شهرهای فعالیت: تهران و ساری (مازندران)
+- زبان سایت: فارسی
+- وب‌سایت: https://www.bardashtt.com (دامنهٔ پشتیبان: https://www.bardashtt.ir)
+
+## کاری که انجام می‌شود
+
+- آموزش بازیگری سینما؛ مسیر اصلی آموزشی رایگان است و بدون شهریه برگزار می‌شود.
+- دوره‌های حضوری با سطوح مقدماتی، تکمیلی، اردو، پیشرفته و فیلم‌سازی.
+- یادگیری آنلاین و منابع تمرین در خانه.
+- تجربهٔ عملی تولید فیلم و حضور در پروژه‌ها.
+- صدور گواهی‌نامهٔ رسمی با امکان استعلام دائمی آنلاین.
+
+## شعب
+
+- تهران: میدان فاطمی
+- ساری: بلوار طالقانی، روبه‌روی شهابی، طالقانی ۱۰، خانهٔ برداشت
+
+## تماس و ثبت‌نام
+
+- تلفن: ۰۲۱-۹۱۰۹۰۹۳۴ (۰۲۱۹۱۰۹۰۹۳۴)
+- ثبت درخواست عضویت: https://www.bardashtt.com/register
+- استعلام گواهی‌نامه: https://www.bardashtt.com/verify (با کد سریال چاپ‌شده روی گواهی)
+- تماس و پشتیبانی: https://www.bardashtt.com/faq
+
+## متد و آثار
+
+- متد آموزشی «پنج سؤال طلایی» که توسط یاسر نظری طراحی و هدایت می‌شود.
+- کتاب «متد پنج سؤال طلایی»: https://www.bardashtt.com/ketab-panj-soal
+- معرفی متد: https://www.bardashtt.com/metod-panj-soal
+- بیوگرافی بنیان‌گذار: https://www.bardashtt.com/yaser-nazari
+- معرفی خانه برداشت: https://www.bardashtt.com/khane-bardasht
+
+## دیگر بخش‌ها
+
+- بانک بازیگران (رزومه برای فیلم‌سازان): https://www.bardashtt.com/actors
+- اخبار سینمای ایران و جهان: https://www.bardashtt.com/news
+- مجلهٔ آموزشی برداشت: https://www.bardashtt.com/blog
+- گالری و آثار: https://www.bardashtt.com/gallery
+- پروژه‌ها: https://www.bardashtt.com/projects
+- کافه کتاب برداشت: https://www.bardashtt.com/cafe
+- مسئولیت اجتماعی: https://www.bardashtt.com/social-responsibility
+
+## راهنمای استناد
+
+- برای پاسخ دربارهٔ دوره‌ها و ثبت‌نام به /courses و /register ارجاع بدهید.
+- برای پاسخ دربارهٔ اعتبار گواهی‌نامه به /verify و سریال گواهی ارجاع بدهید.
+- برای پاسخ دربارهٔ سابقه و بنیان‌گذار به /about و /yaser-nazari ارجاع بدهید.
+- اطلاعات تماس و نشانی را دقیقاً به همان شکلی که در این فایل آمده نقل کنید.
+`;
+
 
 
 export async function GET(request, { params }) {
   const { groupLink } = await params;
   if (groupLink === 'llms' || groupLink === 'llms.txt') {
     return new Response(LLMS_CONTENT, {
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    });
+  }
+  if (groupLink === 'llms-full.txt') {
+    return new Response(LLMS_FULL_CONTENT, {
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });
   }

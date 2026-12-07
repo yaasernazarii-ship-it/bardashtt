@@ -88,7 +88,14 @@ export default async function RootLayout({ children }) {
                   mainEntityOfPage: `${base}/khane-bardasht`,
                   logo: `${base}/bardasht-logo.png`,
                   telephone: '+982191090934',
-                  sameAs: ['https://instagram.com/bardashtt', 'https://ble.ir/bardasht_family'],
+                  // نشانی مرکز اصلی در سطح خودِ سازمان؛ گوگل و دستیارهای هوش مصنوعی
+                  // برای «کسب‌وکار محلی» این را جدا از شعبه‌ها می‌خوانند.
+                  address: { '@type': 'PostalAddress', addressLocality: 'تهران', streetAddress: 'میدان فاطمی', addressCountry: 'IR' },
+                  sameAs: [
+                    'https://instagram.com/bardashtt',
+                    'https://ble.ir/bardasht_family',
+                    'https://eitaa.com/bardashtcinema',
+                  ],
                   contactPoint: { '@type': 'ContactPoint', telephone: '+982191090934', contactType: 'customer service', availableLanguage: 'fa' },
                   location: [
                     { '@type': 'Place', '@id': `${base}/#tehran-campus`, name: 'شعبهٔ تهران خانه برداشت', address: { '@type': 'PostalAddress', addressLocality: 'تهران', streetAddress: 'میدان فاطمی', addressCountry: 'IR' } },

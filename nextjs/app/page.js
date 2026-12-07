@@ -27,8 +27,10 @@ export default async function HomePage() {
       <section id="hero" className="home-hero">
         <HomeHeroBg images={heroImages} />
         <div className="container home-hero__inner home-hero__inner--center">
-          <div className="home-hero__eyebrow">{t('home.hero.eyebrow')}</div>
-          <h1 className="home-hero__slogan">{t('home.hero.title')}</h1>
+          <div className="home-hero__eyebrow">{t('home.hero.eyebrow') || 'اولین آموزشگاه رایگان بازیگری سینما در ایران'}</div>
+          {/* اگر این مقدار در پنل خالی ذخیره شود، تیتر اصلی (H1) صفحه بی‌متن می‌ماند و
+              گوگل صفحه‌ای بدون عنوان اصلی می‌بیند؛ پس همیشه متن جایگزین داریم. */}
+          <h1 className="home-hero__slogan">{t('home.hero.title') || 'شاید این بار قصه زندگی تو باشد'}</h1>
           <div className="home-hero__actions">
             <Link href="/courses" className="home-pill home-pill--gold">{t('home.hero.ctaPrimary')}</Link>
             <Link href="/about" className="home-pill">{t('home.hero.ctaSecondary')}</Link>

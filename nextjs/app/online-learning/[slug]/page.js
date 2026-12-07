@@ -6,7 +6,7 @@ import BuyCourseButton from '@/components/BuyCourseButton';
 import Icon from '@/components/Icon';
 import { getSessionUser } from '@/lib/auth';
 import { courseBySlug, userHasCourseAccess } from '@/lib/onlineCourses';
-import { breadcrumbJsonLd, jsonLdScript, seoTitle } from '@/lib/seo';
+import { breadcrumbJsonLd, jsonLdScript, seoTitle, courseJsonLd } from '@/lib/seo';
 import { siteUrl } from '@/lib/siteUrl';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +18,8 @@ export async function generateMetadata({ params }) {
   const site = await siteUrl();
   const url = `${site}/online-learning/${course.slug}`;
   const description = String(course.description || `دورهٔ آنلاین ${course.title} در آموزشگاه برداشت.`).trim().slice(0, 160);
+  // بدون کاور هم باید تصویر پیش‌نمایش داشته باشد؛ وگرنه کارت لینک بی‌عکس می‌ماند.
+  const image = course.coverImage ? `${site}${course.coverImage}` : `${site}/imgg.png`;
   return {
     title: seoTitle(course.title, 'دورهٔ آنلاین'),
     description,
@@ -27,8 +29,9 @@ export async function generateMetadata({ params }) {
       title: course.title,
       description,
       url,
-      images: course.coverImage ? [{ url: `${site}${course.coverImage}` }] : undefined,
+      images: [{ url: image, alt: course.title }],
     },
+    twitter: { card: 'summary_large_image', title: course.title, description, images: [image] },
   };
 }
 
@@ -55,10 +58,20 @@ export default async function CourseDetailPage({ params }) {
     { name: 'یادگیری آنلاین', url: `${site}/online-learning` },
     { name: course.title, url },
   ]);
+  const courseLd = courseJsonLd({
+    title: course.title,
+    description: String(course.description || '').trim().slice(0, 500),
+    url,
+    image: course.coverImage ? `${site}${course.coverImage}` : `${site}/imgg.png`,
+    price: course.price,
+    site,
+    lessons: course._count?.lessons || undefined,
+  });
 
   return (
     <PageLayout>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(breadcrumbLd)} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(courseLd)} />
       <div className="page-header">
         <div className="page-header__inner">
           <div className="page-header__tag">دورهٔ آنلاین</div>

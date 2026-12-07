@@ -22,8 +22,11 @@ export async function generateMetadata() {
       description: DESCRIPTION,
       url,
       publishedTime: PUBLISHED,
+      modifiedTime: PUBLISHED,
+      // پیش‌نمایش لینک در پیام‌رسان‌ها و شبکه‌های اجتماعی؛ بدون آن کارت لینک بی‌عکس می‌ماند.
+      images: [{ url: `${site}/imgg.png`, width: 1200, height: 630, alt: TITLE }],
     },
-    twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION },
+    twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION, images: [`${site}/imgg.png`] },
   };
 }
 
