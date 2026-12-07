@@ -270,9 +270,14 @@ export default function FormBuilder({ id, initial = null }) {
                 />
               </label>
             ) : null}
-            {form.smsToRespondent && hasPhoneField ? (
-              <p className="fb-help">متن پیامک را در پنل ← «متن‌های سایت» ← «پیامک تأیید فرم‌ها» می‌توانید عوض کنید.</p>
-            ) : null}
+            <div className="fb-note">
+              <Icon name="chat" size={16} />
+              <p>
+                متن پیامک را در پنل ←{' '}
+                <Link href="/dashboard/admin/content#formSms">«متن‌های سایت»</Link> ← «پیامک تأیید فرم‌ها»
+                می‌توانید عوض کنید.
+              </p>
+            </div>
           </section>
 
           <section className="fb-card">

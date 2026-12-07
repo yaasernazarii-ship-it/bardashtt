@@ -26,7 +26,13 @@ export default function AdminSiteContent() {
       setValues(v);
       setInitial(v);
       // بخش اول باز و بقیه بسته؛ با این تعداد فیلد، بازبودنِ همه صفحه را غیرقابل‌استفاده می‌کند.
-      setOpenIds(data.groups.length ? [data.groups[0].id] : []);
+      // اگر لینک با #<groupId> آمده باشد (مثلاً از ویرایش فرم برای متن پیامک)، همان بخش باز می‌شود.
+      const hash = typeof window !== 'undefined' ? decodeURIComponent(String(window.location.hash || '').replace(/^#/, '')) : '';
+      const target = data.groups.find((g) => g.id === hash);
+      setOpenIds(target ? [target.id] : data.groups.length ? [data.groups[0].id] : []);
+      if (target) {
+        setTimeout(() => document.getElementById(`group-${target.id}`)?.scrollIntoView({ block: 'start' }), 50);
+      }
     } else {
       setError(data.error || 'خطا در بارگذاری.');
     }
@@ -128,7 +134,7 @@ export default function AdminSiteContent() {
         const open = q ? true : openIds.includes(g.id);
         const dirty = g.fields.filter((f) => values[f.key] !== initial[f.key]).length;
         return (
-        <div key={g.id} className="form-shell admin-content-group" style={{ marginBottom: 12 }}>
+        <div key={g.id} id={`group-${g.id}`} className="form-shell admin-content-group" style={{ marginBottom: 12, scrollMarginTop: 20 }}>
           <button
             type="button"
             onClick={() => toggle(g.id)}

@@ -3596,6 +3596,11 @@ div.admin-stat { cursor: default; }
 .fb-poster { display: flex; align-items: flex-end; gap: 10px; margin-top: 8px; }
 .fb-poster img { width: 160px; height: auto; max-height: 160px; object-fit: contain; border-radius: 10px; border: 1px solid var(--border); background: #f4efe4; }
 .fb-help { margin: 0 0 6px; font-size: .76rem; line-height: 1.9; color: var(--muted); }
+/* کادر راهنمای پیامک در ویرایش فرم: مسیر تغییر متن پیامک را مستقیم نشان می‌دهد. */
+.fb-note { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border: 1px solid #e6dcbe; border-radius: 10px; background: #fffdf5; color: #6b5a2e; }
+.fb-note svg { flex: none; margin-top: 2px; }
+.fb-note p { margin: 0; font-size: .78rem; line-height: 1.9; }
+.fb-note a { color: #8a6400; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .fb-img-link { color: #8a6400; font-weight: 700; font-size: .76rem; text-decoration: underline; text-underline-offset: 3px; }
 .fb-pay { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .7rem; font-weight: 700; white-space: nowrap; }
 .fb-pay--paid { background: #e8f7ee; color: #1c7a44; }
