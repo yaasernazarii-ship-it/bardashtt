@@ -1327,6 +1327,11 @@ model FormResponse {
   createdAt DateTime @default(now())
   installments FormInstallment[]
 
+  // یادآوری پیامکیِ ثبت‌نام نیمه‌کاره (پرداخت‌نشده): قفل موقت ضد اجرای هم‌زمان و
+  // زمان ارسال موفق. فقط پس از موفقیت پر می‌شود تا یک نفر بیشتر از یک یادآوری نگیرد.
+  reminderSmsClaimedAt DateTime?
+  reminderSmsSentAt    DateTime?
+
   @@index([formId, createdAt])
   @@index([gatewayTrackId])
   @@index([paymentStatus])

@@ -460,6 +460,15 @@ export const CONTENT_GROUPS = [
     ],
   },
   {
+    id: 'formReminderSms',
+    title: 'پیامک یادآوری ثبت‌نام نیمه‌کاره (پرداخت‌نشده)',
+    fields: [
+      { key: 'formReminderSms.enabled', label: 'ارسال یادآوری خودکار (برای خاموش‌کردن بنویسید: خاموش)', type: 'text', default: 'روشن' },
+      { key: 'formReminderSms.delayMinutes', label: 'فاصلهٔ زمانی پس از ثبت‌نام تا ارسال یادآوری (دقیقه)', type: 'text', default: '60' },
+      { key: 'formReminderSms.text', label: 'متن پیامک یادآوری — می‌توانید از {نام} {فرم} {مبلغ} {لینک} استفاده کنید', type: 'textarea', default: '{نام} عزیز، ثبت‌نام شما در «{فرم}» نیمه‌کاره ماند و پرداخت انجام نشد.\nمبلغ باقی‌مانده: {مبلغ} تومان\nبرای تکمیل ثبت‌نام کلیک کنید:\n{لینک}\nخانواده برداشت' },
+    ],
+  },
+  {
     id: 'formSms',
     title: 'پیامک تأیید فرم‌های سایت (به پاسخ‌دهنده)',
     fields: [
