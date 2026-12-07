@@ -234,14 +234,22 @@ export function sanitizePayment(input = {}) {
   };
 }
 
-// شمارهٔ موبایلِ پاسخ‌دهنده برای درگاه؛ اولین فیلد «شمارهٔ تماس» که مقدار معتبر دارد.
-// اگر فرم چنین فیلدی نداشته باشد، پرداخت بدون موبایل انجام می‌شود (درگاه اجباری نمی‌کند).
+// شمارهٔ موبایلِ پاسخ‌دهنده: اول فیلد «شمارهٔ تماس»، و اگر فرم چنین فیلدی نداشت
+// هر فیلد متنیِ دیگری که برچسبش به موبایل/تلفن/شماره اشاره دارد و مقدارش شمارهٔ
+// معتبر است. این‌طور فرم‌های قدیمی که شماره را در فیلد متنی می‌گیرند هم پیامک می‌گیرند.
+const PHONE_LABEL = /(موبایل|همراه|تلفن|تماس|شماره تلفن|شماره همراه|phone|mobile|tel)/i;
+
 export function responseMobile(fields, data) {
-  const field = (Array.isArray(fields) ? fields : []).find((f) => f && f.type === 'tel');
-  if (!field) return null;
-  const value = data?.[field.id];
-  const digits = normalizePhone(value);
-  return digits && digits.startsWith('0') ? digits : null;
+  const list = Array.isArray(fields) ? fields : [];
+  const isPhone = (f) => !!f
+    && (f.type === 'tel' || (f.type === 'text' && PHONE_LABEL.test(String(f.label || ''))));
+
+  for (const field of list) {
+    if (!isPhone(field)) continue;
+    const digits = normalizePhone(data?.[field.id]);
+    if (digits && digits.startsWith('0')) return digits;
+  }
+  return null;
 }
 
 export function responsesCsv(fields, responses, { site } = {}) {

@@ -6,6 +6,13 @@ import Icon from './Icon';
 import { shareOrigin } from '@/lib/shareOrigin';
 import { uploadFile } from '@/lib/uploadClient';
 
+// فیلدی که شمارهٔ پاسخ‌دهنده را نگه می‌دارد: فیلد «شمارهٔ تماس» یا فیلد متنی‌ای که
+// برچسبش به موبایل/تلفن/شماره اشاره دارد؛ سرور هم همین قاعده را برای پیامک دارد.
+const PHONE_LABEL = /(موبایل|همراه|تلفن|تماس|شماره|phone|mobile|tel)/i;
+function isPhoneField(f) {
+  return f && (f.type === 'tel' || (f.type === 'text' && PHONE_LABEL.test(String(f.label || ''))));
+}
+
 const FIELD_TYPES = [
   { type: 'text', label: 'متن کوتاه' },
   { type: 'textarea', label: 'متن بلند' },
@@ -58,6 +65,9 @@ export default function FormBuilder({ id, initial = null }) {
 
 
   function set(key, value) { setForm((f) => ({ ...f, [key]: value })); setSaved(''); }
+
+  // برای هشدار پیامک: آیا فرم فیلدی دارد که شمارهٔ پاسخ‌دهنده را نگه می‌دارد؟
+  const hasPhoneField = fields.some(isPhoneField);
 
   function addField(type) {
     const field = { id: newId(), type, label: FIELD_TYPES.find((t) => t.type === type)?.label || 'فیلد', required: false };
@@ -242,11 +252,11 @@ export default function FormBuilder({ id, initial = null }) {
                 checked={Boolean(form.smsToRespondent)}
                 onChange={(e) => set('smsToRespondent', e.target.checked)}
               />
-              <span>پس از ثبت، پیامک تأیید به شمارهٔ واردشده در فرم برود</span>
+              <span>پس از ثبت، پیامک تأیید به شمارهٔ واردشده در فرم برود (پیش‌فرض روشن)</span>
             </label>
-            {form.smsToRespondent && !fields.some((f) => f.type === 'tel') ? (
+            {form.smsToRespondent && !hasPhoneField ? (
               <p className="fb-alert" role="alert">
-                فرم فیلد «شمارهٔ تماس» ندارد؛ بدون آن پیامکی ارسال نمی‌شود. یکی اضافه کنید.
+                فرم هیچ فیلد شماره‌ای (شمارهٔ تماس یا فیلد متنیِ موبایل/تلفن) ندارد؛ بدون آن پیامکی ارسال نمی‌شود. یکی اضافه کنید.
               </p>
             ) : null}
             {form.smsToRespondent ? (
@@ -260,7 +270,7 @@ export default function FormBuilder({ id, initial = null }) {
                 />
               </label>
             ) : null}
-            {form.smsToRespondent && fields.some((f) => f.type === 'tel') ? (
+            {form.smsToRespondent && hasPhoneField ? (
               <p className="fb-help">متن پیامک را در پنل ← «متن‌های سایت» ← «پیامک تأیید فرم‌ها» می‌توانید عوض کنید.</p>
             ) : null}
           </section>

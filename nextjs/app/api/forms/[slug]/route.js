@@ -127,6 +127,7 @@ export async function POST(request, { params }) {
 
     // پیامک تأیید به خودِ پاسخ‌دهنده. عمداً بعد از ذخیره و بدون await مسدودکننده
     // اجرا می‌شود که خطای سرویس پیامک هرگز ثبت فرم را مختل نکند.
+    // اگر فرم شماره‌ای نداشته باشد، در لاگ می‌ماند تا معلوم باشد چرا پیامکی نرفت.
     const mobile = responseMobile(fields, data);
     if (form.smsToRespondent && mobile) {
       sendFormSms({
@@ -136,6 +137,8 @@ export async function POST(request, { params }) {
         form: form.title,
         workshop: form.smsWorkshop,
       }).catch(() => {});
+    } else if (form.smsToRespondent && !mobile) {
+      console.log('form sms skipped: no valid mobile', form.slug);
     }
 
     const installmentsUrl = payToken ? `${site}/installments/${payToken}` : '';
