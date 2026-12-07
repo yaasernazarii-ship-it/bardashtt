@@ -7,6 +7,14 @@ import { normalizePhone } from './auth';
 
 const money = (n) => Number(n || 0).toLocaleString('fa-IR');
 
+// سرویس قالب SMS.IR مقدار هر پارامتر را حداکثر ۲۵ کاراکتر می‌پذیرد؛ مقدار بلندتر کل
+// ارسال را با «طول رشته مقدار پارامتر بیش از حد مجاز» رد می‌کرد و پیامک به متن آزاد
+// می‌افتاد. پس هر پارامتر را از پیش کوتاه می‌کنیم تا پیامک از مسیر قالب برود.
+const clipParam = (value, max = 25) => {
+  const v = String(value ?? '').replace(/\s+/g, ' ').trim();
+  return v.length > max ? `${v.slice(0, max - 1).trimEnd()}…` : v;
+};
+
 const PLACEHOLDERS = {
   '{نام}': 'name',
   '{فرم}': 'form',
@@ -60,8 +68,8 @@ export async function sendFormSms({ kind = 'submitted', phone, name, form, works
       // قالب «ثبت نام ورکشاپ» دو پارامتر دارد؛ اگر قالبی فقط FULLNAME داشته باشد،
       // فرستادن پارامتر اضافه مشکلی ایجاد نمی‌کند و سرویس آن را نادیده می‌گیرد.
       result = await sendTemplateSms(mobile, templateId, [
-        { name: 'FULLNAME', value: person },
-        { name: 'WORKSHOP', value: workshopText },
+        { name: 'FULLNAME', value: clipParam(person) },
+        { name: 'WORKSHOP', value: clipParam(workshopText) },
       ]);
       if (result.delivered) {
         console.log('form sms sent:', kind, mobile.slice(-4).padStart(7, '*'), `template=${templateId}`, `id=${result.messageId || '-'}`);
