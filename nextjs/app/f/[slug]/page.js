@@ -1,8 +1,10 @@
 import { notFound } from 'next/navigation';
+import { headers } from 'next/headers';
 import PublicForm from '@/components/PublicForm';
 import { prisma } from '@/lib/prisma';
 import { siteUrl } from '@/lib/siteUrl';
 import { splitAmount, normalizeInstallments, normalizeIntervalDays } from '@/lib/installments';
+import { recordFormView } from '@/lib/formViews';
 
 // فرم‌ها باید در هر درخواست خوانده شوند تا تغییر پنل بلافاصله اعمال شود.
 export const dynamic = 'force-dynamic';
@@ -58,7 +60,7 @@ export default async function PublicFormPage({ params }) {
   const form = await prisma.form.findUnique({
     where: { slug },
     select: {
-      slug: true, title: true, description: true, status: true, fields: true,
+      slug: true, id: true, title: true, description: true, status: true, fields: true,
       submitText: true, successText: true, posterImage: true,
       paymentEnabled: true, paymentAmount: true, paymentTitle: true, paymentOptional: true,
       paymentInstallments: true, paymentIntervalDays: true,
@@ -66,6 +68,11 @@ export default async function PublicFormPage({ params }) {
   }).catch(() => null);
 
   if (!form) notFound();
+
+  // شمارندهٔ بازدید: فقط بازدید واقعی انسانی و فرم منتشرشده شمرده می‌شود.
+  if (form.status === 'published') {
+    await recordFormView(form.id, await headers());
+  }
 
   const fields = Array.isArray(form.fields) ? form.fields : [];
 

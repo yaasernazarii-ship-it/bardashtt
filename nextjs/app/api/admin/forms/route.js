@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { getSessionUser, isManager } from '@/lib/auth';
 import { randomSlug } from '@/lib/forms';
+import { formViewStats } from '@/lib/formViews';
 
 // فهرست و ساخت فرم‌ها. فقط مدیر/ادیتور دسترسی دارد.
 export async function GET() {
@@ -17,6 +18,8 @@ export async function GET() {
     },
   });
 
+  const stats = await formViewStats(rows.map((f) => f.id));
+
   return Response.json({
     ok: true,
     forms: rows.map((f) => ({
@@ -26,6 +29,9 @@ export async function GET() {
       status: f.status,
       updatedAt: f.updatedAt.toISOString(),
       responses: f._count.responses,
+      views: stats.get(f.id)?.views || 0,
+      visitors: stats.get(f.id)?.visitors || 0,
+      viewsToday: stats.get(f.id)?.today || 0,
     })),
   });
 }

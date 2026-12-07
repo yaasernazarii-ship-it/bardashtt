@@ -3,6 +3,7 @@ import { getSessionUser, isManager } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import DashboardSidebar from '@/components/DashboardSidebar';
 import AdminForms from '@/components/AdminForms';
+import { formViewStats } from '@/lib/formViews';
 
 export const metadata = { title: 'فرم‌ساز' };
 export const dynamic = 'force-dynamic';
@@ -20,6 +21,9 @@ export default async function AdminFormsPage() {
     select: { id: true, slug: true, title: true, status: true, updatedAt: true, _count: { select: { responses: true } } },
   }).catch(() => []);
 
+  // آمار بازدید (کل، یکتا، امروز) برای همهٔ فرم‌ها در یک کوئری.
+  const stats = await formViewStats(rows.map((f) => f.id));
+
   const initialForms = rows.map((f) => ({
     id: f.id,
     slug: f.slug,
@@ -27,6 +31,9 @@ export default async function AdminFormsPage() {
     status: f.status,
     updatedAt: f.updatedAt.toISOString(),
     responses: f._count.responses,
+    views: stats.get(f.id)?.views || 0,
+    visitors: stats.get(f.id)?.visitors || 0,
+    viewsToday: stats.get(f.id)?.today || 0,
   }));
 
   return (

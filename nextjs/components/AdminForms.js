@@ -94,6 +94,11 @@ export default function AdminForms({ initialForms = [] }) {
                 <div className="fb-item__meta">
                   <span className={`fb-badge fb-badge--${form.status}`}>{STATUS_LABEL[form.status] || form.status}</span>
                   <span>{form.responses.toLocaleString('fa-IR')} پاسخ</span>
+                  <span className="fb-item__views">
+                    {Number(form.views || 0).toLocaleString('fa-IR')} بازدید
+                    {Number(form.visitors || 0) > 0 ? ` · ${Number(form.visitors).toLocaleString('fa-IR')} نفر` : ''}
+                    {Number(form.viewsToday || 0) > 0 ? ` · امروز ${Number(form.viewsToday).toLocaleString('fa-IR')}` : ''}
+                  </span>
                   <span>{dateFmt.format(new Date(form.updatedAt))}</span>
                   <span dir="ltr" className="fb-item__slug">/f/{form.slug}</span>
                 </div>

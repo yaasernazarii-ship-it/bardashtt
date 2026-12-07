@@ -3944,3 +3944,18 @@ div.admin-stat { cursor: default; }
 
 /* مهر نسخهٔ فایل استایل تا مرورگرها نسخهٔ تازه را بگیرند */
 :root { --asset-version: "20261205"; }
+
+/* آمار بازدید فرم‌ها (پنل مدیریت) */
+.fv-stats { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin-bottom: 18px; }
+.fv-stats__cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.fv-stat { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 10px; background: var(--surface); text-align: center; }
+.fv-stat__n { font-size: 1.35rem; font-weight: 800; color: var(--dark); font-variant-numeric: tabular-nums; }
+.fv-stat__l { font-size: .74rem; color: var(--muted); }
+.fv-chart { display: flex; align-items: flex-end; gap: 4px; height: 84px; margin-top: 14px; padding-top: 8px; }
+.fv-chart__bar { flex: 1; min-width: 4px; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, var(--gold), #e8b800); }
+.fv-empty { margin: 12px 0 0; font-size: .78rem; color: var(--muted); }
+.fv-note { margin: 10px 0 0; font-size: .7rem; line-height: 1.8; color: var(--muted); }
+.fb-item__views { font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .fv-stats__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

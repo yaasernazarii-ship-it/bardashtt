@@ -1269,8 +1269,24 @@ model Form {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   responses   FormResponse[]
+  views       FormView[]
 
   @@index([status, updatedAt])
+}
+
+// بازدید صفحهٔ عمومی فرم؛ برای آمار «چند نفر فرم را دیدند».
+// هر بازدید یک ردیف است تا هم بازدید کل و هم بازدیدکنندهٔ یکتا قابل محاسبه باشد.
+// IP هرگز خام ذخیره نمی‌شود؛ فقط هش آن با روز همراه می‌شود.
+model FormView {
+  id          String   @id @default(cuid())
+  formId      String
+  form        Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  visitorHash String // sha256(ip + userAgent + salt) — برای شمردن بازدیدکنندهٔ یکتا
+  source      String? // ارجاع‌دهنده: bale | eitaa | rubika | instagram | direct | other
+  createdAt   DateTime @default(now())
+
+  @@index([formId, createdAt])
+  @@index([formId, visitorHash])
 }
 
 model FormResponse {
