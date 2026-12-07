@@ -3993,3 +3993,10 @@ div.admin-stat { cursor: default; }
   .an-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .an-grid { grid-template-columns: 1fr; }
 }
+
+/* نشست‌های فعال (پنل مدیریت) */
+.session-summary { display: flex; flex-wrap: wrap; gap: 14px; font-size: .8rem; color: var(--muted); }
+.session-summary strong { color: var(--dark); font-variant-numeric: tabular-nums; }
+.session-tag { display: inline-block; margin-inline-start: 8px; padding: 2px 8px; border-radius: 99px; font-size: .68rem; font-weight: 700; }
+.session-tag--self { background: #fff3cd; color: #7a5b00; }
+.session-tag--off { background: #fdeaea; color: #a12626; }
