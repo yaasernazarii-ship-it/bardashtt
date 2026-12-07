@@ -87,6 +87,19 @@ else
   log "backup: $(basename "$LATEST") age=${AGE_H}h size=$(du -h "$LATEST" | cut -f1)"
 fi
 
+# ── پشتیبان فایل‌های آپلودی (هفتگی) ───────────────────
+LATEST_FILES=$(ls -1t /home/ubuntu/file-backups/uploads-*.tar.gz 2>/dev/null | head -1)
+if [ -z "$LATEST_FILES" ]; then
+  problems+=("پشتیبان فایل‌های آپلودی وجود ندارد")
+else
+  FAGE_D=$(( ( $(date +%s) - $(stat -c %Y "$LATEST_FILES") ) / 86400 ))
+  # هفتگی است؛ تا ۱۰ روز طبیعی است.
+  if [ "$FAGE_D" -ge 10 ]; then
+    problems+=("آخرین پشتیبان فایل‌ها ${FAGE_D} روز پیش است")
+  fi
+  log "file backup: $(basename "$LATEST_FILES") age=${FAGE_D}d"
+fi
+
 # ── گواهی SSL ─────────────────────────────────────────
 CERT_END=$(echo | openssl s_client -servername "$DOMAIN" -connect "${DOMAIN}:443" 2>/dev/null \
   | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
