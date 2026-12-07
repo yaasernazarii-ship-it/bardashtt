@@ -16,6 +16,15 @@
 5. **پیام در گروه** — `lib/chatGroups.js` → `postMessage` برای همهٔ اعضای گروه به‌جز فرستنده در صف می‌ریزد.
 6. **دعوت به ساخت رزومه** — `lib/resumeInviteSms.js`: هر هنرجوی فعال (`role=student`, `active`, بدون `deletedAt`) که `actorResume` ندارد و `User.resumeInviteSmsSentAt` خالی است، یک‌بار پیامک دعوت با لینک `${site}/dashboard/resume` می‌گیرد. شمارهٔ نامعتبر هم علامت می‌خورد تا هر اجرا دوباره بررسی نشود. متن از `resumeInviteSms.text` (جای‌نگهدارهای `{نام} {لینک}`) و کلید `resumeInviteSms.enabled` («خاموش») از رجیستری محتوا می‌آید. از پنل ← «دعوت به ساخت رزومه» (`/dashboard/admin/resume-invite`، دسترسی `resumes`) با دکمهٔ ارسال اجرا می‌شود؛ API آن `GET/POST /api/admin/resume-invite-sms` است و شمارهٔ کامل به مرورگر نمی‌رود. ۲۰۲۶-۱۲-۰۷: برای ۲۶ هنرجوی بدون رزومه اجرا شد (۲۶ ارسال موفق، ۰ خطا، ۰ باقی‌مانده).
 
+## صفحهٔ «پیامک‌ها» در پنل (۲۰۲۶-۱۲-۰۷)
+- `/dashboard/admin/sms` (منو: ارتباطات ← پیامک‌ها) همهٔ کارهای پیامکی را یک‌جا جمع می‌کند: کارت‌های اعتبار/خط/صف/شمار هنرجوی قابل پیامک، ویرایش متن همهٔ پیامک‌های خودکار با کلید روشن/خاموش، ارسال به یک شماره یا به همهٔ هنرجویان، و تاریخچهٔ ارسال‌ها.
+- ویرایش متن از همان صفحه با `POST /api/admin/content` انجام می‌شود (همان کلیدهای `formSms`, `formReminderSms`, `purchaseSms`, `bookOrderReminderSms`, `resumeInviteSms`)؛ صفحهٔ «متن‌های سایت» دست‌نخورده مانده است.
+- `lib/smsAdmin.js`: `smsOverview` (اعتبار از `GET /v1/credit`، خط، شمارش صف، شمار هنرجوی دارای شمارهٔ معتبر)، `recentSms` (شماره ماسک‌شده)، `sendManualSms` (یک شماره یا گروهی؛ هر ردیف در `SmsMessage` ثبت می‌شود).
+- `POST /api/admin/sms`: ارسال گروهی فقط با `confirm: 'send-all'`؛ شمارهٔ نامعتبر/متن خالی/متن بیش از ۱۰۰۰ کاراکتر ۴۰۰ می‌گیرد. ارسال‌های دستی و گروهی در `AuditLog` هم ثبت می‌شوند.
+- مدل `SmsMessage` (phone, body, kind, status, providerId, error, actorName, userId, batchId): دفتر ارسال‌های پنل. ارسال‌های خودکارِ دعوت رزومه (`resume_invite`) و یادآوری فرم (`form_reminder`) هم در همین جدول نوشته می‌شوند.
+- مجوز جدید `sms` در `lib/staffPermissions.js` (گروه ارتباطات) و نگاشت `ADMIN_SEGMENTS.sms`؛ مدیر/ادیتور به‌طور پیش‌فرض دسترسی دارند.
+- تست ۲۰۲۶-۱۲-۰۷: صفحه ۲۰۰، API ۲۰۰، اعتبار ۲۶۰.۶، ارسال آزمایشی به شمارهٔ مدیر موفق، سه حالت خطای اعتبارسنجی درست برگشتند.
+
 ## صف و تحویل
 - `SmsNotificationQueue` + `lib/smsQueue.js`: `enqueueSmsForUsers` فقط هنرجوی فعال با شمارهٔ معتبر را نگه می‌دارد و با `dedupeKey` از تکرار جلوگیری می‌کند.
 - `processSmsQueue` بلافاصله بعد از ثبت صدا زده می‌شود و کران هر دقیقه (`/usr/local/bin/process-bardasht-sms-queue` → `POST /api/internal/sms-queue` با `SMS_QUEUE_SECRET`) هم صف را جلو می‌برد. شکست → `pending` با `nextAttemptAt` دو دقیقه بعد و `lastError`.
