@@ -52,7 +52,9 @@ export async function sendPurchaseSms({ kind, phone, name, title, amount, quanti
     if (!text) return { delivered: false, reason: 'empty_template' };
 
     const result = await sendTextSms(mobile, text);
-    if (!result.delivered) {
+    if (result.delivered) {
+      console.log('purchase sms sent:', kind, mobile.slice(-4).padStart(7, '*'), `id=${result.messageId || result.packId || '-'}`);
+    } else {
       console.error('purchase sms failed:', result.reason, result.detail || '');
     }
     return result;
@@ -86,7 +88,9 @@ export async function sendPaymentLinkSms({ phone, name, title, amount, link }) {
     if (!text) return { delivered: false, reason: 'empty_template' };
 
     const result = await sendTextSms(mobile, text);
-    if (!result.delivered) {
+    if (result.delivered) {
+      console.log('payment link sms sent:', mobile.slice(-4).padStart(7, '*'), `id=${result.messageId || result.packId || '-'}`);
+    } else {
       console.error('payment link sms failed:', result.reason, result.detail || '');
     }
     return result;
