@@ -1,0 +1,42 @@
+# پیامک خودکار
+
+> پیامک‌های سایت از پنل SMS.IR با خط اختصاصی `30002108027171` می‌روند و پنج مسیر مستقل دارند. هر مسیر خطای خودش را می‌بلعد تا ثبت فرم/کلاس/پرداخت هرگز به‌خاطر پیامک شکست نخورد.
+
+## زیرساخت
+- `nextjs/lib/sms.js` — `sendTemplateSms` (قالب مصوب، `POST /v1/send/verify`) و `sendTextSms` (متن آزاد، `POST /v1/send/bulk` با `lineNumber`)، `sanitizeSmsText` (گیومهٔ فارسی و کاراکترهای تایپوگرافی)، `smsDeliveryState(messageId)` (`1` = رسیده، `7` = ناموفق).
+- کلیدها فقط از `.env`: `SMS_IR_API_KEY`، `SMS_IR_LINE_NUMBER`، `SMS_IR_TEMPLATE_ID` (کد تأیید)، `SMS_IR_GROUP_TEMPLATE_ID` (پیش‌فرض `162830`)، `SMS_IR_GROUP_PARAM_NAME` (پیش‌فرض `CODE`).
+- متن‌های قابل ویرایش در رجیستری محتوا: `purchaseSms.*` و `formSms.*`؛ کلید `*.enabled` با مقدار «خاموش» ارسال را متوقف می‌کند.
+- اعتبار و صحت کلید را می‌توان با `GET https://api.sms.ir/v1/credit` (فقط خواندن) سنجید.
+
+## مسیرها
+1. **فرم عمومی** — `lib/formSms.js`: قالب مصوب `formSms.templateId` (پیش‌فرض `412181`، پارامترهای `FULLNAME` و `WORKSHOP`) و بازگشت به متن آزاد. پس از ثبت و پس از پرداخت (شامل هر قسط). جزئیات در [[concepts/form-payments]].
+2. **خرید و پرداخت** — `lib/purchaseSms.js`: `sendPurchaseSms` با `purchaseSms.course`/`book`. از `PATCH /api/admin/payments/[id]` (`markPaid`) و مسیر پرداخت آنلاین صدا زده می‌شود.
+3. **ثبت پرداخت جدید** — `POST /api/admin/payments` با `paid:true` پرداخت را «پرداخت‌شده» می‌سازد و همان پیامک تأیید را می‌فرستد؛ با `notifyLink:true` فاکتور «در انتظار» می‌ماند و `sendPaymentLinkSms` لینک `/dashboard/pay/<id>` را پیامک می‌کند (متن `purchaseSms.paymentLink`). بدون هیچ‌کدام، فقط فاکتور ثبت می‌شود و پیامکی نمی‌رود.
+4. **تایم کلاس** — `POST/PATCH /api/admin/sessions` اعضای فعال کلاس (`role=student`, `active`, بدون `deletedAt`) را در صف می‌ریزد؛ متن قالب `162830` با شناسهٔ گروه، که مسیر کوتاه `/{groupId}` به برنامهٔ هنرجو هدایت می‌شود. ویرایش تایم فقط وقتی پیامک می‌فرستد که `startsAt` عوض شود.
+5. **پیام در گروه** — `lib/chatGroups.js` → `postMessage` برای همهٔ اعضای گروه به‌جز فرستنده در صف می‌ریزد.
+6. **دعوت به ساخت رزومه** — `lib/resumeInviteSms.js`: هر هنرجوی فعال (`role=student`, `active`, بدون `deletedAt`) که `actorResume` ندارد و `User.resumeInviteSmsSentAt` خالی است، یک‌بار پیامک دعوت با لینک `${site}/dashboard/resume` می‌گیرد. شمارهٔ نامعتبر هم علامت می‌خورد تا هر اجرا دوباره بررسی نشود. متن از `resumeInviteSms.text` (جای‌نگهدارهای `{نام} {لینک}`) و کلید `resumeInviteSms.enabled` («خاموش») از رجیستری محتوا می‌آید. از پنل ← «دعوت به ساخت رزومه» (`/dashboard/admin/resume-invite`، دسترسی `resumes`) با دکمهٔ ارسال اجرا می‌شود؛ API آن `GET/POST /api/admin/resume-invite-sms` است و شمارهٔ کامل به مرورگر نمی‌رود. ۲۰۲۶-۱۲-۰۷: برای ۲۶ هنرجوی بدون رزومه اجرا شد (۲۶ ارسال موفق، ۰ خطا، ۰ باقی‌مانده).
+
+## صف و تحویل
+- `SmsNotificationQueue` + `lib/smsQueue.js`: `enqueueSmsForUsers` فقط هنرجوی فعال با شمارهٔ معتبر را نگه می‌دارد و با `dedupeKey` از تکرار جلوگیری می‌کند.
+- `processSmsQueue` بلافاصله بعد از ثبت صدا زده می‌شود و کران هر دقیقه (`/usr/local/bin/process-bardasht-sms-queue` → `POST /api/internal/sms-queue` با `SMS_QUEUE_SECRET`) هم صف را جلو می‌برد. شکست → `pending` با `nextAttemptAt` دو دقیقه بعد و `lastError`.
+- از ۲۰۲۶-۱۲-۰۷ ارسال و شکست هر ردیف در لاگ ثبت می‌شود (`sms queue sent:` / `sms queue failed:` با چهار رقم آخر شماره) و شمارهٔ نامعتبرِ حذف‌شده هم هشدار می‌دهد.
+- قالب `162830` فقط برای شناسهٔ ۲۵کاراکتری cuid فعال می‌شود (`/^c[a-z0-9]{24}$/`)؛ برای شناسهٔ کوتاه، متن آزاد می‌رود.
+
+## بررسی ۲۰۲۶-۱۲-۰۷
+- کلید و اعتبار سالم بودند و هر سه مسیر کلاس، گروه و پرداخت با درخواست واقعی پیامک فرستادند و `deliveryState=1` گرفتند (شامل ارسال آزمایشی به شمارهٔ مدیر).
+- علت شکایت «پیامک نمی‌آید»: **ثبت پرداخت جدید** پرداخت را «در انتظار» می‌ساخت و هیچ پیامکی نمی‌فرستاد؛ پیامک فقط بعد از زدن «ثبت پرداختِ دستی» می‌رفت. گزینهٔ «دریافت شد» به فرم اضافه شد.
+- ۹ هنرجو از ۱۶ هنرجوی متصل به کلاس‌ها `active=false` هستند و پیامک نمی‌گیرند؛ این رفتار عمدی است.
+
+## بازبینی دوم ۲۰۲۶-۱۲-۰۷ (همهٔ مسیرها)
+- **باگ بزرگ رفع‌شده:** در نسخهٔ مستقر `app/api/student/chat-groups/[id]/route.js` و `direct-chats/[id]` تابع `isLocked` بدون `await` صدا زده می‌شد؛ Promise همیشه truthy است، پس **هر پیام هنرجو در گروه و چت مستقیم با خطای ۴۲۹ «تعداد پیام زیاد بود» رد می‌شد** و در نتیجه هیچ پیام گروهی‌ای هم ثبت نمی‌شد تا پیامک برود. نسخهٔ درست (`await isLocked` / `await recordFailure`) مستقر شد. درس: هنگام بیلد جدید، اختلاف کد محلی و سرور را با `md5sum -c` بررسی کن.
+- **یادآوری سبد رهاشدهٔ کتاب هرگز اجرا نمی‌شد:** `tools/book-order-reminders.mjs` وجود داشت ولی هیچ ورودی‌ای در cron نداشت. حالا هر ۱۵ دقیقه اجرا می‌شود و در `/home/ubuntu/book-order-reminders.log` ثبت می‌شود.
+- تست زندهٔ همهٔ مسیرها با دادهٔ موقت: تایم کلاس جدید، تغییر تایم کلاس (`timeChanged`)، پیام هنرجو در گروه (پیامک به هنرجوی دیگر)، خرید کتاب (`paid`)، ثبت پرداخت، OTP، فرم. همه در صف/لاگ تأیید شدند.
+- پیامک موفقِ خرید و لینک پرداخت هم حالا در لاگ ثبت می‌شود (`purchase sms sent:` / `payment link sms sent:`).
+- مسیرهایی که عمداً پیامک ندارند: تأیید ثبت‌نام و صدور نام کاربری/رمز (فقط در پنل نمایش داده می‌شود)، پیام مستقیم، آزمون و گواهی‌نامه، بیمه.
+- توجه: پیامک «ثبت‌نام انجام شد» فرم بلافاصله پس از پر کردن فرم می‌رود، حتی اگر پرداخت انجام نشود.
+
+## منابع کد
+- `nextjs/lib/sms.js`، `nextjs/lib/smsQueue.js`، `nextjs/lib/purchaseSms.js`، `nextjs/lib/formSms.js`
+- `nextjs/app/api/admin/payments/route.js` و `[id]/route.js`، `nextjs/app/api/admin/sessions/route.js` و `[id]/route.js`
+- `nextjs/lib/chatGroups.js`، `nextjs/app/api/internal/sms-queue/route.js`
+- `nextjs/app/[groupLink]/route.js` — مسیر کوتاه پیامک کلاس/گروه
