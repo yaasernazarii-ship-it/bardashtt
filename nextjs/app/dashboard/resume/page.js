@@ -8,7 +8,8 @@ export const metadata = { title: 'معرفی بازیگر' };
 
 export default async function StudentIntroductionPage() {
   const user = await getSessionUser();
-  if (!user) redirect('/auth');
+  // لینک پیامک دعوت به همین صفحه می‌آید؛ بعد از ورود هم کاربر باید همین‌جا برگردد.
+  if (!user) redirect('/auth?next=/dashboard/resume');
   if (user.role !== 'student') redirect('/dashboard');
 
   return (

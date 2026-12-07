@@ -53,6 +53,7 @@ const MANAGER_GROUPS = [
       { key: 'exam-admin', href: '/dashboard/admin/exam', icon: 'check', label: 'آزمون و بانک سؤال' },
       { key: 'certificates', href: '/dashboard/admin/certificates', icon: 'fileText', label: 'گواهی‌نامه‌ها' },
       { key: 'resumes', href: '/dashboard/admin/resumes', icon: 'user', label: 'ساخت و مدیریت رزومه' },
+      { key: 'resume-invite', href: '/dashboard/admin/resume-invite', icon: 'megaphone', label: 'دعوت به ساخت رزومه' },
       { key: 'growth-admin', href: '/dashboard/admin/growth', icon: 'flag', label: 'مسیر رشد هنرجویان' },
     ],
   },

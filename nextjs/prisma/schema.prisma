@@ -54,8 +54,12 @@ model User {
   socialAccount SocialAccount?
   actorResume   ActorResume?
 
+  // پیامک دعوت به ساخت رزومه: پس از ارسال موفق پر می‌شود تا هر حساب یک‌بار دعوت شود.
+  resumeInviteSmsSentAt DateTime?
+
   @@index([classGroupId])
   @@index([deletedAt])
+  @@index([resumeInviteSmsSentAt])
 }
 
 model ClassGroup {
