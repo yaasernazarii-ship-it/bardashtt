@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createHash } from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { canAccessPath, isScopedStaff } from '@/lib/staffPermissions';
+import { visitInfo, recordSiteVisit } from '@/lib/siteAnalytics';
 
 const SESSION_COOKIE = 'bsid';
 const TTL_MS = 60 * 24 * 60 * 60 * 1000;
@@ -19,6 +20,7 @@ function cookieDomainForHost(host) {
 // دسترسی همکار محدود در مرز درخواست کنترل می‌شود؛ بنابراین پنهان‌کردن منو تنها سد امنیتی نیست.
 export async function proxy(req, event) {
   const token = req.cookies.get(SESSION_COOKIE)?.value;
+  let sessionUser = null;
   if (token) {
     const tokenHash = createHash('sha256').update(token, 'utf8').digest('hex');
     const session = await prisma.session.findUnique({
@@ -34,6 +36,7 @@ export async function proxy(req, event) {
       },
     });
     const user = session?.expiresAt > new Date() ? session.user : null;
+    sessionUser = user;
     if (isScopedStaff(user) && !canAccessPath(user, req.nextUrl.pathname)) {
       if (req.nextUrl.pathname.startsWith('/api/')) {
         return Response.json({ ok: false, error: 'برای این بخش دسترسی ندارید.' }, { status: 403 });
@@ -53,6 +56,18 @@ export async function proxy(req, event) {
           summary: `${req.method} ${req.nextUrl.pathname}`.slice(0, 500),
         },
       }).catch(() => {}));
+    }
+  }
+
+  // شمارندهٔ بازدید سایت. بازدید مدیر/ادیتور و همکارِ دارای دسترسی پنل شمرده نمی‌شود
+  // تا آمار با کارهای روزمرهٔ تیم متورم نشود. نوشتن در پس‌زمینه انجام می‌شود.
+  const isStaffViewer = sessionUser && ['admin', 'editor', 'staff'].includes(sessionUser.role);
+  if (!isStaffViewer) {
+    const info = visitInfo({ method: req.method, pathname: req.nextUrl.pathname, headers: req.headers });
+    if (info) {
+      const write = recordSiteVisit(info);
+      if (typeof event?.waitUntil === 'function') event.waitUntil(write);
+      else write.catch(() => {});
     }
   }
 

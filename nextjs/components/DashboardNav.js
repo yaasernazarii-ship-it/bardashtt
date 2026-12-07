@@ -87,6 +87,7 @@ const MANAGER_GROUPS = [
   {
     key: 'monitoring', label: 'نظارت و تنظیمات', icon: 'settings',
     items: [
+      { key: 'analytics', href: '/dashboard/admin/analytics', icon: 'chart', label: 'آمار بازدید سایت' },
       { key: 'audit', href: '/dashboard/admin/audit', icon: 'clipboard', label: 'گزارش تغییرات' },
       { key: 'account-sessions', href: '/dashboard/admin/account-sessions', icon: 'shield', label: 'نشست‌های فعال', primaryOnly: true },
     ],

@@ -1289,6 +1289,26 @@ model FormView {
   @@index([formId, visitorHash])
 }
 
+// آمار بازدید کل سایت. یک ردیف برای هر «روز × صفحه × بازدیدکنندهٔ یکتا»؛
+// هر بازدید دوباره همان ردیف را زیاد می‌کند (views) تا جدول با هر کلیک رشد نکند.
+// IP خام ذخیره نمی‌شود؛ فقط هش آن برای شمردن بازدیدکنندهٔ یکتا.
+model SiteVisit {
+  id          String   @id @default(cuid())
+  day         String // تاریخ به وقت تهران، YYYY-MM-DD
+  path        String // مسیر نرمال‌شده (مثلاً /news/* نه آدرس تک‌تک خبرها)
+  device      String   @default("unknown") // mobile | desktop | tablet
+  source      String   @default("direct") // bale | eitaa | rubika | instagram | google | direct | other
+  visitorHash String
+  views       Int      @default(1)
+  firstAt     DateTime @default(now())
+  lastAt      DateTime @default(now())
+
+  @@unique([day, path, visitorHash])
+  @@index([day])
+  @@index([path, day])
+  @@index([visitorHash, day])
+}
+
 model FormResponse {
   id        String   @id @default(cuid())
   formId    String

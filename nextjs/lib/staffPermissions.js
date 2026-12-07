@@ -42,6 +42,7 @@ export const STAFF_PERMISSION_GROUPS = [
       { key: 'posts', label: 'محتوا و انتشار', description: 'وبلاگ، اخبار و گالری' },
       { key: 'content', label: 'متن صفحات', description: 'ویرایش محتوای ثابت سایت' },
       { key: 'links', label: 'لینک صفحات', description: 'مشاهده و مدیریت لینک‌ها' },
+      { key: 'analytics', label: 'آمار بازدید سایت', description: 'مشاهدهٔ بازدید صفحات، منبع ورود و دستگاه' },
     ],
   },
 ];
@@ -100,6 +101,7 @@ const ADMIN_SEGMENTS = {
   posts: 'posts',
   content: 'content',
   links: 'links',
+  analytics: 'analytics',
 };
 
 export function permissionForPath(pathname) {
