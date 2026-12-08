@@ -1,12 +1,18 @@
 #!/bin/bash
 # نگهبان سایت: سلامت اپ، پاسخ‌دهی هر دو دامنه و تطابق IP با DNS را بررسی می‌کند و
-# در صورت تغییر وضعیت، در بله به مدیر خبر می‌دهد. هیچ مقدار محرمانه‌ای چاپ نمی‌شود.
+# در صورت مشکل، در بله به مدیر خبر می‌دهد. هیچ مقدار محرمانه‌ای چاپ نمی‌شود.
+#
+# اصل مهم: تا وقتی اپ پایین است، هر دور دوباره تلاش می‌کند بالا بیاید؛ نه فقط
+# بار اول. قبلاً اگر ری‌استارت اول موفق نمی‌شد، وضعیت در فایل ثبت می‌شد و
+# اجراهای بعدی چون «تغییری» نمی‌دیدند هیچ کاری نمی‌کردند و سایت تا دخالت
+# دستی پایین می‌ماند. هشدار هم تا وقتی مشکل ادامه دارد هر ۶ ساعت تکرار می‌شود.
 set -u
 
 ENV_FILE=/var/www/bardasht-nextjs/.env
 STATE_FILE=/run/site-guard.state
 PRIMARY=www.bardashtt.com
 BACKUP=www.bardashtt.ir
+REPEAT_ALERT_SEC=21600   # تکرار هشدار هر ۶ ساعت
 
 read_env() {
   sed -n "s/^$1=//p" "$ENV_FILE" 2>/dev/null | head -1 | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"
@@ -40,43 +46,71 @@ dns_state() {
   else echo mismatch; fi
 }
 
-if app_ok; then app=ok; else app=down; fi
+# ── وضعیت اپ؛ با تلاش مجدد واقعی ───────────────────────
+if app_ok; then
+  app=ok
+else
+  app=down
+  # هر دور یک تلاش واقعی برای بالا آوردن اپ.
+  systemctl restart bardasht-nextjs 2>/dev/null || true
+  sleep 8
+  if app_ok; then
+    app=ok
+    app_recovered=1
+  fi
+fi
+
 if host_ok "$PRIMARY"; then primary=ok; else primary=down; fi
 if host_ok "$BACKUP"; then backup=ok; else backup=down; fi
 
 local_ip=$(ip -4 -o addr show scope global dev eth0 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -1)
 dns=$(dns_state "$PRIMARY" "$local_ip")
 
-current="app=$app primary=$primary backup=$backup dns=$dns"
-previous=$(cat "$STATE_FILE" 2>/dev/null || echo "")
+# ── تصمیم اعلان ────────────────────────────────────────
+problems=()
+[ "$app" = "down" ] && problems+=("app")
+[ "$primary" = "down" ] && [ "$app" = "ok" ] && problems+=("primary")
+[ "$backup" = "down" ] && problems+=("backup")
+[ "$dns" = "mismatch" ] && problems+=("dns-mismatch")
+[ "$dns" = "unresolved" ] && problems+=("dns-unresolved")
 
-if [ "$current" != "$previous" ]; then
+signature="${problems[*]:-ok}"
+now=$(date +%s)
+
+prev_sig=""
+prev_at=0
+if [ -f "$STATE_FILE" ]; then
+  prev_sig=$(sed -n '1p' "$STATE_FILE" 2>/dev/null)
+  prev_at=$(sed -n '2p' "$STATE_FILE" 2>/dev/null)
+  case "$prev_at" in ''|*[!0-9]*) prev_at=0 ;; esac
+fi
+
+send=0
+if [ "$signature" != "$prev_sig" ]; then
+  send=1                                   # تغییر وضعیت: همیشه خبر بده
+elif [ "$signature" != "ok" ] && [ $((now - prev_at)) -ge "$REPEAT_ALERT_SEC" ]; then
+  send=1                                   # مشکل ادامه‌دار: یادآوری دوره‌ای
+fi
+# اگر همین دور سایت را از خواب بیدار کردیم، حتماً خبر بده.
+[ "${app_recovered:-0}" = "1" ] && send=1
+
+if [ "$send" = "1" ]; then
   if [ "$app" = "down" ]; then
-    # یک تلاش خودکار برای بازگرداندن اپ، پیش از خبر دادن.
-    systemctl restart bardasht-nextjs
-    sleep 8
-    if app_ok; then
-      notify "🛠 سایت خودکار بازگردانده شد: اپ پاسخ نمی‌داد و دوباره راه افتاد."
-      app=ok
-      current="app=ok primary=$primary backup=$backup dns=$dns"
-    else
-      notify "🚨 سایت در دسترس نیست: اپ روی سرور پاسخ نمی‌دهد و راه‌اندازی دوباره هم جواب نداد."
+    notify "🚨 سایت در دسترس نیست: اپ روی سرور پاسخ نمی‌دهد و راه‌اندازی دوباره هم جواب نداد. هر ۵ دقیقه دوباره تلاش می‌شود."
+  else
+    [ "${app_recovered:-0}" = "1" ] && notify "🛠 سایت خودکار بازگردانده شد: اپ پاسخ نمی‌داد و دوباره راه افتاد."
+
+    [ "$primary" = "down" ] && notify "🚨 دامنهٔ اصلی (${PRIMARY}) پاسخ نمی‌دهد، در حالی که اپ سالم است. nginx یا گواهی SSL را بررسی کنید. دامنهٔ پشتیبان ${BACKUP} فعال است."
+    [ "$backup" = "down" ] && [ "$primary" = "ok" ] && notify "⚠️ دامنهٔ پشتیبان (${BACKUP}) پاسخ نمی‌دهد؛ نسخهٔ اصلی ${PRIMARY} سالم است."
+
+    if [ "$dns" = "mismatch" ]; then
+      notify "⚠️ IP سرور تغییر کرده است. IP فعلی ${local_ip} ولی ${PRIMARY} به آدرس دیگری اشاره می‌کند. رکورد DNS را به‌روز کنید تا سایت در دسترس بماند."
+    elif [ "$dns" = "unresolved" ]; then
+      notify "⚠️ ${PRIMARY} از روی سرور قابل resolve نیست؛ رکورد DNS را بررسی کنید."
+    elif [ "$signature" = "ok" ] && [ -n "$prev_sig" ] && [ "$prev_sig" != "ok" ]; then
+      notify "✅ سایت و هر دو دامنه سالم هستند."
     fi
   fi
 
-  if [ "$primary" = "down" ] && [ "$app" = "ok" ]; then
-    notify "🚨 دامنهٔ اصلی (${PRIMARY}) پاسخ نمی‌دهد، در حالی که اپ سالم است. nginx یا گواهی SSL را بررسی کنید. دامنهٔ پشتیبان ${BACKUP} فعال است."
-  elif [ "$backup" = "down" ]; then
-    notify "⚠️ دامنهٔ پشتیبان (${BACKUP}) پاسخ نمی‌دهد؛ نسخهٔ اصلی ${PRIMARY} سالم است."
-  fi
-
-  if [ "$dns" = "mismatch" ]; then
-    notify "⚠️ IP سرور تغییر کرده است. IP فعلی ${local_ip} ولی ${PRIMARY} به آدرس دیگری اشاره می‌کند. رکورد DNS را به‌روز کنید تا سایت در دسترس بماند."
-  elif [ "$dns" = "unresolved" ]; then
-    notify "⚠️ ${PRIMARY} از روی سرور قابل resolve نیست؛ رکورد DNS را بررسی کنید."
-  elif [ -n "$previous" ] && [ "$app" = "ok" ] && [ "$primary" = "ok" ] && [ "$backup" = "ok" ]; then
-    notify "✅ سایت و هر دو دامنه سالم هستند."
-  fi
-
-  echo "$current" > "$STATE_FILE"
+  printf '%s\n%s\n' "$signature" "$now" > "$STATE_FILE"
 fi
