@@ -721,7 +721,12 @@ export function splitLines(value) {
 export const loadContent = cache(async function loadContent() {
   let rows = [];
   try {
-    rows = await prisma.siteContent.findMany();
+    // اگر دیتابیس گیر کند، صفحه نباید معطل بماند؛ بعد از این مهلت متن‌های
+    // پیش‌فرض نمایش داده می‌شوند و سایت باز می‌ماند.
+    rows = await Promise.race([
+      prisma.siteContent.findMany(),
+      new Promise((resolve) => setTimeout(() => resolve([]), 3000)),
+    ]);
   } catch {
     rows = [];
   }

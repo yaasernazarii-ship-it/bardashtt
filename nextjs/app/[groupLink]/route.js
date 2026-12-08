@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { siteUrl } from '@/lib/siteUrl';
+import { notFoundHtml } from '@/lib/notFoundHtml';
 
 const LLMS_CONTENT = `# خانواده برداشت
 
@@ -117,7 +118,12 @@ export async function GET(request, { params }) {
   }
   const baseUrl = await siteUrl();
   if (!/^c[a-z0-9]{24}$/.test(groupLink)) {
-    return new Response('Not Found', { status: 404 });
+    // این مسیر هر آدرس تک‌بخشیِ ناموجود را می‌گیرد؛ به‌جای بدنهٔ خالی، صفحهٔ
+    // ۴۰۴ فارسی سایت برگردانده می‌شود.
+    return new Response(notFoundHtml(), {
+      status: 404,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    });
   }
 
   const [chatGroup, classGroup] = await Promise.all([
