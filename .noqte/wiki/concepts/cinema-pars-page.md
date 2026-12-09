@@ -19,6 +19,12 @@
 - پیامک تأیید متقاضی: `cp.form.smsEnabled` (مقدار «خاموش» = خاموش) و متن `cp.form.smsText` با جای‌نگهدارهای `{نام}` و `{موضوع}`؛ خطای پیامک ثبت درخواست را مختل نمی‌کند.
 
 ## تاریخچهٔ اصلاحات
+- **۲۰۲۶-۱۲-۰۹ — هویت بصری کارت‌ها + لایهٔ سئو/جئو:**
+  - `tools/generate-cinema-pars-cards.mjs` هفت «پلیت» تصویری از یک سیستم واحد می‌سازد: پس‌زمینهٔ تیره با هالهٔ شرابی، قاب طلایی نازک، شمارهٔ خدمت و یک نقش خطی اختصاصی (نوار فیلم، آنتن پخش، موج صوتی، ترازو، صفحهٔ فیلم‌نامه، نمودار، مگافون). خروجی SVG (منبع) و WebP ۸۰۰×۴۵۰ در `public/cinema-pars/services/` با نام توصیفی `cinema-pars-service-<slug>.webp`؛ هر فایل ۵ تا ۶ کیلوبایت.
+  - **دو باگ رندر که در آزمون بصری پیدا و رفع شد:** ۱) `linearGradient` طلایی روی خطوط عمودی/افقی رندر نمی‌شد، چون `gradientUnits` پیش‌فرض `objectBoundingBox` است و کادر محدودکنندهٔ یک خط صفر است؛ با `gradientUnits="userSpaceOnUse"` رفع شد. ۲) هیچ فونتی روی سرور نصب نیست و librsvg متن شماره را خالی می‌کشید؛ شماره‌ها حالا با `path` سگمنتی کشیده می‌شوند، نه `<text>`.
+  - هر کارت: `<figure class="cp-card__media">` با نسبت ثابت ۱۶:۹، `width=800 height=450`، `loading="lazy"`، `decoding="async"` و alt توصیفی از کلید `cp.serviceN.imageAlt`. تصویر از `cp.serviceN.image` می‌آید، پس از پنل قابل تعویض است.
+  - دادهٔ ساخت‌یافته: هر `Service` حالا `serviceType`، `areaServed` و یک `ImageObject` کامل دارد (`contentUrl`, `name`, `description`, `caption`, `width`, `height`, `encodingFormat`, `creditText`, `creator`, `copyrightNotice`, `license`).
+  - **نقشهٔ تصویر:** Next.js 16 آرایهٔ `images` در `sitemap.js` را نمی‌نویسد (بررسی شد: `image:image` صفر ماند)، بنابراین `app/image-sitemap.xml/route.js` ساخته شد و در `app/robots.js` اعلام شد. خروجی: ۷ `image:image` با `image:loc`, `image:title`, `image:caption`.
 - **۲۰۲۶-۱۲-۰۹ — بازنویسی خدمات و افزودن بخش پشتوانه:**
   - «حوزه‌های فعالیت» از ۴ کارت کوتاه به **۷ خدمت در دو دسته** تبدیل شد: «تولید و مدیا» (تولید فیلم و سریال، تیزر و ویدیوی تبلیغاتی، موزیک‌ویدیو) و «مشاوره و رسانه» (مشاورهٔ حقوقی و اخذ مجوز، ارزیابی فیلم‌نامه و استراتژی محتوا، امکان‌سنجی و بودجه‌بندی، روابط عمومی و مدیریت تصویر رسانه‌ای).
   - هر خدمت: عنوان (`cp.serviceN.title`)، یک جملهٔ خلاصه (`cp.serviceN.body`، حالا `text` نه `textarea`) و بندهای ریز (`cp.serviceN.items`، `list` — هر خط یک بند). در صفحه با `.cp-card__list` نمایش داده می‌شود.
