@@ -115,6 +115,16 @@ else
 fi
 
 # ── پایداری سرویس ─────────────────────────────────────
+# دیتابیس: اپ با دیتابیس خاموش هم صفحهٔ اصلی را ۲۰۰ می‌دهد، پس باید جدا سنجیده شود.
+if ! pg_isready -q -h 127.0.0.1 -p 5432 2>/dev/null; then
+  problems+=("دیتابیس پاسخ نمی‌دهد؛ ورود، پنل و فرم‌ها از کار می‌افتند")
+fi
+# یونیت‌هایی که به خاطر تنظیم نامعتبر اصلاً بالا نمی‌آیند (bad-setting).
+BAD_UNITS=$(systemctl list-units --state=bad --no-pager --plain 2>/dev/null | grep -cE "postgres|nginx|bardasht")
+if [ "${BAD_UNITS:-0}" -gt 0 ]; then
+  problems+=("یونیت(های) با تنظیم نامعتبر: $(systemctl list-units --state=bad --no-pager --plain 2>/dev/null | grep -E 'postgres|nginx|bardasht' | awk '{print $2}' | tr '\n' ' ')")
+fi
+
 STARTS=$(journalctl -u bardasht-nextjs --since "24 hours ago" --no-pager 2>/dev/null | grep -c "Started Bardasht Next.js website")
 if [ "${STARTS:-0}" -ge 4 ]; then
   problems+=("سرویس سایت در ۲۴ ساعت گذشته ${STARTS} بار ری‌استارت شده")
