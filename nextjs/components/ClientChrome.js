@@ -24,7 +24,7 @@ export default function ClientChrome({ children, logo, nav, footer }) {
 
   return (
     <>
-      <Nav onOpenChat={() => setChatOpen(true)} logo={logo} content={nav} hideSupport={standalone} hideLogo={standalone} />
+      <Nav onOpenChat={() => setChatOpen(true)} logo={logo} content={nav} hideSupport={standalone} />
       <main>{children}</main>
       <Footer content={footer} />
       <MobileBottomNav />

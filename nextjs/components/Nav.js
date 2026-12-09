@@ -59,7 +59,7 @@ const FALLBACK_TEXT = {
   drawerSubtitle: 'خانواده برداشت',
 };
 
-export default function Nav({ onOpenChat, logo, content, hideSupport = false, hideLogo = false }) {
+export default function Nav({ onOpenChat, logo, content, hideSupport = false }) {
   const c = { ...FALLBACK_TEXT, ...(content || {}) };
   const navLinks = content?.menu?.length ? content.menu : FALLBACK_LINKS;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -116,13 +116,9 @@ export default function Nav({ onOpenChat, logo, content, hideSupport = false, hi
     <>
       <nav className="nav" aria-label="ناوبری اصلی">
         <div className="nav__inner">
-          {/* لوگوی خانوادهٔ برداشت. صفحهٔ برداشت سینمای پارس سایت مستقل است و
-              لوگوی خودش را در هدر اختصاصی دارد، پس اینجا رندر نمی‌شود. */}
-          {hideLogo ? null : (
-            <Link href="/" className="nav__logo" onClick={closeMobileMenu} aria-label="صفحه اصلی خانواده برداشت">
-              <img src={logo || '/imgg.png'} alt="خانواده برداشت" width={90} height={30} style={{ height: 30, width: 'auto' }} />
-            </Link>
-          )}
+          <Link href="/" className="nav__logo" onClick={closeMobileMenu} aria-label="صفحه اصلی خانواده برداشت">
+            <img src={logo || '/imgg.png'} alt="خانواده برداشت" width={90} height={30} style={{ height: 30, width: 'auto' }} />
+          </Link>
           <ul className="nav__links" ref={linksRef}>
             {navLinks.map((item, i) => (
               item.children ? (
