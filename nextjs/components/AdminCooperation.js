@@ -19,6 +19,17 @@ const FILTERS = [
 
 const fa = (n) => Number(n || 0).toLocaleString('fa-IR');
 
+// دلیل شکست پیامک را به زبان کاربر پنل برمی‌گرداند.
+function smsReason(reason) {
+  const r = String(reason || '');
+  if (r === 'not_configured') return 'خط پیامک پیکربندی نشده';
+  if (r === 'invalid_phone') return 'شمارهٔ متقاضی معتبر نیست';
+  if (r === 'empty') return 'متن خالی بود';
+  if (r.includes('network')) return 'ارتباط با سرویس پیامک برقرار نشد';
+  if (r) return 'سرویس پیامک ارسال را نپذیرفت';
+  return 'نامشخص';
+}
+
 export default function AdminCooperation() {
   const [requests, setRequests] = useState([]);
   const [stats, setStats] = useState({ total: 0, unread: 0, open: 0, today: 0 });
@@ -27,7 +38,10 @@ export default function AdminCooperation() {
   const [openId, setOpenId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [drafts, setDrafts] = useState({});
+  const [replyBusyId, setReplyBusyId] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -84,6 +98,45 @@ export default function AdminCooperation() {
     if (next && unread) patch(id, { read: true });
   }
 
+  // ارسال پاسخ: متن در رشتهٔ پشتیبانی ثبت می‌شود و با پیامک به موبایل متقاضی می‌رود.
+  async function sendReply(r) {
+    const body = (drafts[r.id] || '').trim();
+    if (!body) return;
+    if (!r.phone) {
+      setError('این درخواست شمارهٔ موبایل ندارد؛ پاسخ را از راه ایمیل یا تلفن بدهید.');
+      return;
+    }
+    const ok = window.confirm(`این پاسخ با پیامک به ${r.phone} ارسال شود؟\n\n${body}`);
+    if (!ok) return;
+
+    setReplyBusyId(r.id);
+    setError('');
+    try {
+      const res = await fetch('/api/admin/cooperation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: r.id, body }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setError(data.error || 'ارسال پاسخ انجام نشد.');
+        return;
+      }
+      setDrafts((prev) => ({ ...prev, [r.id]: '' }));
+      setRequests((prev) => prev.map((x) => (x.id === r.id ? { ...x, status: 'closed', unread: false, replied: true } : x)));
+      setNotice(
+        data.sms?.sent
+          ? `پاسخ ثبت و با پیامک برای ${r.phone} ارسال شد.`
+          : `پاسخ در پنل ثبت شد، ولی پیامک نرفت (${smsReason(data.sms?.reason)}). از راه تماس یا ایمیل پیگیری کنید.`
+      );
+      load();
+    } catch {
+      setError('ارتباط با سرور برقرار نشد.');
+    } finally {
+      setReplyBusyId('');
+    }
+  }
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return requests.filter((r) => {
@@ -100,6 +153,11 @@ export default function AdminCooperation() {
   return (
     <div className="admin-operation-page admin-bookings">
       {error ? <div className="alert alert--error" role="alert">{error}</div> : null}
+      {notice ? (
+        <div className="alert" role="status" style={{ background: '#dcfce7', color: '#166534', marginBottom: 12 }}>
+          {notice}
+        </div>
+      ) : null}
 
       <div className="admin-stat-grid">
         <button type="button" className={`admin-stat ${filter === 'all' ? 'is-active' : ''}`} onClick={() => setFilter('all')}>
@@ -174,11 +232,38 @@ export default function AdminCooperation() {
                           موضوع: {r.subject || '—'}
                         </p>
                       </div>
-                      <p className="fb-help">
-                        برای پاسخ به متقاضی، از صفحهٔ{' '}
-                        <a href="/dashboard/admin/support">پشتیبانی آنلاین</a>{' '}
-                        همین گفت‌وگو را باز کنید؛ پیام شما در همان رشته ثبت می‌شود.
+
+                      <label className="form-label" htmlFor={`reply-${r.id}`}>
+                        پاسخ به متقاضی — با پیامک به موبایلش ارسال می‌شود
+                      </label>
+                      <textarea
+                        id={`reply-${r.id}`}
+                        className="form-input"
+                        rows={3}
+                        maxLength={1500}
+                        value={drafts[r.id] ?? ''}
+                        onChange={(e) => setDrafts((prev) => ({ ...prev, [r.id]: e.target.value }))}
+                        placeholder="مثلاً: با شما تماس می‌گیریم؛ لطفاً در ساعات اداری در دسترس باشید…"
+                      />
+                      <p className="fb-help" style={{ marginTop: 6 }}>
+                        متن پاسخ در پنل هم ثبت می‌شود و همان لحظه با پیامک برای متقاضی می‌رود.
                       </p>
+                      <div className="booking-detail__actions" style={{ marginTop: 10 }}>
+                        <button
+                          type="button"
+                          className="btn btn--dark btn--sm"
+                          disabled={replyBusyId === r.id || !(drafts[r.id] || '').trim() || !r.phone}
+                          onClick={() => sendReply(r)}
+                        >
+                          {replyBusyId === r.id ? 'در حال ارسال…' : 'ثبت پاسخ و ارسال پیامک'}
+                        </button>
+                        <a className="btn btn--outline btn--sm" href="/dashboard/admin/support">مشاهدهٔ رشته در پشتیبانی</a>
+                      </div>
+                      {!r.phone ? (
+                        <p className="fb-help" style={{ color: '#B91C1C' }}>
+                          این درخواست موبایل ندارد؛ پاسخ پیامکی ممکن نیست.
+                        </p>
+                      ) : null}
                     </section>
 
                     <div className="booking-detail__actions">

@@ -1,7 +1,11 @@
 import { getSessionUser } from '@/lib/auth';
 import { canUsePermission } from '@/lib/staffPermissions';
 import { logAction } from '@/lib/audit';
-import { listCooperationRequests, updateCooperationRequest } from '@/lib/cooperationRequests';
+import {
+  listCooperationRequests,
+  updateCooperationRequest,
+  replyToCooperationRequest,
+} from '@/lib/cooperationRequests';
 
 // درخواست‌های فرم همکاری صفحهٔ برداشت سینمای پارس.
 // دسترسی: مجوز «پشتیبانی آنلاین»، چون این درخواست‌ها همان صندوق پشتیبانی‌اند و
@@ -45,4 +49,33 @@ export async function PATCH(request) {
   }
 
   return Response.json({ ok: true, request: result });
+}
+
+// پاسخ به متقاضی: متن در همان رشتهٔ پشتیبانی ثبت می‌شود و با پیامک به موبایلش
+// می‌رود، چون متقاضی فرم صفحه‌ای برای دیدن پاسخ ندارد.
+export async function POST(request) {
+  const g = await guard();
+  if (g.error) return g.error;
+
+  const body = await request.json().catch(() => ({}));
+  const id = String(body?.id || '');
+  if (!id) return Response.json({ ok: false, error: 'شناسهٔ درخواست لازم است.' }, { status: 400 });
+
+  const result = await replyToCooperationRequest(id, {
+    body: body?.body,
+    sendSms: body?.sendSms !== false,
+    actor: g.user,
+  });
+  if (!result.ok) return Response.json(result, { status: 400 });
+
+  await logAction(g.user, {
+    action: 'cooperation.reply',
+    targetType: 'supportConversation',
+    targetId: id,
+    summary: result.sms?.sent
+      ? 'پاسخ به درخواست همکاری ثبت و پیامک شد'
+      : `پاسخ به درخواست همکاری ثبت شد (پیامک نرفت: ${result.sms?.reason || 'نامشخص'})`,
+  });
+
+  return Response.json(result);
 }
