@@ -14,7 +14,11 @@ export default function robots() {
         disallow: ['/api/', '/dashboard/', '/profile', '/panel', '/cafe/admin'],
       },
     ],
-    sitemap: ['https://www.bardashtt.com/sitemap.xml', 'https://www.bardashtt.com/cafe/sitemap.xml'],
+    sitemap: [
+      'https://www.bardashtt.com/sitemap.xml',
+      'https://www.bardashtt.com/image-sitemap.xml',
+      'https://www.bardashtt.com/cafe/sitemap.xml',
+    ],
     host: 'www.bardashtt.com',
   };
 }

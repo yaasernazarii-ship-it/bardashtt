@@ -76,6 +76,8 @@ export default async function CinemaParsPage() {
       title: t(`cp.service${s.n}.title`),
       body: t(`cp.service${s.n}.body`),
       items: splitLines(t(`cp.service${s.n}.items`)),
+      image: t(`cp.service${s.n}.image`),
+      imageAlt: t(`cp.service${s.n}.imageAlt`),
     })).filter((s) => s.title),
   })).filter((g) => g.items.length > 0);
 
@@ -119,7 +121,27 @@ export default async function CinemaParsPage() {
               '@type': 'Service',
               name: s.title,
               description: s.body || undefined,
+              serviceType: s.title,
+              areaServed: { '@type': 'Country', name: 'ایران' },
               provider: { '@id': `${site}/cinema-pars#organization` },
+              // تصویر ایندکس‌پذیر با نام، توضیح و مجوز استفاده: هم گوگل تصویر
+              // و هم موتورهای هوش مصنوعی می‌توانند منبع را دقیق نسبت دهند.
+              ...(s.image ? {
+                image: {
+                  '@type': 'ImageObject',
+                  contentUrl: `${site}${s.image}`,
+                  name: `تصویر خدمت ${s.title}`,
+                  description: s.imageAlt || s.title,
+                  caption: s.imageAlt || s.title,
+                  width: 800,
+                  height: 450,
+                  encodingFormat: 'image/webp',
+                  creditText: brandName,
+                  creator: { '@id': `${site}/cinema-pars#organization` },
+                  copyrightNotice: `${brandName}`,
+                  license: `${site}/cinema-pars`,
+                },
+              } : {}),
             },
           }))),
         },
@@ -235,14 +257,30 @@ export default async function CinemaParsPage() {
                   <div className="cp-cards">
                     {g.items.map((s) => (
                       <article key={s.n} className="cp-card">
-                        <span className="cp-card__ico" aria-hidden="true"><Icon name={s.icon} size={26} strokeWidth={1.4} /></span>
-                        <h4>{s.title}</h4>
-                        {s.body ? <p className="cp-card__lead">{s.body}</p> : null}
-                        {s.items.length > 0 ? (
-                          <ul className="cp-card__list">
-                            {s.items.map((item, i) => <li key={i}>{item}</li>)}
-                          </ul>
+                        {/* تصویر کارت: هویت بصری مجموعه + تصویر ایندکس‌پذیر.
+                            alt توصیفی از پنل می‌آید تا برای گوگل و صفحه‌خوان معنا داشته باشد. */}
+                        {s.image ? (
+                          <figure className="cp-card__media">
+                            <img
+                              src={s.image}
+                              alt={s.imageAlt || s.title}
+                              width="800"
+                              height="450"
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          </figure>
                         ) : null}
+                        <div className="cp-card__body">
+                          <span className="cp-card__ico" aria-hidden="true"><Icon name={s.icon} size={26} strokeWidth={1.4} /></span>
+                          <h4>{s.title}</h4>
+                          {s.body ? <p className="cp-card__lead">{s.body}</p> : null}
+                          {s.items.length > 0 ? (
+                            <ul className="cp-card__list">
+                              {s.items.map((item, i) => <li key={i}>{item}</li>)}
+                            </ul>
+                          ) : null}
+                        </div>
                       </article>
                     ))}
                   </div>
