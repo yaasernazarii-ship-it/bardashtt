@@ -81,8 +81,10 @@ export default async function CinemaParsPage() {
     })).filter((s) => s.title),
   })).filter((g) => g.items.length > 0);
 
+  // سه کارت: پشتوانه به «دربارهٔ ما»، و دو صفحهٔ نمونه کار (فیلم‌ها و تبلیغات).
   const works = [
-    { key: 'resume', icon: 'trophy' },
+    { key: 'resume', icon: 'graduationCap' },
+    { key: 'portfolio', icon: 'clapperboard' },
     { key: 'ads', icon: 'megaphone' },
   ].map((w) => ({
     ...w,

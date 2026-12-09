@@ -579,7 +579,7 @@
 /* ---------- پشتوانه و نمونه کار ---------- */
 .cp-works {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 18px;
 }
 .cp-work {
@@ -1020,7 +1020,7 @@ a.cp-contact__item:hover {
     grid-template-columns: repeat(2, 1fr);
   }
   .cp-works {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, 1fr);
   }
   .cp-contact {
     grid-template-columns: repeat(2, 1fr);
@@ -1087,6 +1087,7 @@ a.cp-contact__item:hover {
       linear-gradient(to top, var(--cp-bg) 0%, rgba(21, 19, 21, 0) 45%);
   }
   .cp-cards,
+  .cp-works,
   .cp-contact {
     grid-template-columns: 1fr;
   }
