@@ -7,16 +7,26 @@ import './cinema-pars.css';
 
 export const dynamic = 'force-dynamic';
 
-const SERVICES = [
-  { icon: 'clapperboard', n: 1 },
-  { icon: 'pencil', n: 2 },
-  { icon: 'video', n: 3 },
-  { icon: 'sparkles', n: 4 },
+// هفت خدمت صفحه، در دو دسته. هر خدمت عنوان، یک جملهٔ خلاصه و چند بند دارد.
+// متن‌ها از رجیستری محتوا می‌آیند تا از پنل قابل ویرایش باشند.
+const SERVICE_GROUPS = [
+  { group: 1, items: [
+    { n: 1, icon: 'clapperboard' },
+    { n: 2, icon: 'megaphone' },
+    { n: 3, icon: 'mic' },
+  ] },
+  { group: 2, items: [
+    { n: 4, icon: 'shield' },
+    { n: 5, icon: 'fileText' },
+    { n: 6, icon: 'chart' },
+    { n: 7, icon: 'users' },
+  ] },
 ];
 
 const NAV = [
   { id: 'about', label: 'دربارهٔ مجموعه' },
   { id: 'services', label: 'حوزه‌های فعالیت' },
+  { id: 'work', label: 'پشتوانه و نمونه کار' },
   { id: 'projects', label: 'پروژه‌ها' },
   { id: 'management', label: 'مدیریت' },
   { id: 'legal', label: 'اطلاعات حقوقی' },
@@ -28,8 +38,9 @@ export async function generateMetadata() {
   const t = await loadContent();
   const url = `${site}/cinema-pars`;
   // قالب سایت خودش «| برداشت» را اضافه می‌کند؛ با absolute از تکرار نام برند
-  // در عنوان جلوگیری می‌شود و طول عنوان زیر ۶۰ کاراکتر می‌ماند.
-  const title = `${t('cp.hero.title')} | تولید فیلم و خدمات رسانه‌ای`;
+  // در عنوان جلوگیری می‌شود. عنوان زیر ۶۰ کاراکتر می‌ماند و کلیدواژهٔ اصلی
+  // («تولید فیلم») و خدمت‌های تازه را در بر می‌گیرد.
+  const title = `${t('cp.hero.title')} | تولید فیلم، تیزر و مشاورهٔ رسانه`;
   const description = `${t('cp.hero.text')} — ${t('cp.projects.title')}.`;
   const image = t('cp.hero.image') || '/cinema-pars/cp-hero.webp';
   return {
@@ -57,11 +68,27 @@ export default async function CinemaParsPage() {
   const brandName = t('cp.hero.title');
   const logo = t('cp.logo');
 
-  const services = SERVICES.map((s) => ({
-    ...s,
-    title: t(`cp.service${s.n}.title`),
-    body: t(`cp.service${s.n}.body`),
-  })).filter((s) => s.title || s.body);
+  const serviceGroups = SERVICE_GROUPS.map((g) => ({
+    group: g.group,
+    title: t(`cp.services.group${g.group}`),
+    items: g.items.map((s) => ({
+      ...s,
+      title: t(`cp.service${s.n}.title`),
+      body: t(`cp.service${s.n}.body`),
+      items: splitLines(t(`cp.service${s.n}.items`)),
+    })).filter((s) => s.title),
+  })).filter((g) => g.items.length > 0);
+
+  const works = [
+    { key: 'resume', icon: 'trophy' },
+    { key: 'ads', icon: 'megaphone' },
+  ].map((w) => ({
+    ...w,
+    title: t(`cp.work.${w.key}Title`),
+    text: t(`cp.work.${w.key}Text`),
+    cta: t(`cp.work.${w.key}Cta`),
+    url: t(`cp.work.${w.key}Url`),
+  })).filter((w) => w.title && w.url);
 
   const schema = {
     '@context': 'https://schema.org',
@@ -79,7 +106,23 @@ export default async function CinemaParsPage() {
         sameAs: [t('contact.instagramUrl')].filter(Boolean),
         identifier: { '@type': 'PropertyValue', name: 'شماره ثبت', value: t('cp.legal.nationalId') },
         founder: { '@type': 'Person', name: t('cp.management.name'), jobTitle: t('cp.management.role') },
-        knowsAbout: ['تولید فیلم', 'سینما', 'مشاوره فرهنگی', 'تولید محتوای رسانه‌ای'],
+        knowsAbout: [
+          'تولید فیلم و سریال', 'تیزر تبلیغاتی', 'موزیک‌ویدیو', 'فیلم مستند صنعتی',
+          'مشاورهٔ حقوقی سینما', 'ارزیابی فیلم‌نامه', 'بودجه‌بندی پروژهٔ سینمایی', 'روابط عمومی و برندینگ',
+        ],
+        hasOfferCatalog: {
+          '@type': 'OfferCatalog',
+          name: t('cp.services.heading'),
+          itemListElement: serviceGroups.flatMap((g) => g.items.map((s) => ({
+            '@type': 'Offer',
+            itemOffered: {
+              '@type': 'Service',
+              name: s.title,
+              description: s.body || undefined,
+              provider: { '@id': `${site}/cinema-pars#organization` },
+            },
+          }))),
+        },
       },
       {
         '@type': 'Movie',
@@ -177,21 +220,54 @@ export default async function CinemaParsPage() {
           </div>
         </section>
 
-        {/* حوزه‌های فعالیت */}
-        {services.length > 0 && (
+        {/* حوزه‌های فعالیت — دو دسته، هر خدمت با بندهایش */}
+        {serviceGroups.length > 0 && (
           <section id="services" className="cp-sec cp-sec--alt">
             <div className="cp-wrap">
               <div className="cp-head">
                 {t('cp.services.kicker') ? <p className="cp-kicker">{t('cp.services.kicker')}</p> : null}
                 <h2 className="cp-h2">{t('cp.services.heading')}</h2>
+                {t('cp.services.text') ? <p className="cp-lead cp-services__lead">{t('cp.services.text')}</p> : null}
               </div>
-              <div className="cp-cards">
-                {services.map((s) => (
-                  <article key={s.n} className="cp-card">
-                    <span className="cp-card__ico" aria-hidden="true"><Icon name={s.icon} size={26} strokeWidth={1.4} /></span>
-                    <h3>{s.title}</h3>
-                    {s.body ? <p>{s.body}</p> : null}
-                  </article>
+              {serviceGroups.map((g) => (
+                <div key={g.group} className="cp-sgroup">
+                  {g.title ? <h3 className="cp-sgroup__title">{g.title}</h3> : null}
+                  <div className="cp-cards">
+                    {g.items.map((s) => (
+                      <article key={s.n} className="cp-card">
+                        <span className="cp-card__ico" aria-hidden="true"><Icon name={s.icon} size={26} strokeWidth={1.4} /></span>
+                        <h4>{s.title}</h4>
+                        {s.body ? <p className="cp-card__lead">{s.body}</p> : null}
+                        {s.items.length > 0 ? (
+                          <ul className="cp-card__list">
+                            {s.items.map((item, i) => <li key={i}>{item}</li>)}
+                          </ul>
+                        ) : null}
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* پشتوانه و نمونه کار — دو لینک به صفحات موجود سایت */}
+        {works.length > 0 && (
+          <section id="work" className="cp-sec">
+            <div className="cp-wrap">
+              <div className="cp-head">
+                {t('cp.work.kicker') ? <p className="cp-kicker">{t('cp.work.kicker')}</p> : null}
+                <h2 className="cp-h2">{t('cp.work.heading')}</h2>
+              </div>
+              <div className="cp-works">
+                {works.map((w) => (
+                  <a key={w.key} className="cp-work" href={w.url}>
+                    <span className="cp-work__ico" aria-hidden="true"><Icon name={w.icon} size={24} strokeWidth={1.4} /></span>
+                    <h3>{w.title}</h3>
+                    {w.text ? <p>{w.text}</p> : null}
+                    {w.cta ? <span className="cp-work__cta">{w.cta} <Icon name="arrowLeft" size={16} /></span> : null}
+                  </a>
                 ))}
               </div>
             </div>
