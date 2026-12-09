@@ -70,6 +70,7 @@ const MANAGER_GROUPS = [
     key: 'communications', label: 'ارتباطات', icon: 'chat',
     items: [
       { key: 'support', href: '/dashboard/admin/support', icon: 'chat', label: 'پشتیبانی آنلاین' },
+      { key: 'cooperation', href: '/dashboard/admin/cooperation', icon: 'clipboard', label: 'درخواست‌های همکاری' },
       { key: 'chat-groups', href: '/dashboard/admin/chat-groups', icon: 'users', label: 'گفت‌وگوی هنرجویان' },
       { key: 'reports', href: '/dashboard/admin/reports', icon: 'clipboard', label: 'گزارش و گفت‌وگوی تیم' },
       { key: 'social-admin', href: '/dashboard/admin/social', icon: 'users', label: 'برداشتگرام' },

@@ -93,6 +93,7 @@ const ADMIN_SEGMENTS = {
   'book-orders': 'books',
   bookings: 'bookings',
   support: 'support',
+  cooperation: 'support',
   chat: 'chat-groups',
   'chat-groups': 'chat-groups',
   'direct-chats': 'chat-groups',
