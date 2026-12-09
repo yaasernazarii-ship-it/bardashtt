@@ -59,7 +59,7 @@ const FALLBACK_TEXT = {
   drawerSubtitle: 'خانواده برداشت',
 };
 
-export default function Nav({ onOpenChat, logo, content }) {
+export default function Nav({ onOpenChat, logo, content, hideSupport = false }) {
   const c = { ...FALLBACK_TEXT, ...(content || {}) };
   const navLinks = content?.menu?.length ? content.menu : FALLBACK_LINKS;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -228,7 +228,7 @@ export default function Nav({ onOpenChat, logo, content }) {
           ))}
         </div>
         <div className="mobile-drawer__actions">
-          <button type="button" className="btn btn--outline" onClick={onOpenChat}>{c.supportChat}</button>
+          {hideSupport ? null : <button type="button" className="btn btn--outline" onClick={onOpenChat}>{c.supportChat}</button>}
           <Link href="/application" className="btn btn--outline">{c.btnApplication}</Link>
           {user ? (
             <>
