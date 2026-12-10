@@ -68,8 +68,13 @@ function RejectDialog({ target, busy, onChange, onCancel, onConfirm }) {
 
   useEffect(() => { setMounted(true); }, []);
 
+  // این اثر فقط هنگام باز و بسته شدن کادر اجرا می‌شود، نه با هر تایپ.
+  // اگر به خودِ target وابسته باشد، هر حرف یک شیء تازه می‌سازد، اثر دوباره
+  // اجرا می‌شود و فوکوس را بعد از چند میلی‌ثانیه به فهرست دلیل برمی‌گرداند؛
+  // نتیجه‌اش همان «پریدن تایپ» و نوشتن حرف‌به‌حرف است.
+  const isOpen = !!target;
   useEffect(() => {
-    if (!target) return;
+    if (!isOpen) return;
     setHint('');
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -81,7 +86,7 @@ function RejectDialog({ target, busy, onChange, onCancel, onConfirm }) {
       clearTimeout(timer);
       window.removeEventListener('keydown', onKey);
     };
-  }, [target]);
+  }, [isOpen]);
 
   if (!mounted || !target) return null;
 

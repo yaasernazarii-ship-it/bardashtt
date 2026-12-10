@@ -59,7 +59,7 @@ export default function ActorIntroductionForm() {
       } catch { setNotice('بارگذاری عکس ممکن نشد.'); break; }
     }
     setBusy(false);
-    if (files.length) { window.dispatchEvent(new Event('actor-introduction-updated')); setNotice((previous) => previous || 'عکس‌ها ثبت شدند و پس از تأیید مدیر یا ادیتور نمایش عمومی خواهند داشت.'); }
+    if (files.length) { window.dispatchEvent(new Event('actor-introduction-updated')); setNotice((previous) => previous || 'عکس‌ها ثبت شدند و پس از تأیید منتشر می‌شوند.'); }
   }
 
   return (
@@ -78,7 +78,7 @@ export default function ActorIntroductionForm() {
           <div className="rz-grid__full"><button className="btn btn--dark" disabled={busy}>{busy ? 'در حال ذخیره…' : 'ذخیرهٔ مشخصات'}</button></div>
         </form>
       </section>
-      <section className="rz-card"><div className="rz-card__head"><h2>آرشیو عکس‌های معرفی</h2><p>برای ارسال نمونه‌کار، عکس‌های تمام‌رخ، نیم‌رخ و سه‌رخ لازم‌اند. حداکثر ۱۵ عکس جدا از عکس اصلی می‌توانید ثبت کنید؛ عکس‌های جدید پس از تأیید مدیر یا ادیتور در بانک بازیگران نمایش داده می‌شوند.</p></div>
+      <section className="rz-card"><div className="rz-card__head"><h2>آرشیو عکس‌های معرفی</h2><p>برای ارسال نمونه‌کار، عکس‌های تمام‌رخ، نیم‌رخ و سه‌رخ لازم‌اند. حداکثر ۱۵ عکس جدا از عکس اصلی می‌توانید ثبت کنید. عکس‌های جدید پس از تأیید منتشر می‌شوند.</p></div>
         <p>{activePhotoCount.toLocaleString('fa-IR')} از ۱۵ عکس تأییدشده یا در انتظار بررسی؛ {photos.filter((photo) => photo.approvalStatus === 'pending').length.toLocaleString('fa-IR')} عکس در انتظار تأیید</p>
         <div className="rz-actions">
           <label className="form-group"><span className="form-label">حالت چهره</span><select className="form-input" value={look} onChange={(event) => setLook(event.target.value)}><option value="">انتخاب کنید</option>{(LOOKS[form.gender] || []).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>

@@ -50,7 +50,7 @@ export default function ActorPortfolioForm() {
         setItems((previous) => [...previous, data.item]);
         setFile(null); setTitle(''); setDescription('');
         document.getElementById('portfolio-file-input').value = '';
-        setNotice('نمونه‌کار برای بررسی مدیریت ثبت شد.');
+        setNotice('اتود ثبت شد و پس از تأیید به رزومه اضافه می‌شود.');
       }
     } catch { setNotice('ثبت نمونه‌کار ممکن نشد.'); }
     setBusy(false);
@@ -58,14 +58,14 @@ export default function ActorPortfolioForm() {
 
   const label = (status) => status === 'approved' ? 'تأییدشده و منتشرشده' : status === 'rejected' ? 'نیاز به اصلاح' : 'در انتظار بررسی';
   return <section className="rz-card">
-    <div className="rz-card__head"><h2>اتودها</h2><p>برای ساخت اولیهٔ رزومه دست‌کم دو اتود لازم است. پس از ساخت هم می‌توانید اتود تازه بفرستید تا پس از بررسی به رزومه اضافه شود. عکس پس از تأیید منتشر می‌شود. فایل ویدئو فقط برای تیم مدیریت قابل دریافت است و پس از انتشار در آپارات، لینک آن در رزومه قرار می‌گیرد.</p></div>
+    <div className="rz-card__head"><h2>اتودها</h2><p>برای ساخت اولیهٔ رزومه دست‌کم دو اتود لازم است. پس از ساخت هم می‌توانید اتود تازه بفرستید تا پس از تأیید به رزومه اضافه شود.</p></div>
 
     {/* وضعیت دو اتود: فقط برای ساخت اولیه؛ ارسال اتود تازه همیشه باز است. */}
     <p className={`rz-portfolio-status${portfolioReady ? ' is-ready' : ''}`}>
       اتودهای تأییدشده: {approvedCount.toLocaleString('fa-IR')} از ۲
       {portfolioReady
-        ? ' — رزومهٔ شما برای ساخت و بررسی در پنل مدیریت آماده است.'
-        : ' — تا تأیید دو اتود، رزومه برای ساخت در پنل مدیریت آماده نمی‌شود.'}
+        ? ' — رزومهٔ شما آماده است و پس از تأیید منتشر می‌شود.'
+        : ' — تا تأیید دو اتود، رزومهٔ شما آماده نمی‌شود.'}
     </p>
 
     {!ready && <div className="alert alert--info">برای ارسال اتود، ابتدا مشخصات معرفی را کامل کنید، عکس پروفایل بگذارید و عکس‌های تمام‌رخ، نیم‌رخ و سه‌رخ را بارگذاری کنید.</div>}
