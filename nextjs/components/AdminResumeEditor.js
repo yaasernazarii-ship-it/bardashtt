@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Icon from './Icon';
 import { uploadFile } from '@/lib/uploadClient';
 import { parseFieldOptions } from '@/lib/resumeFields';
@@ -56,6 +57,98 @@ function LinkAdder({ placeholder, onAdd, label }) {
   );
 }
 
+// کادر دلیل رد. روی body سوار می‌شود (پرتال) تا چیدمان فرم و نوار چسبان پنل
+// نتواند آن را پنهان کند، و همیشه بالای همه‌چیز دیده شود.
+function RejectDialog({ target, busy, onChange, onCancel, onConfirm }) {
+  const [mounted, setMounted] = useState(false);
+  const [hint, setHint] = useState('');
+  const selectRef = useRef(null);
+  const cancelRef = useRef(onCancel);
+  cancelRef.current = onCancel;
+
+  useEffect(() => { setMounted(true); }, []);
+
+  useEffect(() => {
+    if (!target) return;
+    setHint('');
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const timer = setTimeout(() => selectRef.current?.focus(), 40);
+    const onKey = (event) => { if (event.key === 'Escape') cancelRef.current(); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      clearTimeout(timer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [target]);
+
+  if (!mounted || !target) return null;
+
+  const reasons = target.kind === 'photo' ? PHOTO_REJECT_REASONS : PORTFOLIO_REJECT_REASONS;
+
+  return createPortal(
+    <div
+      className="rz-reject-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rz-reject-title"
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}
+    >
+      <div className="rz-reject-modal__panel">
+        <h3 id="rz-reject-title" className="rz-reject-modal__title">
+          دلیل رد {target.kind === 'photo' ? 'عکس' : 'اتود'}
+        </h3>
+        <p className="rz-reject-modal__hint">این دلیل برای هنرجو پیامک می‌شود و در صفحهٔ او نمایش داده می‌شود.</p>
+
+        <label className="form-group">
+          <span className="form-label">دلیل *</span>
+          <select
+            ref={selectRef}
+            className="form-input"
+            value={target.reason}
+            disabled={!!busy}
+            onChange={(event) => { setHint(''); onChange({ ...target, reason: event.target.value }); }}
+          >
+            <option value="">انتخاب کنید…</option>
+            {reasons.map((reason) => <option key={reason.value} value={reason.value}>{reason.label}</option>)}
+          </select>
+        </label>
+
+        <label className="form-group">
+          <span className="form-label">توضیح تکمیلی (اختیاری)</span>
+          <textarea
+            className="form-input"
+            rows={3}
+            maxLength={300}
+            value={target.note}
+            disabled={!!busy}
+            onChange={(event) => onChange({ ...target, note: event.target.value })}
+            placeholder="مثلاً: نور از سمت چپ سایه انداخته است؛ لطفاً با نور یکدست دوباره بفرستید."
+          />
+        </label>
+
+        {hint ? <p className="rz-reject-modal__error" role="alert">{hint}</p> : null}
+
+        <div className="rz-reject-modal__actions">
+          <button type="button" className="btn btn--outline" disabled={!!busy} onClick={onCancel}>انصراف</button>
+          <button
+            type="button"
+            className="btn btn--danger"
+            onClick={() => {
+              if (!target.reason) { setHint('ابتدا دلیل رد را از فهرست انتخاب کنید.'); selectRef.current?.focus(); return; }
+              onConfirm();
+            }}
+          >
+            {busy ? 'در حال ثبت…' : 'تأیید رد و ارسال پیامک'}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 export default function AdminResumeEditor({ resumeId, fields, onClose, onSaved, canReview = false }) {
   const [form, setForm] = useState(EMPTY);
   const [custom, setCustom] = useState({});
@@ -68,10 +161,18 @@ export default function AdminResumeEditor({ resumeId, fields, onClose, onSaved, 
   const [reviewing, setReviewing] = useState('');
   const [rejectTarget, setRejectTarget] = useState(null); // { kind: 'photo'|'portfolio', id, reason, note }
   const [reviewNotice, setReviewNotice] = useState('');
+  // پیام ثابت پایین صفحه برای نتیجهٔ بررسی؛ مدیر هرجای صفحه باشد آن را می‌بیند.
+  const [toast, setToast] = useState(null); // { text, ok }
   const [uploading, setUploading] = useState('');
   const [error, setError] = useState('');
   const photoInput = useRef(null);
   const videoInput = useRef(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 8000);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   useEffect(() => {
     if (!resumeId) return;
@@ -135,17 +236,21 @@ export default function AdminResumeEditor({ resumeId, fields, onClose, onSaved, 
         }),
       });
       const data = await response.json();
-      if (!data.ok) setError(data.error || 'بررسی عکس انجام نشد.');
+      if (!data.ok) setToast({ text: data.error || 'بررسی عکس انجام نشد.', ok: false });
       else {
         setPhotos((previous) => previous.map((item) => item.id === photo.id
           ? { ...item, approvalStatus, rejectReason: approvalStatus === 'rejected' ? reject?.reason : null, rejectNote: approvalStatus === 'rejected' ? reject?.note : null }
           : item));
         setRejectTarget(null);
-        if (data.sms && approvalStatus === 'rejected') {
-          setReviewNotice(data.sms.sent ? 'عکس رد شد و پیامک دلیل برای هنرجو ارسال شد.' : `عکس رد شد، ولی پیامک نرفت (${smsReasonText(data.sms.reason)}).`);
+        if (approvalStatus === 'rejected') {
+          const text = data.sms?.sent ? 'عکس رد شد و پیامک دلیل برای هنرجو ارسال شد.' : `عکس رد شد، ولی پیامک نرفت (${smsReasonText(data.sms?.reason)}).`;
+          setReviewNotice(text);
+          setToast({ text, ok: !!data.sms?.sent });
+        } else {
+          setToast({ text: 'عکس تأیید شد.', ok: true });
         }
       }
-    } catch { setError('ارتباط با سرور برقرار نشد.'); }
+    } catch { setToast({ text: 'ارتباط با سرور برقرار نشد.', ok: false }); }
     setReviewing('');
   }
 
@@ -162,15 +267,19 @@ export default function AdminResumeEditor({ resumeId, fields, onClose, onSaved, 
         }),
       });
       const data = await response.json();
-      if (!data.ok) setError(data.error || 'بررسی نمونه‌کار انجام نشد.');
+      if (!data.ok) setToast({ text: data.error || 'بررسی نمونه‌کار انجام نشد.', ok: false });
       else {
         setPortfolioItems((previous) => previous.map((current) => current.id === item.id ? data.item : current));
         setRejectTarget(null);
-        if (data.sms && status === 'rejected') {
-          setReviewNotice(data.sms.sent ? 'اتود رد شد و پیامک دلیل برای هنرجو ارسال شد.' : `اتود رد شد، ولی پیامک نرفت (${smsReasonText(data.sms.reason)}).`);
+        if (status === 'rejected') {
+          const text = data.sms?.sent ? 'اتود رد شد و پیامک دلیل برای هنرجو ارسال شد.' : `اتود رد شد، ولی پیامک نرفت (${smsReasonText(data.sms?.reason)}).`;
+          setReviewNotice(text);
+          setToast({ text, ok: !!data.sms?.sent });
+        } else {
+          setToast({ text: 'اتود تأیید شد.', ok: true });
         }
       }
-    } catch { setError('ارتباط با سرور برقرار نشد.'); }
+    } catch { setToast({ text: 'ارتباط با سرور برقرار نشد.', ok: false }); }
     setReviewing('');
   }
 
@@ -501,65 +610,33 @@ export default function AdminResumeEditor({ resumeId, fields, onClose, onSaved, 
         <div className="alert alert--info" role="status" style={{ marginTop: 14 }}>{reviewNotice}</div>
       ) : null}
 
-      {/* کادر دلیل رد: هنگام رد یک عکس یا اتود باز می‌شود تا دلیل مشخص شود و
-          همان دلیل برای هنرجو پیامک شود. هر مورد جدا بررسی می‌شود. */}
-      {rejectTarget ? (
-        <div className="rz-reject-modal" role="dialog" aria-modal="true" aria-labelledby="rz-reject-title">
-          <div className="rz-reject-modal__panel">
-            <h3 id="rz-reject-title" className="rz-reject-modal__title">
-              دلیل رد {rejectTarget.kind === 'photo' ? 'عکس' : 'اتود'}
-            </h3>
-            <p className="rz-reject-modal__hint">این دلیل برای هنرجو پیامک می‌شود و در صفحهٔ او نمایش داده می‌شود.</p>
-
-            <label className="form-group">
-              <span className="form-label">دلیل *</span>
-              <select
-                className="form-input"
-                value={rejectTarget.reason}
-                onChange={(e) => setRejectTarget((prev) => ({ ...prev, reason: e.target.value }))}
-              >
-                <option value="">انتخاب کنید…</option>
-                {(rejectTarget.kind === 'photo' ? PHOTO_REJECT_REASONS : PORTFOLIO_REJECT_REASONS).map((r) => (
-                  <option key={r.value} value={r.value}>{r.label}</option>
-                ))}
-              </select>
-            </label>
-
-            <label className="form-group">
-              <span className="form-label">توضیح تکمیلی (اختیاری)</span>
-              <textarea
-                className="form-input"
-                rows={3}
-                maxLength={300}
-                value={rejectTarget.note}
-                onChange={(e) => setRejectTarget((prev) => ({ ...prev, note: e.target.value }))}
-                placeholder="مثلاً: نور از سمت چپ سایه انداخته است؛ لطفاً با نور یکدست دوباره بفرستید."
-              />
-            </label>
-
-            <div className="rz-reject-modal__actions">
-              <button type="button" className="btn btn--outline" onClick={() => setRejectTarget(null)}>انصراف</button>
-              <button
-                type="button"
-                className="btn btn--danger"
-                disabled={!rejectTarget.reason || !!reviewing}
-                onClick={() => {
-                  const reject = { reason: rejectTarget.reason, note: rejectTarget.note };
-                  if (rejectTarget.kind === 'photo') {
-                    const photo = photos.find((p) => p.id === rejectTarget.id);
-                    if (photo) reviewPhoto(photo, 'rejected', reject);
-                  } else {
-                    const item = portfolioItems.find((p) => p.id === rejectTarget.id);
-                    if (item) reviewPortfolio(item, 'rejected', reject);
-                  }
-                }}
-              >
-                {reviewing ? 'در حال ثبت…' : 'تأیید رد و ارسال پیامک'}
-              </button>
-            </div>
-          </div>
+      {toast ? (
+        <div className={`rz-toast${toast.ok ? ' is-ok' : ' is-bad'}`} role="status">
+          <span>{toast.text}</span>
+          <button type="button" className="rz-toast__close" onClick={() => setToast(null)} aria-label="بستن">×</button>
         </div>
       ) : null}
+
+      {/* کادر دلیل رد روی body سوار می‌شود تا هیچ چیدمانی پنهانش نکند. */}
+      <RejectDialog
+        target={rejectTarget}
+        busy={!!reviewing}
+        onChange={setRejectTarget}
+        onCancel={() => setRejectTarget(null)}
+        onConfirm={() => {
+          if (!rejectTarget) return;
+          const reject = { reason: rejectTarget.reason, note: rejectTarget.note };
+          if (rejectTarget.kind === 'photo') {
+            const photo = photos.find((p) => p.id === rejectTarget.id);
+            if (photo) reviewPhoto(photo, 'rejected', reject);
+            else setError('این عکس دیگر در فهرست نیست؛ صفحه را دوباره بارگذاری کنید.');
+          } else {
+            const item = portfolioItems.find((p) => p.id === rejectTarget.id);
+            if (item) reviewPortfolio(item, 'rejected', reject);
+            else setError('این اتود دیگر در فهرست نیست؛ صفحه را دوباره بارگذاری کنید.');
+          }
+        }}
+      />
     </form>
   );
 }
