@@ -81,12 +81,32 @@ on_exit() {
     if [ -d "$PREV" ]; then mv "$PREV" .next; fi
     sudo systemctl start "$SERVICE" || true
   fi
+  # نگهبان سایت باید در هر حالتی دوباره روشن شود.
+  if [ "$GUARD_WAS_ACTIVE" = "1" ]; then
+    sudo systemctl start "$GUARD_TIMER" || true
+  fi
   exit "$rc"
 }
 trap on_exit EXIT
 
+# نگهبان سایت هر دو دقیقه سلامت اپ را چک می‌کند و اگر پایین باشد ری‌استارتش
+# می‌کند. در بازهٔ کوتاه توقف برای جابه‌جایی همین کار، توقف را لغو می‌کند و
+# انتشار را نیمه‌کاره می‌گذارد؛ پس تا پایان جابه‌جایی موقتاً خاموش می‌شود.
+GUARD_TIMER="${GUARD_TIMER:-site-guard.timer}"
+GUARD_WAS_ACTIVE=0
+if systemctl is-active --quiet "$GUARD_TIMER"; then
+  GUARD_WAS_ACTIVE=1
+  sudo systemctl stop "$GUARD_TIMER" || true
+fi
+
 log "توقف کوتاه سرویس برای جابه‌جایی…"
-sudo systemctl stop "$SERVICE"
+# اگر سرویس در بازهٔ کوتاه پایین نیامد، اجباری بسته می‌شود تا سایت معطل نماند
+# و انتشار نیمه‌کاره نماند. زمان انتظار کوتاه است چون این توقف، قطعیِ سایت است.
+if ! timeout 30 sudo systemctl stop "$SERVICE"; then
+  log "توقف عادی طول کشید؛ بستن اجباری…"
+  sudo systemctl kill -s SIGKILL "$SERVICE" 2>/dev/null || true
+  timeout 15 sudo systemctl stop "$SERVICE" 2>/dev/null || true
+fi
 SWAPPING=1
 if [ -d .next ]; then mv .next "$PREV"; fi
 mv "$BUILD_DIR" .next
@@ -94,6 +114,7 @@ SWAPPING=0
 sudo systemctl start "$SERVICE"
 
 if health_ok; then
+  if [ "$GUARD_WAS_ACTIVE" = "1" ]; then sudo systemctl start "$GUARD_TIMER" || true; fi
   log "انتشار انجام شد (نسخهٔ قبلی: $PREV)."
   # فقط دو نسخهٔ قبلی را نگه می‌داریم تا دیسک پر نشود.
   ls -1dt .next-prev-* 2>/dev/null | tail -n +3 | xargs -r rm -rf
@@ -101,7 +122,7 @@ if health_ok; then
 fi
 
 log "سلامت سایت تأیید نشد؛ بازگشت به نسخهٔ قبلی…"
-sudo systemctl stop "$SERVICE"
+timeout 30 sudo systemctl stop "$SERVICE" || sudo systemctl kill -s SIGKILL "$SERVICE" 2>/dev/null || true
 mv .next ".next-broken-$TS"
 if [ -d "$PREV" ]; then mv "$PREV" .next; fi
 sudo systemctl start "$SERVICE"
