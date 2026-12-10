@@ -361,6 +361,10 @@ model ResumePhoto {
   pose      String? // front | profile | threeQuarter
   look           String? // beard | cleanShaven | makeup | noMakeup
   approvalStatus String  @default("approved") // pending | approved | rejected
+  // دلیل رد که مدیر انتخاب می‌کند؛ هنرجو همان را در صفحهٔ خودش و در پیامک می‌بیند.
+  rejectReason   String?
+  rejectNote     String?
+  reviewedAt     DateTime?
   sortOrder      Int     @default(0)
   createdAt DateTime    @default(now())
 
@@ -394,6 +398,9 @@ model ActorPortfolioItem {
   title       String?
   description String?
   status      String      @default("pending") // pending | approved | rejected
+  // دلیل رد اتود که مدیر انتخاب می‌کند؛ در صفحهٔ هنرجو و پیامک نمایش داده می‌شود.
+  rejectReason String?
+  rejectNote   String?
   sortOrder   Int         @default(0)
   reviewedAt  DateTime?
   createdAt   DateTime    @default(now())

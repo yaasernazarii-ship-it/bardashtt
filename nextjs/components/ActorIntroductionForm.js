@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { parseFieldOptions } from '@/lib/resumeFields';
+import { photoReasonLabel } from '@/lib/resumeRejectReasons';
 
 const LOOKS = { male: [['beard', 'با ریش'], ['cleanShaven', 'بی‌ریش']], female: [['makeup', 'با میکاپ'], ['noMakeup', 'بدون میکاپ']] };
 const POSES = [['front', 'تمام‌رخ'], ['profile', 'نیم‌رخ'], ['threeQuarter', 'سه‌رخ']];
@@ -85,7 +86,7 @@ export default function ActorIntroductionForm() {
           <label className="form-group"><span className="form-label">بارگذاری عکس</span><input className="form-input" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={!saved || form.gender !== savedGender || !look || !pose || busy || activePhotoCount >= 15} onChange={upload} /></label>
         </div>
         {!saved && <p>ابتدا مشخصات خود را ذخیره کنید.</p>}
-        <div className="rz-photos">{photos.map((photo) => <div className="rz-photo" key={photo.id}><img src={photo.url} alt="عکس معرفی" /><div className="rz-photo__body">{(LOOKS[form.gender] || []).find(([value]) => value === photo.look)?.[1]} — {POSES.find(([value]) => value === photo.pose)?.[1]}<br /><strong>{photo.approvalStatus === 'pending' ? 'در انتظار تأیید' : photo.approvalStatus === 'rejected' ? 'ردشده؛ می‌توانید عکس جایگزین بارگذاری کنید' : 'تأییدشده'}</strong></div></div>)}</div>
+        <div className="rz-photos">{photos.map((photo) => <div className="rz-photo" key={photo.id}><img src={photo.url} alt="عکس معرفی" /><div className="rz-photo__body">{(LOOKS[form.gender] || []).find(([value]) => value === photo.look)?.[1]} — {POSES.find(([value]) => value === photo.pose)?.[1]}<br /><strong>{photo.approvalStatus === 'pending' ? 'در انتظار تأیید' : photo.approvalStatus === 'rejected' ? 'ردشده؛ می‌توانید عکس جایگزین بارگذاری کنید' : 'تأییدشده'}</strong>{photo.approvalStatus === 'rejected' && photo.rejectReason ? <p className="rz-reject-reason">دلیل: {photoReasonLabel(photo.rejectReason)}{photo.rejectNote ? ` — ${photo.rejectNote}` : ''}</p> : null}</div></div>)}</div>
       </section>
       {notice && <div className="alert alert--info" role="status">{notice}</div>}
     </div>

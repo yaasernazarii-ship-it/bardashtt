@@ -4,6 +4,17 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import { uploadFile } from '@/lib/uploadClient';
 import { parseFieldOptions } from '@/lib/resumeFields';
+import { PHOTO_REJECT_REASONS, PORTFOLIO_REJECT_REASONS } from '@/lib/resumeRejectReasons';
+
+// دلیل شکست پیامک به زبان مدیر.
+function smsReasonText(reason) {
+  const r = String(reason || '');
+  if (r === 'disabled') return 'ارسال پیامک رد در پنل خاموش است';
+  if (r === 'not_configured') return 'خط پیامک پیکربندی نشده';
+  if (r === 'invalid_phone') return 'شمارهٔ هنرجو معتبر نیست';
+  if (r.includes('network')) return 'ارتباط با سرویس پیامک برقرار نشد';
+  return r ? 'سرویس پیامک ارسال را نپذیرفت' : 'نامشخص';
+}
 
 const LOOKS = { male: [['beard', 'با ریش'], ['cleanShaven', 'بی‌ریش']], female: [['makeup', 'با میکاپ'], ['noMakeup', 'بدون میکاپ']] };
 const POSES = [['front', 'تمام‌رخ'], ['profile', 'نیم‌رخ'], ['threeQuarter', 'سه‌رخ']];
@@ -55,6 +66,8 @@ export default function AdminResumeEditor({ resumeId, fields, onClose, onSaved, 
   const [loading, setLoading] = useState(!!resumeId);
   const [busy, setBusy] = useState(false);
   const [reviewing, setReviewing] = useState('');
+  const [rejectTarget, setRejectTarget] = useState(null); // { kind: 'photo'|'portfolio', id, reason, note }
+  const [reviewNotice, setReviewNotice] = useState('');
   const [uploading, setUploading] = useState('');
   const [error, setError] = useState('');
   const photoInput = useRef(null);
@@ -109,34 +122,54 @@ export default function AdminResumeEditor({ resumeId, fields, onClose, onSaved, 
     setUploading('');
   }
 
-  async function reviewPhoto(photo, approvalStatus) {
+  async function reviewPhoto(photo, approvalStatus, reject = null) {
     setReviewing(photo.id);
     setError('');
     try {
       const response = await fetch(`/api/admin/resumes/${resumeId}/photos/${photo.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ approvalStatus }),
+        body: JSON.stringify({
+          approvalStatus,
+          ...(approvalStatus === 'rejected' && reject ? { reason: reject.reason, note: reject.note } : {}),
+        }),
       });
       const data = await response.json();
       if (!data.ok) setError(data.error || 'بررسی عکس انجام نشد.');
-      else setPhotos((previous) => previous.map((item) => item.id === photo.id ? { ...item, approvalStatus } : item));
+      else {
+        setPhotos((previous) => previous.map((item) => item.id === photo.id
+          ? { ...item, approvalStatus, rejectReason: approvalStatus === 'rejected' ? reject?.reason : null, rejectNote: approvalStatus === 'rejected' ? reject?.note : null }
+          : item));
+        setRejectTarget(null);
+        if (data.sms && approvalStatus === 'rejected') {
+          setReviewNotice(data.sms.sent ? 'عکس رد شد و پیامک دلیل برای هنرجو ارسال شد.' : `عکس رد شد، ولی پیامک نرفت (${smsReasonText(data.sms.reason)}).`);
+        }
+      }
     } catch { setError('ارتباط با سرور برقرار نشد.'); }
     setReviewing('');
   }
 
-  async function reviewPortfolio(item, status) {
+  async function reviewPortfolio(item, status, reject = null) {
     setReviewing(item.id);
     setError('');
     const aparatUrl = item.aparatUrl || '';
     try {
       const response = await fetch(`/api/admin/resumes/${resumeId}/portfolio/${item.id}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, aparatUrl, title: item.title, description: item.description }),
+        body: JSON.stringify({
+          status, aparatUrl, title: item.title, description: item.description,
+          ...(status === 'rejected' && reject ? { reason: reject.reason, note: reject.note } : {}),
+        }),
       });
       const data = await response.json();
       if (!data.ok) setError(data.error || 'بررسی نمونه‌کار انجام نشد.');
-      else setPortfolioItems((previous) => previous.map((current) => current.id === item.id ? data.item : current));
+      else {
+        setPortfolioItems((previous) => previous.map((current) => current.id === item.id ? data.item : current));
+        setRejectTarget(null);
+        if (data.sms && status === 'rejected') {
+          setReviewNotice(data.sms.sent ? 'اتود رد شد و پیامک دلیل برای هنرجو ارسال شد.' : `اتود رد شد، ولی پیامک نرفت (${smsReasonText(data.sms.reason)}).`);
+        }
+      }
     } catch { setError('ارتباط با سرور برقرار نشد.'); }
     setReviewing('');
   }
@@ -350,7 +383,7 @@ export default function AdminResumeEditor({ resumeId, fields, onClose, onSaved, 
                     </span>
                     {canReview && p.approvalStatus === 'pending' && <>
                       <button type="button" className="btn btn--sm btn--dark" disabled={!!reviewing || busy} onClick={() => reviewPhoto(p, 'approved')}>تأیید عکس</button>
-                      <button type="button" className="btn btn--sm btn--danger" disabled={!!reviewing || busy} onClick={() => reviewPhoto(p, 'rejected')}>رد عکس</button>
+                      <button type="button" className="btn btn--sm btn--danger" disabled={!!reviewing || busy} onClick={() => setRejectTarget({ kind: 'photo', id: p.id, reason: '', note: '' })}>رد عکس</button>
                     </>}
                   </div>}
                   {linkedPhoto && <div className="rz-actions">
@@ -379,7 +412,7 @@ export default function AdminResumeEditor({ resumeId, fields, onClose, onSaved, 
           <input className="form-input" placeholder="عنوان نمونه‌کار" value={item.title || ''} onChange={(event) => setPortfolioItems((previous) => previous.map((current) => current.id === item.id ? { ...current, title: event.target.value } : current))} />
           <textarea className="form-input" rows={2} placeholder="توضیح نمونه‌کار" value={item.description || ''} onChange={(event) => setPortfolioItems((previous) => previous.map((current) => current.id === item.id ? { ...current, description: event.target.value } : current))} />
           {item.type === 'video' && <input className="form-input" dir="ltr" placeholder="https://www.aparat.com/v/..." value={item.aparatUrl || ''} onChange={(event) => setPortfolioItems((previous) => previous.map((current) => current.id === item.id ? { ...current, aparatUrl: event.target.value } : current))} />}
-          <div className="rz-photo__actions"><button type="button" className="btn btn--sm btn--outline" disabled={!!reviewing} onClick={() => savePortfolioDetails(item)}>ذخیرهٔ اطلاعات</button>{item.status === 'pending' && <><button type="button" className="btn btn--sm btn--dark" disabled={!!reviewing} onClick={() => reviewPortfolio(item, 'approved')}>تأیید انتشار</button><button type="button" className="btn btn--sm btn--danger" disabled={!!reviewing} onClick={() => reviewPortfolio(item, 'rejected')}>رد</button></>}</div>
+          <div className="rz-photo__actions"><button type="button" className="btn btn--sm btn--outline" disabled={!!reviewing} onClick={() => savePortfolioDetails(item)}>ذخیرهٔ اطلاعات</button>{item.status === 'pending' && <><button type="button" className="btn btn--sm btn--dark" disabled={!!reviewing} onClick={() => reviewPortfolio(item, 'approved')}>تأیید انتشار</button><button type="button" className="btn btn--sm btn--danger" disabled={!!reviewing} onClick={() => setRejectTarget({ kind: 'portfolio', id: item.id, reason: '', note: '' })}>رد</button></>}</div>
         </div>)}</div>
       </section>}
 
@@ -463,6 +496,70 @@ export default function AdminResumeEditor({ resumeId, fields, onClose, onSaved, 
           <button type="submit" className="btn btn--dark" disabled={busy}>{busy ? 'در حال ذخیره…' : 'ذخیره رزومه'}</button>
         </div>
       </section>
+
+      {reviewNotice ? (
+        <div className="alert alert--info" role="status" style={{ marginTop: 14 }}>{reviewNotice}</div>
+      ) : null}
+
+      {/* کادر دلیل رد: هنگام رد یک عکس یا اتود باز می‌شود تا دلیل مشخص شود و
+          همان دلیل برای هنرجو پیامک شود. هر مورد جدا بررسی می‌شود. */}
+      {rejectTarget ? (
+        <div className="rz-reject-modal" role="dialog" aria-modal="true" aria-labelledby="rz-reject-title">
+          <div className="rz-reject-modal__panel">
+            <h3 id="rz-reject-title" className="rz-reject-modal__title">
+              دلیل رد {rejectTarget.kind === 'photo' ? 'عکس' : 'اتود'}
+            </h3>
+            <p className="rz-reject-modal__hint">این دلیل برای هنرجو پیامک می‌شود و در صفحهٔ او نمایش داده می‌شود.</p>
+
+            <label className="form-group">
+              <span className="form-label">دلیل *</span>
+              <select
+                className="form-input"
+                value={rejectTarget.reason}
+                onChange={(e) => setRejectTarget((prev) => ({ ...prev, reason: e.target.value }))}
+              >
+                <option value="">انتخاب کنید…</option>
+                {(rejectTarget.kind === 'photo' ? PHOTO_REJECT_REASONS : PORTFOLIO_REJECT_REASONS).map((r) => (
+                  <option key={r.value} value={r.value}>{r.label}</option>
+                ))}
+              </select>
+            </label>
+
+            <label className="form-group">
+              <span className="form-label">توضیح تکمیلی (اختیاری)</span>
+              <textarea
+                className="form-input"
+                rows={3}
+                maxLength={300}
+                value={rejectTarget.note}
+                onChange={(e) => setRejectTarget((prev) => ({ ...prev, note: e.target.value }))}
+                placeholder="مثلاً: نور از سمت چپ سایه انداخته است؛ لطفاً با نور یکدست دوباره بفرستید."
+              />
+            </label>
+
+            <div className="rz-reject-modal__actions">
+              <button type="button" className="btn btn--outline" onClick={() => setRejectTarget(null)}>انصراف</button>
+              <button
+                type="button"
+                className="btn btn--danger"
+                disabled={!rejectTarget.reason || !!reviewing}
+                onClick={() => {
+                  const reject = { reason: rejectTarget.reason, note: rejectTarget.note };
+                  if (rejectTarget.kind === 'photo') {
+                    const photo = photos.find((p) => p.id === rejectTarget.id);
+                    if (photo) reviewPhoto(photo, 'rejected', reject);
+                  } else {
+                    const item = portfolioItems.find((p) => p.id === rejectTarget.id);
+                    if (item) reviewPortfolio(item, 'rejected', reject);
+                  }
+                }}
+              >
+                {reviewing ? 'در حال ثبت…' : 'تأیید رد و ارسال پیامک'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </form>
   );
 }

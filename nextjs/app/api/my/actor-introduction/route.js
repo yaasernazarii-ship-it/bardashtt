@@ -14,10 +14,34 @@ export async function GET() {
   const user = await getSessionUser();
   if (!user || user.role !== 'student') return Response.json({ ok: false, error: 'این بخش فقط برای هنرجویان است.' }, { status: 403 });
   const [resume, fields] = await Promise.all([
-    prisma.actorResume.findUnique({ where: { userId: user.id }, include: { photos: { orderBy: { createdAt: 'asc' } } } }),
+    prisma.actorResume.findUnique({
+      where: { userId: user.id },
+      include: {
+        photos: { orderBy: { createdAt: 'asc' } },
+        // تعداد اتودهای تأییدشده برای «حداقل دو اتود» لازم است؛ فقط شمارش، نه محتوا.
+        _count: { select: { portfolioItems: true } },
+      },
+    }),
     prisma.resumeFieldDef.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }),
   ]);
-  return Response.json({ ok: true, resume, fields, profilePhotoUrl: user.photoUrl });
+
+  let approvedPortfolio = 0;
+  if (resume) {
+    approvedPortfolio = await prisma.actorPortfolioItem.count({
+      where: { resumeId: resume.id, status: 'approved', type: { in: ['image', 'video'] } },
+    });
+  }
+
+  return Response.json({
+    ok: true,
+    resume,
+    fields,
+    profilePhotoUrl: user.photoUrl,
+    // آمادگی ساخت اولیه: دو اتود تأییدشده لازم است. این فقط برای نمایش وضعیت
+    // است؛ انتشار همچنان فقط از پنل مدیریت انجام می‌شود.
+    approvedPortfolio,
+    portfolioReady: approvedPortfolio >= 2,
+  });
 }
 
 export async function PUT(request) {
