@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import PageLayout from '@/components/PageLayout';
+import HashJump from '@/components/HashJump';
 import PageSlider from '@/components/PageSlider';
 import Icon from '@/components/Icon';
 import { loadContent, splitLines } from '@/lib/siteContent';
@@ -36,6 +37,9 @@ export default async function AboutPage() {
   });
   return (
     <PageLayout>
+      {/* لینک‌های بیرونی با «#» به بخش‌های همین صفحه می‌آیند؛ این کامپوننت
+          مطمئن می‌شود پس از رسیدن محتوا، صفحه روی همان بخش بایستد. */}
+      <HashJump />
       <style>{`
         #about-slider { position:relative;background:var(--bg); }
         #about-slider .pslider { height:clamp(240px,24vw,380px);aspect-ratio:auto;max-height:none;border-radius:0 0 50% 50% / 0 0 16% 16%; }
