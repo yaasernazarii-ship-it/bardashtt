@@ -2,6 +2,7 @@ import { cache } from 'react';
 import { createHash, randomBytes } from 'crypto';
 import { cookies, headers } from 'next/headers';
 import { prisma } from './prisma';
+import { withTimeout } from './withTimeout';
 
 export const SESSION_COOKIE = 'bsid';
 export const SESSION_TTL_DAYS = 60;
@@ -86,10 +87,15 @@ export const getSessionUser = cache(async function getSessionUser() {
   if (!token) return null;
 
   const tokenHash = hashSessionToken(token);
-  const session = await prisma.session.findUnique({
-    where: { tokenHash },
-    include: { user: true },
-  });
+  // اگر دیتابیس لحظه‌ای کند یا قطع باشد، خطای این کوئری همهٔ چیدمان‌ها را که
+  // این تابع را صدا می‌زنند می‌انداخت و صفحه با خطای سراسری باز نمی‌شد.
+  // در این حالت درخواست «مهمان» ادامه می‌یابد: صفحه‌های عمومی مثل قبل باز
+  // می‌شوند و پنل به ورود هدایت می‌کند — امن‌تر از باز ماندن با نقش قدیمی.
+  const session = await withTimeout(
+    () => prisma.session.findUnique({ where: { tokenHash }, include: { user: true } }),
+    3000,
+    null,
+  );
   if (!session || session.expiresAt < new Date()) return null;
   // حساب غیرفعال‌شده توسط مدیر نباید دسترسی داشته باشد.
   if (session.user && session.user.active === false) return null;

@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { canAccessPath, isScopedStaff } from '@/lib/staffPermissions';
 import { visitInfo, recordSiteVisit } from '@/lib/siteAnalytics';
+import { withTimeout } from '@/lib/withTimeout';
 
 const SESSION_COOKIE = 'bsid';
 const TTL_MS = 60 * 24 * 60 * 60 * 1000;
@@ -29,26 +30,22 @@ export async function proxy(req, event) {
     // این کوئری روی هر درخواست سایت اجرا می‌شود. اگر یک لحظه دیتابیس کند یا
     // در دسترس نباشد، خطای آن نباید کل سایت را برای همه بیندازد؛ در این حالت
     // فقط این درخواست «مهمان» فرض می‌شود و صفحه‌های عمومی مثل قبل باز می‌شوند.
-    let session = null;
-    try {
-      session = await Promise.race([
-        prisma.session.findUnique({
-          where: { tokenHash },
-          select: {
-            expiresAt: true,
-            user: {
-              select: {
-                id: true, role: true, active: true, displayName: true, username: true, phone: true,
-                staffAccessEnabled: true, staffPermissions: true,
-              },
+    const session = await withTimeout(
+      () => prisma.session.findUnique({
+        where: { tokenHash },
+        select: {
+          expiresAt: true,
+          user: {
+            select: {
+              id: true, role: true, active: true, displayName: true, username: true, phone: true,
+              staffAccessEnabled: true, staffPermissions: true,
             },
           },
-        }),
-        new Promise((resolve) => setTimeout(() => resolve(null), SESSION_LOOKUP_TIMEOUT_MS)),
-      ]);
-    } catch {
-      session = null;
-    }
+        },
+      }),
+      SESSION_LOOKUP_TIMEOUT_MS,
+      null,
+    );
     const user = session?.expiresAt > new Date() ? session.user : null;
     sessionUser = user;
     if (isScopedStaff(user) && !canAccessPath(user, req.nextUrl.pathname)) {
