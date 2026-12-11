@@ -150,7 +150,7 @@ export default function AdminLearningVideos() {
       <div className="lv-admin__head">
         <h2>ویدئوهای آموزشی کوتاه</h2>
         <p>
-          ویدئوهای افقی کوتاه برای صفحهٔ «دوره‌های غیرحضوری». <strong>عنوان</strong> در سایت دیده می‌شود؛
+          ویدئوهای کوتاه عمودی (مثل ریلز) برای صفحهٔ «دوره‌های غیرحضوری». <strong>عنوان</strong> در سایت دیده می‌شود؛
           <strong> کپشن فقط به کانال‌ها می‌رود</strong> و هیچ‌جای سایت نمایش داده نمی‌شود.
         </p>
         <p className="lv-admin__channels">
@@ -177,7 +177,7 @@ export default function AdminLearningVideos() {
           <span className="form-label">فایل ویدئو (MP4 / WebM / MOV — حداکثر ۳۰ مگابایت) *</span>
           <input ref={fileRef} className="form-input" type="file" accept="video/mp4,video/webm,video/quicktime"
             disabled={busy} onChange={(e) => setFile(e.target.files?.[0] || null)} />
-          <span className="lv-hint">ویدئوی افقی کوتاه؛ نسبت ۱۶:۹ بهترین نمایش را در سایت دارد.</span>
+          <span className="lv-hint">ویدئوی عمودی کوتاه؛ نسبت ۹:۱۶ (مثل ریلز) بهترین نمایش را در سایت دارد.</span>
         </label>
 
         <label className="lv-check">

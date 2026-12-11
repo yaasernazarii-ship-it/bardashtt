@@ -4210,18 +4210,18 @@ div.admin-stat { cursor: default; }
 .lv-row { margin: 34px 0 8px; }
 .lv-row__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .lv-row__track {
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(260px, 340px);
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(170px, 230px);
   gap: 16px; overflow-x: auto; padding-bottom: 10px;
   scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
 }
 .lv-row__track::-webkit-scrollbar { height: 6px; }
 .lv-row__track::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
 .lv-card { margin: 0; scroll-snap-align: start; }
-/* قالب ثابت ۱۶:۹ و پر شدن کامل کادر با خودِ تصویر ویدئو.
-   با «contain» ویدئوی غیرِ ۱۶:۹ حاشیهٔ مشکی می‌گرفت؛ با «cover» کادر کامل
+/* قالب ثابت ۹:۱۶ (عمودی، مثل ریلز) و پر شدن کامل کادر با خودِ تصویر ویدئو.
+   با «contain» ویدئوی غیرِ هم‌نسبت حاشیهٔ مشکی می‌گرفت؛ با «cover» کادر کامل
    پر می‌شود و بخش‌های اضافه از لبه بریده می‌شوند. */
 .lv-card__frame {
-  position: relative; aspect-ratio: 16 / 9; overflow: hidden;
+  position: relative; aspect-ratio: 9 / 16; overflow: hidden;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
 }
@@ -4254,11 +4254,11 @@ div.admin-stat { cursor: default; }
 
 .lv-list { display: grid; gap: 14px; }
 .lv-item {
-  display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px;
+  display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px;
   padding: 14px; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-lg);
 }
 .lv-item__player {
-  width: 100%; aspect-ratio: 16 / 9; background: var(--surface);
+  width: 100%; aspect-ratio: 9 / 16; background: var(--surface);
   border-radius: var(--radius-sm); object-fit: cover; object-position: center;
 }
 .lv-item__body { display: grid; align-content: start; gap: 10px; min-width: 0; }
@@ -4270,5 +4270,5 @@ div.admin-stat { cursor: default; }
 
 @media (max-width: 760px) {
   .lv-item { grid-template-columns: 1fr; }
-  .lv-row__track { grid-auto-columns: minmax(240px, 82vw); }
+  .lv-row__track { grid-auto-columns: minmax(150px, 52vw); }
 }

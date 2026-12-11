@@ -18,7 +18,7 @@ export default async function AdminLearningVideosPage() {
         <div className="dash-head" style={{ display: 'block', marginBottom: 22 }}>
           <h1 className="dash-head__title">ویدئوهای آموزشی کوتاه</h1>
           <p className="dash-head__sub">
-            ویدئوهای افقی کوتاه صفحهٔ «دوره‌های غیرحضوری». عنوان در سایت دیده می‌شود و کپشن فقط همراه انتشار در کانال‌ها می‌رود.
+            ویدئوهای کوتاه عمودی صفحهٔ «دوره‌های غیرحضوری» (نسبت ۹:۱۶، مثل ریلز). عنوان در سایت دیده می‌شود و کپشن فقط همراه انتشار در کانال‌ها می‌رود.
           </p>
         </div>
         <AdminLearningVideos />
