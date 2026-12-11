@@ -2,6 +2,10 @@ import { loadContent, splitLines } from './siteContent';
 import { embedOne, chat, cosineSim, isAiConfigured } from './ai';
 import { prisma } from './prisma';
 import { siteIndex, searchSite, bestPassages, tokens } from './siteIndex';
+import {
+  analyzeIntent, composeReply, composeGreeting, composeThanks,
+  composeComplaint, composeFallback, absoluteUrl,
+} from './supportTone';
 
 // پاسخ‌گوی خودکار پشتیبانی — «پاسخ‌گو ۲۴ ساعته».
 //
@@ -17,7 +21,9 @@ import { siteIndex, searchSite, bestPassages, tokens } from './siteIndex';
 // ۴) هیچ چیز پیدا نشد → صادقانه، بدون ساختن اطلاعات.
 
 const SUPPORT_PROMPT = `تو پاسخ‌گوی پشتیبانی «خانواده برداشت» هستی؛ یک آموزشگاه بازیگری سینما.
-پاسخ را کوتاه، گرم و دقیق به فارسی بده؛ حداکثر ۳ تا ۴ جمله.
+مثل یک همکار مهربان و باتجربه بنویس که تلفن آموزشگاه را جواب داده — نه مثل یک برگهٔ سایت.
+پاسخ را کوتاه و گرم به فارسی بده؛ حداکثر ۳ تا ۴ جمله. اول به خواستهٔ کاربر واکنش نشان بده، بعد جواب بده، و در پایان یک قدم بعدی روشن پیشنهاد کن (مثلاً ثبت‌نام رایگان).
+از واژه‌هایی مثل «کاربر گرامی» و جمله‌های اداری پرهیز کن. اگر کاربر مردد است، تشویقش کن بدون فشار.
 
 قواعد سخت:
 - فقط بر اساس «بخش‌هایی از سایت» که در ادامه می‌آید پاسخ بده. چیزی از خودت نساز و اطلاعات بیرونی اضافه نکن.
@@ -41,13 +47,6 @@ function isOnlyGreeting(question) {
 }
 
 const BASE = 'https://www.bardashtt.com';
-
-function withLink(answer, url) {
-  if (!url) return answer;
-  const abs = url.startsWith('http') ? url : `${BASE}${url}`;
-  if (answer.includes(abs)) return answer;
-  return `${answer}\n\nبیشتر: ${abs}`;
-}
 
 // جست‌وجوی معنایی در دانش‌نامهٔ مدیر (کتاب و منابع تأییدشده). این هم بخشی از
 // محتوای تأییدشدهٔ مجموعه است و به همان منابع سایت اضافه می‌شود.
@@ -89,12 +88,22 @@ async function knowledgeContext(question, topK = 4) {
 // خروجی: { answer, source, url }
 // source: 'greeting' | 'site' | 'ai' | 'none'
 export async function answerSupportMessage(question, { history = [] } = {}) {
+  const intent = analyzeIntent(question, history);
+
+  // تشکر و نارضایتی اول بررسی می‌شوند: پیام «ممنون» هم احوال‌پرسی است، ولی
+  // پاسخش «سلام، چه چیزی می‌خواهید بدانید؟» نیست.
+  if (intent.key === 'thanks') {
+    const t = composeThanks();
+    return { answer: t.text, source: 'thanks', url: t.path };
+  }
+  if (intent.key === 'complaint') {
+    const c = composeComplaint();
+    return { answer: c.text, source: 'complaint', url: c.path };
+  }
+
   if (isOnlyGreeting(question)) {
-    return {
-      answer: 'سلام و وقت بخیر! هر ساعت از شبانه‌روز همین‌جا در خدمت هستیم. سؤال‌تان را بنویسید؛ دربارهٔ دوره‌ها، ثبت‌نام، هزینه، شعب، گواهی‌نامه یا هر موضوع دیگری که در سایت آمده.',
-      source: 'greeting',
-      url: null,
-    };
+    const g = composeGreeting();
+    return { answer: g.text, source: 'greeting', url: g.path };
   }
 
   // ۱) جست‌وجو در کل محتوای سایت.
@@ -126,7 +135,8 @@ export async function answerSupportMessage(question, { history = [] } = {}) {
         ];
         const answer = (await chat(messages, { temperature: 0.25, maxTokens: 400 })).trim();
         if (answer) {
-          return { answer: withLink(answer, hits[0]?.url || null), source: 'ai', url: hits[0]?.url || null };
+          const composed = composeReply({ core: answer, path: hits[0]?.url, intent, name: '' });
+          return { answer: composed.text, source: 'ai', url: composed.path || hits[0]?.url || null };
         }
       }
     } catch { /* اعتبار یا شبکه؛ به پاسخ متنی سایت برمی‌گردیم */ }
@@ -144,18 +154,25 @@ export async function answerSupportMessage(question, { history = [] } = {}) {
     // پاسخ چت باید کوتاه باشد؛ اگر بند انتخابی بلند شد، در مرز جمله بریده
     // می‌شود. جملهٔ کمکی از مدخل دوم عمداً اضافه نمی‌شود: در تجربهٔ تست،
     // بیشتر اوقات جمله‌ای بی‌ربط به پاسخ می‌چسباند.
-    if (answer.length > 420) {
-      const cut = answer.slice(0, 420);
+    if (answer.length > 380) {
+      const cut = answer.slice(0, 380);
       const lastStop = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('؟'), cut.lastIndexOf('!'));
-      answer = lastStop > 160 ? `${cut.slice(0, lastStop + 1)}` : `${cut.trim()}…`;
+      answer = lastStop > 150 ? `${cut.slice(0, lastStop + 1)}` : `${cut.trim()}…`;
     }
-    return { answer: withLink(answer, top.url), source: 'site', url: top.url };
+
+    // لحن و قدم بعدی. نیت کاربر تعیین می‌کند کدام صفحه پیشنهاد شود؛ اگر
+    // نیت روشن نبود، صفحهٔ همان مدخلی که پاسخ از آن آمده.
+    const composed = composeReply({
+      core: answer,
+      path: top.url,
+      intent: { ...intent, next: intent.next || null },
+      name: '',
+    });
+
+    return { answer: composed.text, source: 'site', url: composed.path || top.url };
   }
 
-  // ۴) هیچ چیز در سایت پیدا نشد: صادقانه، بدون ساختن اطلاعات.
-  return {
-    answer: 'این مورد را در محتوای سایت پیدا نکردم. پیام شما برای همکاران ما ثبت شد و در اولین فرصت پاسخ می‌دهند. اگر عجله دارید می‌توانید با شمارهٔ ۰۲۱-۹۱۰۹۰۹۳۴ تماس بگیرید.',
-    source: 'none',
-    url: '/faq',
-  };
+  // ۴) هیچ چیز در سایت پیدا نشد: صادقانه، با لحن و راه پیگیری.
+  const fb = composeFallback();
+  return { answer: fb.text, source: 'none', url: fb.path };
 }

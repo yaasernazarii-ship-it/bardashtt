@@ -9,6 +9,33 @@ function loadStored() {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch { return null; }
 }
 
+// آدرس‌های داخل پیام را به لینک قابل کلیک تبدیل می‌کند.
+// عمداً بدون dangerouslySetInnerHTML نوشته شده: متن کاربر یا مدیر هرگز به‌عنوان
+// HTML اجرا نمی‌شود. هر تکهٔ متن به‌صورت رشتهٔ ساده رندر می‌شود و فقط بخشی که
+// واقعاً یک نشانی معتبر است در <a> می‌نشیند.
+const URL_RE = /((?:https?:\/\/)?(?:www\.)?bardashtt\.(?:com|ir)(?:\/[^\s،,؛;)]*)?)/g;
+
+function linkify(text) {
+  const value = String(text || '');
+  const parts = [];
+  let last = 0;
+  let match;
+  URL_RE.lastIndex = 0;
+  while ((match = URL_RE.exec(value)) !== null) {
+    if (match.index > last) parts.push(value.slice(last, match.index));
+    const raw = match[1].replace(/[.,؛،]+$/, '');
+    const href = /^https?:\/\//.test(raw) ? raw : `https://${raw}`;
+    parts.push(
+      <a key={`${match.index}-${raw}`} href={href} target="_blank" rel="noopener noreferrer" className="chat-msg__link">
+        {raw.replace(/^https?:\/\/(www\.)?/, '')}
+      </a>,
+    );
+    last = match.index + raw.length;
+  }
+  if (last < value.length) parts.push(value.slice(last));
+  return parts.length ? parts : value;
+}
+
 export default function SupportChat({ isOpen, onClose }) {
   // پنل، نوار سایت (ClientChrome) را ندارد؛ پس خودِ چت باید رویداد باز شدن را
   // بشنود، وگرنه دکمهٔ «پشتیبانی آنلاین» در پنل هیچ کاری نمی‌کرد.
@@ -150,7 +177,7 @@ export default function SupportChat({ isOpen, onClose }) {
             {messages.map((m, i) => (
               <div key={m.id || i} className={`chat-msg chat-msg--${m.role === 'visitor' ? 'user' : m.role === 'bot' ? 'auto' : 'bot'}`}>
                 {m.role === 'bot' ? <span className="chat-msg__tag">پاسخ‌گوی خودکار</span> : null}
-                {m.body}
+                {linkify(m.body)}
               </div>
             ))}
           </div>
