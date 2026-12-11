@@ -1,6 +1,9 @@
 import { prisma } from '@/lib/prisma';
 import { sendMessage, isBaleConfigured } from '@/lib/bale';
 import { isLocked, recordFailure } from '@/lib/rateLimit';
+import { answerSupportMessage } from '@/lib/supportBot';
+import { loadContent } from '@/lib/siteContent';
+import { withTimeout } from '@/lib/withTimeout';
 
 const ADMIN_URL = 'https://www.bardashtt.com/dashboard/admin/support';
 
@@ -50,6 +53,38 @@ export async function POST(request) {
 
     await recordFailure(rateKey, { windowMs: 10 * 60 * 1000 });
 
+    // پاسخ خودکار ۲۴ ساعته: بازدیدکننده منتظر ادمین نمی‌ماند.
+    // اگر هوش مصنوعی کند یا خطا بدهد، پیام کاربر در هر حال برای مدیر ثبت
+    // می‌شود و چت نمی‌شکند؛ فقط پاسخ خودکار نمی‌آید.
+    let autoReply = null;
+    // مدیر می‌تواند پاسخ خودکار را از پنل خاموش کند؛ پیام کاربر در هر حال ثبت می‌شود.
+    let botOn = true;
+    try {
+      const t = await loadContent();
+      botOn = String(t('nav.support.bot') || '').trim() !== 'خاموش';
+    } catch { botOn = true; }
+
+    if (botOn) try {
+      const recent = await prisma.supportMessage.findMany({
+        where: { conversationId: conversation.id },
+        orderBy: { createdAt: 'desc' },
+        take: 6,
+        select: { role: true, body: true },
+      });
+      const history = recent.reverse();
+      const result = await withTimeout(
+        () => answerSupportMessage(message, { history }),
+        20000,
+        null,
+      );
+      if (result?.answer) {
+        const saved = await prisma.supportMessage.create({
+          data: { conversationId: conversation.id, role: 'bot', body: result.answer },
+        });
+        autoReply = serializeMessage(saved);
+      }
+    } catch { /* پاسخ خودکار اختیاری است؛ پیام کاربر از دست نمی‌رود */ }
+
     if (isBaleConfigured()) {
       const ping = [
         '💬 پیام جدید در چت آنلاین سایت',
@@ -61,7 +96,7 @@ export async function POST(request) {
       sendMessage(ping).catch(() => {});
     }
 
-    return Response.json({ ok: true, conversationId: conversation.id });
+    return Response.json({ ok: true, conversationId: conversation.id, autoReply });
   } catch {
     return Response.json({ ok: false, error: 'درخواست نامعتبر است.' }, { status: 400 });
   }

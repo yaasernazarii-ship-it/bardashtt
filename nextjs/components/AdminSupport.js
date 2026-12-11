@@ -177,7 +177,10 @@ export default function AdminSupport() {
             <div className="admin-support__msgs" ref={msgsRef}>
               {messages.map((m) => (
                 <div key={m.id} className={`admin-support__msg admin-support__msg--${m.role}`}>
-                  <div className="admin-support__bubble">{m.body}</div>
+                  <div className="admin-support__bubble">
+                    {m.role === 'bot' ? <span className="admin-support__msg__tag">پاسخ خودکار</span> : null}
+                    {m.body}
+                  </div>
                   <span className="admin-support__msg-time">{relTime(m.createdAt)}</span>
                 </div>
               ))}

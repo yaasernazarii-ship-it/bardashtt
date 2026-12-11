@@ -109,6 +109,11 @@ export default function SupportChat({ isOpen, onClose }) {
             localStorage.setItem(STORAGE_KEY, JSON.stringify({ conversationId: data.conversationId, name: userName, phone: userPhone }));
           } catch { /* ignore */ }
         }
+        // پاسخ خودکار همان لحظه نمایش داده می‌شود؛ polling بعدی آن را تکراری نمی‌آورد.
+        if (data.autoReply?.id) {
+          setMessages((prev) => prev.some((m) => m.id === data.autoReply.id) ? prev : [...prev, data.autoReply]);
+          lastAtRef.current = data.autoReply.createdAt;
+        }
       }
     } catch { /* silent */ }
     setSending(false);
@@ -119,8 +124,8 @@ export default function SupportChat({ isOpen, onClose }) {
       <div className="support-chat-head">
         <div className="av"><Icon name="clapperboard" size={20} /></div>
         <div>
-          <h4>پشتیبانی خانواده برداشت</h4>
-          <p>● آنلاین</p>
+          <h4>پاسخ‌گوی ۲۴ ساعته</h4>
+          <p>● پاسخ‌گویی خودکار، شبانه‌روز</p>
         </div>
         <button className="close-btn" onClick={close} aria-label="بستن"><Icon name="close" size={20} /></button>
       </div>
@@ -129,7 +134,7 @@ export default function SupportChat({ isOpen, onClose }) {
         <>
           <div className="support-chat-msgs" style={{ minHeight: 80 }}>
             <div className="chat-msg chat-msg--bot">سلام! لطفاً اسم و شماره موبایلتون رو بنویسید.</div>
-            <div className="chat-msg chat-msg--bot">ساعت پاسخ‌گویی پشتیبانی هر روز از ۹ صبح تا ۹ شب است. خارج از این ساعت هم پیامتون رو بذارید، در اولین فرصت پاسخ می‌دیم.</div>
+            <div className="chat-msg chat-msg--bot">هر ساعت از شبانه‌روز که پیام بدهید، همین‌جا پاسخ می‌گیرید. پیام‌تان برای همکاران ما هم ثبت می‌شود تا اگر نیاز به بررسی بیشتری داشت، خودشان پاسخ بدهند.</div>
           </div>
           <div className="support-name-form">
             <input ref={nameRef} type="text" placeholder="نام شما" value={userName} onChange={e => setUserName(e.target.value)}
@@ -143,7 +148,10 @@ export default function SupportChat({ isOpen, onClose }) {
         <>
           <div className="support-chat-msgs" ref={msgsRef}>
             {messages.map((m, i) => (
-              <div key={m.id || i} className={`chat-msg chat-msg--${m.role === 'visitor' ? 'user' : 'bot'}`}>{m.body}</div>
+              <div key={m.id || i} className={`chat-msg chat-msg--${m.role === 'visitor' ? 'user' : m.role === 'bot' ? 'auto' : 'bot'}`}>
+                {m.role === 'bot' ? <span className="chat-msg__tag">پاسخ‌گوی خودکار</span> : null}
+                {m.body}
+              </div>
             ))}
           </div>
           <div className="support-chat-foot">
@@ -152,7 +160,7 @@ export default function SupportChat({ isOpen, onClose }) {
               onKeyDown={e => e.key === 'Enter' && sendMsg()} />
             <button onClick={sendMsg} disabled={sending} aria-label="ارسال"><Icon name="arrowUp" size={20} /></button>
           </div>
-          <div className="support-phone-note">پاسخ پشتیبانی همین‌جا به‌صورت زنده نمایش داده می‌شود</div>
+          <div className="support-phone-note">پاسخ خودکار فوری است؛ پاسخ همکاران هم همین‌جا نمایش داده می‌شود</div>
         </>
       )}
     </div>
