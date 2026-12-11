@@ -4217,12 +4217,20 @@ div.admin-stat { cursor: default; }
 .lv-row__track::-webkit-scrollbar { height: 6px; }
 .lv-row__track::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
 .lv-card { margin: 0; scroll-snap-align: start; }
+/* قالب ثابت ۱۶:۹ و پر شدن کامل کادر با خودِ تصویر ویدئو.
+   با «contain» ویدئوی غیرِ ۱۶:۹ حاشیهٔ مشکی می‌گرفت؛ با «cover» کادر کامل
+   پر می‌شود و بخش‌های اضافه از لبه بریده می‌شوند. */
 .lv-card__frame {
   position: relative; aspect-ratio: 16 / 9; overflow: hidden;
-  background: #0b1416; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
 }
-.lv-card__video { width: 100%; height: 100%; display: block; object-fit: contain; background: #0b1416; }
+.lv-card__video {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; display: block;
+  object-fit: cover; object-position: center;
+  background: var(--surface);
+}
 .lv-card__title {
   margin-top: 9px; font-size: .86rem; font-weight: 800; line-height: 1.7; color: var(--dark);
 }
@@ -4250,8 +4258,8 @@ div.admin-stat { cursor: default; }
   padding: 14px; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-lg);
 }
 .lv-item__player {
-  width: 100%; aspect-ratio: 16 / 9; background: #0b1416;
-  border-radius: var(--radius-sm); object-fit: contain;
+  width: 100%; aspect-ratio: 16 / 9; background: var(--surface);
+  border-radius: var(--radius-sm); object-fit: cover; object-position: center;
 }
 .lv-item__body { display: grid; align-content: start; gap: 10px; min-width: 0; }
 .lv-item__top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
