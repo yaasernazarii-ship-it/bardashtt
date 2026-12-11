@@ -57,6 +57,23 @@ export async function sendToChannel(text) {
 
 // ارسال عکس با متن به کانال: خبر همان‌طور که در سایت دیده می‌شود، با کاور.
 // فایل به‌صورت multipart آپلود می‌شود تا به درسترس‌بودن نشانی از سمت بله وابسته نباشد.
+// ارسال ویدئو با متن به کانال. متن همان کپشن است و همراه خودِ فایل می‌رود تا
+// در کانال زیر ویدئو دیده شود. فایل با multipart آپلود می‌شود، نه با نشانی،
+// چون نشانی محلی سرور از بیرون برای بله قابل دریافت نیست.
+export async function sendVideoToChannel(buffer, filename, caption, contentType = 'video/mp4') {
+  const token = process.env.BALE_BOT_TOKEN;
+  const chatId = channelId();
+  if (!token || !chatId) return { ok: false, error: 'BALE channel not configured' };
+  const form = new FormData();
+  form.append('chat_id', String(chatId));
+  if (caption) form.append('caption', caption);
+  form.append('supports_streaming', 'true');
+  form.append('video', new Blob([buffer], { type: contentType }), filename);
+  const res = await fetch(`${API_BASE}/bot${token}/sendVideo`, { method: 'POST', body: form, signal: AbortSignal.timeout(120000) });
+  const data = await res.json().catch(() => ({ ok: false }));
+  return { ok: !!data.ok, raw: data, error: data.ok ? undefined : (data.description || `HTTP ${res.status}`) };
+}
+
 export async function sendPhotoToChannel(buffer, filename, caption, contentType = 'image/jpeg') {
   const token = process.env.BALE_BOT_TOKEN;
   const chatId = channelId();

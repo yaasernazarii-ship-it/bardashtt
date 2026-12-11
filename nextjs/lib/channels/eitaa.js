@@ -65,6 +65,31 @@ export async function sendEitaaMessage(text) {
   return viaApp('sendMessage', { token, chat_id: chatId, text });
 }
 
+// ارسال ویدئو با متن به کانال ایتا. همان مسیر sendFile که برای عکس استفاده
+// می‌شود؛ ایتا نوع رسانه را از پسوند فایل تشخیص می‌دهد و متن را caption می‌گذارد.
+export async function sendEitaaVideo(text, video) {
+  const { token, chatId, ok } = eitaaConfig();
+  if (!ok) return { ok: false, error: 'EITAA not configured' };
+
+  const form = new FormData();
+  form.append('chat_id', String(chatId));
+  if (text) form.append('caption', text);
+  form.append('file', new Blob([video.buffer], { type: video.contentType }), video.filename);
+  const panel = result(await post(`${BASE}/${token}/sendFile`, form, {}));
+
+  let out = panel;
+  if (!panel.ok && invalidToken(panel)) {
+    out = await viaApp('sendVideo', { token, chat_id: chatId, caption: text }, video);
+  }
+
+  // اگر ارسال ویدئو ممکن نبود، متن می‌رود تا پیام از دست نرود.
+  if (!out.ok) {
+    const fallback = await sendEitaaMessage(text);
+    return { ...fallback, videoSkipped: true, videoError: out.error };
+  }
+  return out;
+}
+
 export async function sendEitaaPhoto(text, image) {
   const { token, chatId, ok } = eitaaConfig();
   if (!ok) return { ok: false, error: 'EITAA not configured' };

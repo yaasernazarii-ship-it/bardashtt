@@ -39,6 +39,37 @@ export async function sendRubikaMessage(text) {
   return result(res);
 }
 
+// ارسال ویدئو با متن به کانال روبیکا. مثل عکس، اول نشانی آپلود گرفته
+// می‌شود و شناسهٔ فایل با sendFile به کانال می‌رود؛ فقط نوع درخواست Video است.
+export async function sendRubikaVideo(text, video) {
+  const { token, chatId, ok } = rubikaConfig();
+  if (!ok) return { ok: false, error: 'RUBIKA not configured' };
+
+  const ticket = await request(`${API_BASE}/${token}/requestSendFile`, JSON.stringify({ type: 'Video' }));
+  const uploadUrl = ticket.data?.data?.upload_url || ticket.data?.upload_url;
+  if (!uploadUrl) {
+    const fallback = await sendRubikaMessage(text);
+    return { ...fallback, videoSkipped: true };
+  }
+
+  let fileId = null;
+  try {
+    const form = new FormData();
+    form.append('file', new Blob([video.buffer], { type: video.contentType }), video.filename);
+    const up = await fetch(uploadUrl, { method: 'POST', body: form, signal: AbortSignal.timeout(120000) });
+    const data = await up.json().catch(() => ({}));
+    fileId = data?.data?.file_id || data?.file_id;
+  } catch { /* پایین‌تر به ارسال متنی برمی‌گردیم */ }
+
+  if (!fileId) {
+    const fallback = await sendRubikaMessage(text);
+    return { ...fallback, videoSkipped: true };
+  }
+
+  const res = await request(`${API_BASE}/${token}/sendFile`, JSON.stringify({ chat_id: chatId, file_id: fileId, text }));
+  return result(res);
+}
+
 export async function sendRubikaPhoto(text, image) {
   const { token, chatId, ok } = rubikaConfig();
   if (!ok) return { ok: false, error: 'RUBIKA not configured' };

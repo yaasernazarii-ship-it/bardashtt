@@ -248,6 +248,7 @@ export const CONTENT_GROUPS = [
       { key: 'online.lessons', label: 'کارت‌های تمرین (هر خط: عنوان | توضیح)', type: 'list', default: 'تمرین بیان | تمرین‌های روزانه برای وضوح صدا، ریتم و کنترل نفس\nتمرین بدن | آمادگی بدنی، حضور صحنه و هماهنگی حرکت\nتحلیل متن | خواندن درست دیالوگ، شناخت کنش و ساخت شخصیت\nتمرین مقابل دوربین | آشنایی با قاب، نگاه، سکوت و بازی مینیمال' },
       { key: 'online.courses.heading', label: 'عنوان بخش دوره‌های آنلاین', type: 'text', default: 'دوره‌های آنلاین' },
       { key: 'online.videos.heading', label: 'عنوان بخش ویدیوها', type: 'text', default: 'ویدیوهای دورهٔ آنلاین' },
+      { key: 'online.shorts.heading', label: 'عنوان بخش ویدیوهای کوتاه آپلودی', type: 'text', default: 'ویدیوهای آموزشی کوتاه' },
       { key: 'online.slides', label: 'اسلایدشوی بالای صفحه (افزودن/حذف/جابه‌جایی عکس؛ خالی = بدون اسلایدشو)', type: 'images', default: '' },
     ],
   },

@@ -1,6 +1,9 @@
 import SimplePage from '@/components/SimplePage';
 import SectionPosts from '@/components/SectionPosts';
 import CourseList from '@/components/CourseList';
+import LearningVideos from '@/components/LearningVideos';
+import { prisma } from '@/lib/prisma';
+import { siteUrl } from '@/lib/siteUrl';
 import { loadContent, splitLines } from '@/lib/siteContent';
 import { faqJsonLd, jsonLdScript } from '@/lib/seo';
 import { pageMetadata } from '@/lib/pageMeta';
@@ -31,9 +34,37 @@ export default async function OnlineLearningPage() {
     { q: 'چطور در دورهٔ آنلاین ثبت‌نام کنم؟', a: 'از صفحهٔ ثبت‌نام رایگان درخواست خود را ارسال کنید تا اطلاعات ادامهٔ مسیر برایتان اعلام شود.' },
   ];
   const faqLd = faqJsonLd([{ items: faqItems }]);
+
+  // فهرست ویدئوهای کوتاه: فقط فیلدهای عمومی. کپشن عمداً اینجا هم انتخاب نمی‌شود.
+  const videos = await prisma.learningVideo.findMany({
+    where: { published: true },
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+    select: { id: true, title: true, videoUrl: true, coverUrl: true, width: true, height: true, durationSec: true, createdAt: true },
+  });
+  const site = await siteUrl();
+  const isoDuration = (sec) => (sec ? `PT${Math.floor(sec / 60)}M${sec % 60}S` : null);
+  const videoLd = videos.length ? {
+    '@context': 'https://schema.org',
+    '@graph': videos.map((v) => ({
+      '@type': 'VideoObject',
+      name: v.title,
+      // توضیح از عنوان ساخته می‌شود، نه از کپشن؛ کپشن نباید به سایت برسد.
+      description: `${v.title} — ویدئوی آموزشی کوتاه خانواده برداشت در دوره‌های غیرحضوری بازیگری.`,
+      thumbnailUrl: v.coverUrl ? (v.coverUrl.startsWith('http') ? v.coverUrl : `${site}${v.coverUrl}`) : `${site}/hero-cinema-bg.jpg`,
+      uploadDate: v.createdAt.toISOString(),
+      contentUrl: `${site}${v.videoUrl}`,
+      embedUrl: `${site}/online-learning`,
+      ...(isoDuration(v.durationSec) ? { duration: isoDuration(v.durationSec) } : {}),
+      ...(v.width && v.height ? { width: v.width, height: v.height } : {}),
+      inLanguage: 'fa-IR',
+      publisher: { '@type': 'Organization', name: 'خانواده برداشت', url: site },
+    })),
+  } : null;
+
   return (
     <SimplePage title={t('online.title')} subtitle={t('online.subtitle')} tag={t('online.tag')} slides={splitLines(t('online.slides'))}>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(faqLd)} />
+      {videoLd ? <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(videoLd)} /> : null}
       <section aria-labelledby="online-summary-title" style={{ marginBottom: 24 }}>
         <h2 id="online-summary-title" className="subheading">دورهٔ آنلاین بازیگری چیست؟</h2>
         <p className="body-lg">دورهٔ آنلاین خانواده برداشت برای نوجوانان، جوانان و بزرگسالان طراحی شده است؛ آموزش‌ها غیرحضوری، رایگان و مناسب شروع بدون پیش‌نیاز هستند و هنرجو می‌تواند تمرین‌های بازیگری را از خانه دنبال کند.</p>
@@ -71,6 +102,9 @@ export default async function OnlineLearningPage() {
           </div>
         ))}
       </div>
+
+      {/* ویدئوهای کوتاه آپلودی: عنوان در سایت، کپشن فقط در کانال‌ها. */}
+      <LearningVideos heading={t('online.shorts.heading')} videos={videos} />
 
       <h2 className="subheading" style={{ margin: '32px 0 16px' }}>{t('online.courses.heading')}</h2>
       <CourseList />

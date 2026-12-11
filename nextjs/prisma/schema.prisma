@@ -1259,6 +1259,32 @@ model SmsNotificationQueue {
 // دفتر پیامک‌های ارسالی از پنل مدیریت (ارسال دستی و گروهی).
 // برای پاسخ‌دهی به «آخرین پیامک‌ها چه بود و به چند نفر رفت» نگه داشته می‌شود؛
 // پیامک‌های خودکارِ سیستم در SmsNotificationQueue و لاگ سرور هستند.
+// ویدیوهای آموزشی کوتاه صفحهٔ «دوره‌های غیرحضوری».
+// تفکیک عمدی: «عنوان» در سایت دیده می‌شود، ولی «کپشن» فقط متن همراهِ ارسال به
+// کانال‌های پیام‌رسان است و هیچ مسیر عمومی آن را برنمی‌گرداند.
+model LearningVideo {
+  id          String   @id @default(cuid())
+  title       String
+  videoUrl    String
+  coverUrl    String?
+  width       Int?
+  height      Int?
+  durationSec Int?
+  sortOrder   Int      @default(0)
+  published   Boolean  @default(true)
+  // فقط برای کپشن کانال؛ در هیچ کوئری عمومی انتخاب نمی‌شود.
+  caption     String?
+  baleSentAt   DateTime?
+  eitaaSentAt  DateTime?
+  rubikaSentAt DateTime?
+  channelError Json?
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([published, sortOrder])
+}
+
 model SmsMessage {
   id         String   @id @default(cuid())
   phone      String

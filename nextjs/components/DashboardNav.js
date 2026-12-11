@@ -50,6 +50,7 @@ const MANAGER_GROUPS = [
       { key: 'enrollments', href: '/dashboard/admin/enrollments', icon: 'clipboard', label: 'ثبت‌نام دوره و تست بازیگری' },
       { key: 'classes', href: '/dashboard/admin/classes', icon: 'calendar', label: 'کلاس‌ها و تقویم' },
       { key: 'live-classes', href: '/dashboard/admin/live-classes', icon: 'video', label: 'کلاس‌های آنلاین' },
+      { key: 'learning-videos', href: '/dashboard/admin/learning-videos', icon: 'clapperboard', label: 'ویدئوهای آموزشی کوتاه' },
       { key: 'exam-admin', href: '/dashboard/admin/exam', icon: 'check', label: 'آزمون و بانک سؤال' },
       { key: 'certificates', href: '/dashboard/admin/certificates', icon: 'fileText', label: 'گواهی‌نامه‌ها' },
       { key: 'resumes', href: '/dashboard/admin/resumes', icon: 'user', label: 'ساخت و مدیریت رزومه' },
