@@ -104,10 +104,30 @@ export default async function RootLayout({ children }) {
                   foundingLocation: [{ '@id': `${base}/#tehran-campus` }, { '@id': `${base}/#sari-campus` }],
                   founder: { '@id': `${base}/yaser-nazari#person` },
                   areaServed: 'IR',
+                  // تاریخ تأسیس و زبان، دو فیلد کوچکی هستند که دستیارهای هوش مصنوعی
+                  // مستقیم از آن‌ها در پاسخ استفاده می‌کنند.
+                  foundingDate: '2018',
+                  knowsLanguage: ['fa-IR'],
+                  // فهرست خدمات به شکل کاتالوگ؛ بدون این، مدل فقط می‌داند «آموزشگاه»
+                  // است و نمی‌داند دقیقاً چه چیزی ارائه می‌دهد.
+                  hasOfferCatalog: {
+                    '@type': 'OfferCatalog',
+                    name: 'دوره‌ها و خدمات آموزشی',
+                    itemListElement: [
+                      { '@type': 'Offer', itemOffered: { '@type': 'Course', name: 'دورهٔ حضوری بازیگری سینما', description: 'پنج مرحلهٔ آموزشی حضوری در تهران و ساری؛ بدون شهریه.', url: `${base}/courses` }, price: 0, priceCurrency: 'IRR' },
+                      { '@type': 'Offer', itemOffered: { '@type': 'Course', name: 'دورهٔ غیرحضوری بازیگری', description: 'آموزش آنلاین بازیگری از خانه، بدون پیش‌نیاز.', url: `${base}/online-learning` }, price: 0, priceCurrency: 'IRR' },
+                      { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'مسیر رشد هنرجو', description: 'پیگیری هدف، عادت، تمرین، ارزیابی مهارت و بازخورد مربی برای هر هنرجو.', url: `${base}/growth-path` } },
+                      { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'بانک بازیگران', description: 'رزومهٔ بازیگران برای انتخاب بازیگر توسط فیلم‌سازان.', url: `${base}/actors` } },
+                      { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'صدور و استعلام گواهی‌نامه', description: 'گواهی‌نامهٔ رسمی پایان دوره با امکان استعلام آنلاین.', url: `${base}/verify` } },
+                    ],
+                  },
                   knowsAbout: [
                     'آموزش بازیگری سینما',
                     'دوره‌های بازیگری',
                     'فیلم‌سازی',
+                    'آموزش آنلاین بازیگری',
+                    'بانک بازیگران',
+                    'متد پنج سؤال طلایی',
                   ],
                 },
                 {
