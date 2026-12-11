@@ -4164,3 +4164,42 @@ div.admin-stat { cursor: default; }
   .gp-split { grid-template-columns: 1fr; }
   .gp-grid { gap: 26px; }
 }
+
+/* تصویر داشبورد مسیر رشد */
+.gp-figure-title {
+  margin: 0 0 22px; font-size: clamp(1.2rem, 2.2vw, 1.55rem);
+  font-weight: 850; color: var(--dark);
+}
+.gp-figure { margin: 0; display: grid; justify-items: center; gap: 16px; }
+.gp-figure__img {
+  width: 100%; max-width: 880px; height: auto;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md); background: var(--dark);
+}
+.gp-figure__cap {
+  max-width: 720px; margin: 0; text-align: center;
+  font-size: .82rem; line-height: 1.95; color: var(--muted);
+}
+
+/* خلاصهٔ کوتاه */
+.gp-facts { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.gp-facts li {
+  padding: 16px 20px; background: var(--white);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  border-inline-start: 4px solid var(--gold);
+}
+.gp-facts strong { display: block; margin-bottom: 5px; font-size: .93rem; font-weight: 850; color: var(--dark); }
+.gp-facts span { font-size: .84rem; line-height: 1.95; color: var(--muted); }
+
+/* پرسش‌های متداول */
+.gp-faq { max-width: 860px; border-top: 1px solid var(--border); }
+.gp-faq__item { border-bottom: 1px solid var(--border); }
+.gp-faq__item summary {
+  padding: 18px 0; cursor: pointer; list-style: none;
+  display: flex; align-items: center; gap: 14px;
+  font-size: .92rem; font-weight: 800; color: var(--dark);
+}
+.gp-faq__item summary::-webkit-details-marker { display: none; }
+.gp-faq__item summary::after { content: '+'; margin-inline-start: auto; color: var(--gold); font-size: 1.15rem; font-weight: 800; }
+.gp-faq__item[open] summary::after { content: '−'; }
+.gp-faq__item p { margin: 0 0 18px; font-size: .85rem; line-height: 2.05; color: var(--muted); max-width: 760px; }

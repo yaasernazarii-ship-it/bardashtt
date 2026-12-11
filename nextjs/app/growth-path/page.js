@@ -4,9 +4,10 @@ import Icon from '@/components/Icon';
 import { loadContent, splitLines } from '@/lib/siteContent';
 import { pageMetadata } from '@/lib/pageMeta';
 import { siteUrl } from '@/lib/siteUrl';
+import { faqJsonLd, jsonLdScript } from '@/lib/seo';
 
 // متن این صفحه در پنل («متن‌های سایت» ← «صفحهٔ مسیر رشد هنرجو») قابل ویرایش است.
-// قالب هر فهرست: هر خط یک مورد با شکل «عنوان | توضیح».
+// قالب هر فهرست: هر خط یک مورد با شکل «عنوان | توضیح» یا «سؤال | پاسخ».
 export async function generateMetadata() {
   return pageMetadata('growthPath');
 }
@@ -27,20 +28,59 @@ export default async function GrowthPathPage() {
   const site = await siteUrl();
   const statuses = pairs(t('growthPath.statuses'));
   const dossier = pairs(t('growthPath.dossier'));
+  const facts = pairs(t('growthPath.facts'));
+  const faq = pairs(t('growthPath.faq'));
+
+  const pageUrl = `${site}/growth-path`;
+  const imageSrc = String(t('growthPath.image') || '').trim();
+  const imageUrl = imageSrc ? (imageSrc.startsWith('http') ? imageSrc : `${site}${imageSrc}`) : '';
+  const imageAlt = t('growthPath.imageAlt') || t('growthPath.title');
+  const imageCaption = t('growthPath.imageCaption') || '';
 
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
     name: t('growthPath.title'),
     description: t('growthPath.intro'),
-    url: `${site}/growth-path`,
+    url: pageUrl,
     inLanguage: 'fa-IR',
     isPartOf: { '@type': 'WebSite', name: 'خانواده برداشت', url: site },
+    // تصویر اصلی صفحه، برای سئوی تصویر و نسبت‌دادن درست عکس به همین صفحه.
+    ...(imageUrl ? {
+      primaryImageOfPage: { '@id': `${pageUrl}#dashboard-image` },
+      image: [imageUrl],
+    } : {}),
+    about: {
+      '@type': 'Thing',
+      name: 'مسیر رشد هنرجو در آموزش بازیگری',
+      description: 'سیستم پیگیری هدف، عادت، تمرین، ارزیابی مهارت و بازخورد مربی برای هنرجویان بازیگری.',
+    },
   };
+
+  const imageLd = imageUrl ? {
+    '@context': 'https://schema.org',
+    '@type': 'ImageObject',
+    '@id': `${pageUrl}#dashboard-image`,
+    contentUrl: imageUrl,
+    url: imageUrl,
+    name: 'داشبورد مسیر رشد هنرجو — خانواده برداشت',
+    description: imageAlt,
+    ...(imageCaption ? { caption: imageCaption } : {}),
+    inLanguage: 'fa-IR',
+    representativeOfPage: true,
+    width: 1024,
+    height: 1024,
+    creditText: 'خانواده برداشت',
+    creator: { '@type': 'Organization', name: 'خانواده برداشت', url: site },
+    publisher: { '@type': 'Organization', name: 'خانواده برداشت', url: site },
+    isPartOf: { '@id': pageUrl },
+  } : null;
 
   return (
     <PageLayout>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(jsonLd)} />
+      {imageLd ? <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(imageLd)} /> : null}
+      {faq.length ? <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(faqJsonLd([{ items: faq.map(([q, a]) => ({ q, a })) }]))} /> : null}
 
       <div className="page-header">
         <div className="page-header__inner">
@@ -70,6 +110,27 @@ export default async function GrowthPathPage() {
           </div>
         </div>
       </section>
+
+      {imageSrc ? (
+        <section className="gp-section gp-section--white" aria-labelledby="gp-figure-title">
+          <div className="container">
+            <h2 id="gp-figure-title" className="gp-figure-title">{t('growthPath.imageTitle')}</h2>
+            <figure className="gp-figure">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imageSrc}
+                alt={imageAlt}
+                width="1024"
+                height="1024"
+                loading="lazy"
+                decoding="async"
+                className="gp-figure__img"
+              />
+              {imageCaption ? <figcaption className="gp-figure__cap">{imageCaption}</figcaption> : null}
+            </figure>
+          </div>
+        </section>
+      ) : null}
 
       <section className="gp-section gp-section--white">
         <div className="container">
@@ -105,6 +166,43 @@ export default async function GrowthPathPage() {
           </div>
         </div>
       </section>
+
+      {/* خلاصهٔ کوتاه و فهرست‌وار: هم برای خوانندهٔ شتاب‌زده، هم برای موتورهای هوش
+          مصنوعی که پاسخ را از همین بندها نقل می‌کنند. */}
+      {facts.length ? (
+        <section className="gp-section gp-section--white">
+          <div className="container">
+            <div className="gp-lead">
+              <span className="gp-eyebrow">{t('growthPath.factsEyebrow')}</span>
+              <h2 className="gp-title">{t('growthPath.factsTitle')}</h2>
+            </div>
+            <ul className="gp-facts">
+              {facts.map(([title, text]) => (
+                <li key={title}><strong>{title}</strong>{text ? <span>{text}</span> : null}</li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
+
+      {faq.length ? (
+        <section className="gp-section" style={{ background: 'var(--bg)' }}>
+          <div className="container">
+            <div className="gp-lead">
+              <span className="gp-eyebrow">{t('growthPath.faqEyebrow')}</span>
+              <h2 className="gp-title">{t('growthPath.faqTitle')}</h2>
+            </div>
+            <div className="gp-faq">
+              {faq.map(([q, a]) => (
+                <details className="gp-faq__item" key={q}>
+                  <summary>{q}</summary>
+                  <p>{a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section className="gp-section gp-section--dark">
         <div className="container gp-closing">

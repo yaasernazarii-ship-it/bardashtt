@@ -34,6 +34,7 @@ export const SEO_PAGES = [
     key: 'growthPath',
     name: 'مسیر رشد هنرجو',
     path: '/growth-path',
+    image: '/growth-path-og.jpg',
     title: 'مسیر رشد هنرجو — مسیر آموزش بازیگری خانواده برداشت',
     description: 'مسیر رشد هنرجو در خانواده برداشت: هدف‌ها، عادت‌ها، تمرین‌ها، ارزیابی مهارت‌های بازیگری و بازخورد مربی، قدم‌به‌قدم و قابل اندازه‌گیری.',
   },
@@ -185,7 +186,7 @@ function fieldsFor(page) {
       key: `seo.${page.key}.image`,
       label: `${page.name} — عکس هنگام اشتراک‌گذاری لینک (تلگرام، واتساپ، اینستاگرام). خالی = لوگوی سایت`,
       type: 'image',
-      default: '',
+      default: page.image || '',
     },
     {
       key: `seo.${page.key}.index`,
