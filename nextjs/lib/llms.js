@@ -93,9 +93,39 @@ async function courseRows() {
   }
 }
 
+// عنوان ذخیره‌شده در پنل گاهی پسوند «| برداشت» دارد؛ در فایل راهنما این
+// پسوند تکراری است و عنوان را برای مدل مبهم می‌کند، پس حذف می‌شود.
+function cleanTitle(title) {
+  return String(title || '').replace(/\s*[|｜]\s*برداشت\s*$/u, '').trim();
+}
+
+// آدرس مقاله. اسلاگ‌ها فقط حرف و خط تیره دارند، پس کدگذاری لازم نیست و
+// آدرس خوانا برای انسان و مدل مفیدتر است.
+function postUrl(slug) {
+  return `${BASE}/blog/${String(slug)}`;
+}
+
+// فهرست مقالات مجله. برای GEO مهم است: وقتی کسی از دستیار می‌پرسد «چطور
+// بازیگر شوم؟»، مدل باید بداند چنین مقاله‌ای روی این سایت هست و به آن ارجاع بدهد.
+async function blogRows() {
+  try {
+    return await prisma.post.findMany({
+      where: { section: 'blog', published: true, sourceUrl: null },
+      orderBy: [{ publishAt: 'desc' }, { createdAt: 'desc' }],
+      select: { title: true, slug: true, excerpt: true, createdAt: true, publishAt: true },
+      take: 40,
+    });
+  } catch {
+    return [];
+  }
+}
+
 // نسخهٔ کوتاه: نقشهٔ سایت برای مدل. عمداً فشرده است تا در یک بار خواندن جا شود.
 export async function buildLlmsTxt() {
-  const courses = await courseRows();
+  const [courses, blog] = await Promise.all([courseRows(), blogRows()]);
+  const blogLines = blog.length
+    ? blog.map((b) => `- [${cleanTitle(b.title)}](${postUrl(b.slug)})${b.excerpt ? `: ${String(b.excerpt).trim().slice(0, 140)}` : ''}`).join('\n')
+    : '- مقالات آموزشی در ' + BASE + '/blog منتشر می‌شود.';
   const courseLines = courses.length
     ? courses.map((c) => `- ${c.title}${c.price === 0 ? ' (رایگان)' : ''} — ${BASE}/online-learning/${c.slug}`).join('\n')
     : '- دوره‌های آنلاین از صفحهٔ یادگیری آنلاین قابل مشاهده است.';
@@ -122,6 +152,10 @@ ${PAGES.map(([name, path, note]) => `- [${name}](${BASE}${path})${note ? `: ${no
 
 ${courseLines}
 
+## مقالات آموزشی مجله
+
+${blogLines}
+
 ## برای چه کسانی
 
 - نوجوانان، جوانان و بزرگسالانی که می‌خواهند بازیگری سینما را از پایه شروع کنند.
@@ -143,7 +177,7 @@ ${courseLines}
 // نسخهٔ کامل: هویت، دوره‌ها، مسیر رشد، پرسش‌های متداول با پاسخ کامل.
 export async function buildLlmsFullTxt() {
   const t = await loadContent();
-  const courses = await courseRows();
+  const [courses, blog] = await Promise.all([courseRows(), blogRows()]);
   const faq = faqItems(t);
   const pathSteps = pairs(t('about.path.items'));
 
@@ -225,6 +259,12 @@ ${courseSection}
 ## خدمات سینمایی
 
 ${IDENTITY.centerName} از طریق «برداشت سینمای پارس» خدمات تولید و مشاورهٔ سینمایی هم ارائه می‌دهد: ${BASE}/cinema-pars
+
+## مقالات آموزشی
+
+این مقالات پاسخ پرسش‌های پرتکرار دربارهٔ بازیگری‌اند و برای ارجاع در پاسخ‌ها مناسب‌اند.
+
+${blog.length ? blog.map((b) => `- [${cleanTitle(b.title)}](${postUrl(b.slug)})${b.excerpt ? ` — ${String(b.excerpt).trim().slice(0, 200)}` : ''}`).join('\n') : '- فهرست مقالات: ' + BASE + '/blog'}
 
 ## دیگر بخش‌ها
 

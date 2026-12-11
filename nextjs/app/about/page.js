@@ -5,6 +5,8 @@ import PageSlider from '@/components/PageSlider';
 import Icon from '@/components/Icon';
 import { loadContent, splitLines } from '@/lib/siteContent';
 import { pageMetadata } from '@/lib/pageMeta';
+import { breadcrumbJsonLd, jsonLdScript } from '@/lib/seo';
+import { siteUrl } from '@/lib/siteUrl';
 
 export async function generateMetadata() {
   return pageMetadata('about');
@@ -35,8 +37,36 @@ export default async function AboutPage() {
     const i = line.indexOf('|');
     return i < 0 ? [line, ''] : [line.slice(0, i).trim(), line.slice(i + 1).trim()];
   });
+  const site = await siteUrl();
+
+  // دادهٔ ساختاریافتهٔ این صفحه: AboutPage که به همان سازمان سراسری وصل است،
+  // به‌همراه مسیر راهنما. اعتبارها و مجوزها از همان متن پنل خوانده می‌شوند تا
+  // اگر مدیر متن را عوض کرد، schema هم عوض شود و ادعای کهنه نماند.
+  // جایزه و مجوز دو نوع متفاوت‌اند و جدا می‌آیند؛ هر دو از متن پنل خوانده
+  // می‌شوند تا اگر مدیر متن را عوض کرد، schema ادعای کهنه نداشته باشد.
+  const awardTitle = String(t('about.cred1.title') || '').trim();
+  const licenseTitle = String(t('about.cred2.title') || '').trim();
+  const aboutLd = {
+    '@context': 'https://schema.org',
+    '@type': 'AboutPage',
+    '@id': `${site}/about#page`,
+    url: `${site}/about`,
+    name: t('about.intro.heading') || 'دربارهٔ خانواده برداشت',
+    description: String(t('about.intro.lead') || '').trim().slice(0, 500) || undefined,
+    inLanguage: 'fa-IR',
+    isPartOf: { '@id': `${site}/#website` },
+    mainEntity: {
+      '@id': `${site}/#organization`,
+      ...(awardTitle ? { award: awardTitle } : {}),
+      ...(licenseTitle ? { hasCredential: { '@type': 'EducationalOccupationalCredential', name: licenseTitle, credentialCategory: 'license' } } : {}),
+    },
+  };
+  const aboutCrumb = breadcrumbJsonLd([{ name: 'خانه', url: site }, { name: 'درباره ما', url: `${site}/about` }]);
+
   return (
     <PageLayout>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(aboutLd)} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(aboutCrumb)} />
       {/* لینک‌های بیرونی با «#» به بخش‌های همین صفحه می‌آیند؛ این کامپوننت
           مطمئن می‌شود پس از رسیدن محتوا، صفحه روی همان بخش بایستد. */}
       <HashJump />

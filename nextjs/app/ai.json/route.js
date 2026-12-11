@@ -34,6 +34,16 @@ export async function GET() {
     });
   } catch { courses = []; }
 
+  let blog = [];
+  try {
+    blog = await prisma.post.findMany({
+      where: { section: 'blog', published: true, sourceUrl: null },
+      orderBy: [{ publishAt: 'desc' }, { createdAt: 'desc' }],
+      select: { title: true, slug: true, excerpt: true, createdAt: true, publishAt: true },
+      take: 40,
+    });
+  } catch { blog = []; }
+
   const faq = [
     ...pairs(read('home.faq.items')),
     ...pairs(read('faq.g1.items')),
@@ -103,6 +113,12 @@ export async function GET() {
       currency: 'IRR',
       lessons: c._count.lessons,
       description: c.description ? String(c.description).trim().slice(0, 600) : null,
+    })),
+    articles: blog.map((b) => ({
+      title: String(b.title || '').replace(/\s*[|｜]\s*برداشت\s*$/u, '').trim(),
+      url: `${base}/blog/${b.slug}`,
+      summary: b.excerpt ? String(b.excerpt).trim().slice(0, 300) : null,
+      published: (b.publishAt || b.createdAt).toISOString().slice(0, 10),
     })),
     growthPath: {
       url: `${base}/growth-path`,

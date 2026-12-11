@@ -4,6 +4,8 @@ import SimplePage from '@/components/SimplePage';
 import ActorsBank from '@/components/ActorsBank';
 import { loadContent, splitLines } from '@/lib/siteContent';
 import { pageMetadata } from '@/lib/pageMeta';
+import { breadcrumbJsonLd, jsonLdScript } from '@/lib/seo';
+import { siteUrl } from '@/lib/siteUrl';
 
 export async function generateMetadata() {
   return pageMetadata('actors');
@@ -41,8 +43,31 @@ export default async function ActorsPage() {
     hasVideo: _count.videos > 0,
   }));
 
+  const site = await siteUrl();
+
+  // فقط معرفی مجموعه به‌عنوان فهرست رزومه؛ نام و مشخصات تک‌تک بازیگران عمداً در
+  // داده ساختاریافته نمی‌آید. آن‌ها هنرجوی واقعی‌اند و فهرست‌کردن‌شان برای
+  // خزنده‌ها حریم خصوصی‌شان را بی‌دلیل در معرض دید می‌گذارد؛ همان صفحه برای
+  // دیده‌شدن کافی است.
+  const actorsLd = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    '@id': `${site}/actors#page`,
+    url: `${site}/actors`,
+    name: t('actors.title'),
+    description: t('actors.subtitle'),
+    inLanguage: 'fa-IR',
+    isPartOf: { '@id': `${site}/#website` },
+    about: { '@type': 'Thing', name: 'بانک بازیگران برای انتخاب بازیگر' },
+    publisher: { '@id': `${site}/#organization` },
+    ...(actors.length ? { mainEntity: { '@type': 'ItemList', numberOfItems: actors.length } } : {}),
+  };
+  const actorsCrumb = breadcrumbJsonLd([{ name: 'خانه', url: site }, { name: t('actors.title'), url: `${site}/actors` }]);
+
   return (
     <SimplePage title={t('actors.title')} subtitle={t('actors.subtitle')} tag={t('actors.tag')} cta={false} slides={splitLines(t('actors.slides'))}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(actorsLd)} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(actorsCrumb)} />
       <ActorsBank actors={actors} canShortlist={canShortlist} shortlistIds={shortlist.map((s) => s.actorId)} emptyText={t('actors.empty')} />
     </SimplePage>
   );
