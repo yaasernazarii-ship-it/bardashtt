@@ -23,6 +23,7 @@ const staticRoutes = [
   '/ketab-panj-soal',
   '/projects',
   '/courses',
+  '/growth-path',
   '/actors',
   '/audition',
   '/blog',

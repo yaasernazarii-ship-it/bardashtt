@@ -65,7 +65,7 @@ export default async function CoursesPage() {
           {t('courses.intro.formHref') ? (
             <Link href={t('courses.intro.formHref')} className="btn btn--outline">{t('courses.intro.form')}</Link>
           ) : null}
-          <Link href="/about#about-path" className="btn btn--outline">{t('courses.intro.path')}</Link>
+          <Link href="/growth-path" className="btn btn--outline">{t('courses.intro.path')}</Link>
         </div></div>
         <div className="courses-editorial-table">
           <table className="data-table">
