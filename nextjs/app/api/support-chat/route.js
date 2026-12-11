@@ -83,7 +83,11 @@ export async function POST(request) {
         });
         autoReply = serializeMessage(saved);
       }
-    } catch { /* پاسخ خودکار اختیاری است؛ پیام کاربر از دست نمی‌رود */ }
+    } catch (error) {
+      // پاسخ خودکار اختیاری است؛ پیام کاربر از دست نمی‌رود. خطا برای عیب‌یابی
+      // در لاگ می‌ماند تا اگر روزی پاسخ‌گویی از کار افتاد، دلیلش پیدا باشد.
+      console.error('support_auto_reply_failed', error?.message || error);
+    }
 
     if (isBaleConfigured()) {
       const ping = [
