@@ -6,12 +6,12 @@ export default function robots() {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/api/', '/dashboard/', '/profile', '/panel', '/cafe/admin'],
+        disallow: ['/api/', '/dashboard/', '/profile', '/panel', '/cafe/admin', '/palette-preview'],
       },
       {
         userAgent: ['OAI-SearchBot', 'GPTBot', 'ChatGPT-User', 'PerplexityBot', 'Google-Extended', 'Bingbot'],
         allow: '/',
-        disallow: ['/api/', '/dashboard/', '/profile', '/panel', '/cafe/admin'],
+        disallow: ['/api/', '/dashboard/', '/profile', '/panel', '/cafe/admin', '/palette-preview'],
       },
     ],
     sitemap: [
