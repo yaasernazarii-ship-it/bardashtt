@@ -7,7 +7,14 @@ import { pageMetadata } from '@/lib/pageMeta';
 import IdentityFaq from '@/components/IdentityFaq';
 
 export async function generateMetadata() {
-  return pageMetadata('home');
+  // تگ تأیید هویت پروفایل کسب‌وکار (ChatGPT). عمداً فقط روی صفحهٔ اصلی است،
+  // نه همهٔ صفحه‌ها؛ خزندهٔ تأیید همین یک صفحه را می‌خواند.
+  // در Next.js کلید `other` به‌صورت <meta name="..." content="..."> در <head> رندر می‌شود.
+  return pageMetadata('home', {
+    other: {
+      'business-profile-verification': 'yCuQQEO9GiZtG9pc4POD5PnVQ9Toc_OmocxcMtJHIKM',
+    },
+  });
 }
 
 export const dynamic = 'force-dynamic';
