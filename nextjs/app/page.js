@@ -12,7 +12,7 @@ export async function generateMetadata() {
   // در Next.js کلید `other` به‌صورت <meta name="..." content="..."> در <head> رندر می‌شود.
   return pageMetadata('home', {
     other: {
-      'business-profile-verification': 'yCuQQEO9GiZtG9pc4POD5PnVQ9Toc_OmocxcMtJHIKM',
+      'business-profile-verification': 'PyBwraMwCGrDip5Kb6HYmFFn99gNNJhKmh9iV3Swmg8',
     },
   });
 }
