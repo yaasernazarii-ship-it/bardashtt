@@ -26,6 +26,7 @@ export default async function PageLayout({ children }) {
     btnLogout: t('nav.btn.logout'),
     drawerTitle: t('nav.drawer.title'),
     drawerSubtitle: t('nav.drawer.subtitle'),
+    playLabel: t('play.nav.label'),
   };
   const pageHeaderSlides = {
     '/news': splitLines(t('header.news.slides')),

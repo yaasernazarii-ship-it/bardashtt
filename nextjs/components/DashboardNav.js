@@ -89,6 +89,16 @@ const MANAGER_GROUPS = [
     ],
   },
   {
+    key: 'play', label: 'BARDASHT PLAY', icon: 'clapperboard',
+    items: [
+      { key: 'play-admin', href: '/dashboard/admin/play', icon: 'clapperboard', label: 'نمای کلی بازی' },
+      { key: 'play-games', href: '/dashboard/admin/play/games', icon: 'edit', label: 'بازی‌ها و نسخه‌ها' },
+      { key: 'play-players', href: '/dashboard/admin/play/players', icon: 'users', label: 'بازیکنان' },
+      { key: 'play-leads', href: '/dashboard/admin/play/leads', icon: 'clipboard', label: 'سرنخ‌ها' },
+      { key: 'play-analytics', href: '/dashboard/admin/play/analytics', icon: 'chart', label: 'آمار و قیف' },
+    ],
+  },
+  {
     key: 'monitoring', label: 'نظارت و تنظیمات', icon: 'settings',
     items: [
       { key: 'analytics', href: '/dashboard/admin/analytics', icon: 'chart', label: 'آمار بازدید سایت' },

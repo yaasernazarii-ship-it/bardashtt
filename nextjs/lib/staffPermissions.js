@@ -47,6 +47,16 @@ export const STAFF_PERMISSION_GROUPS = [
       { key: 'analytics', label: 'آمار بازدید سایت', description: 'مشاهدهٔ بازدید صفحات، منبع ورود و دستگاه' },
     ],
   },
+  {
+    key: 'play',
+    label: 'BARDASHT PLAY',
+    permissions: [
+      { key: 'play-games', label: 'بازی‌ها', description: 'ساخت، ویرایش و انتشار بازی' },
+      { key: 'play-leads', label: 'سرنخ‌ها', description: 'مشاهده و پیگیری متقاضیان' },
+      { key: 'play-players', label: 'بازیکنان', description: 'سوابق و پرچم‌ها' },
+      { key: 'play-reports', label: 'آمار بازی', description: 'قیف و ریزش' },
+    ],
+  },
 ];
 
 export const STAFF_PERMISSION_KEYS = STAFF_PERMISSION_GROUPS.flatMap((group) => group.permissions.map((item) => item.key));
@@ -107,11 +117,26 @@ const ADMIN_SEGMENTS = {
   links: 'links',
   analytics: 'analytics',
   sms: 'sms',
+  play: 'play-games',
+};
+
+// زیرمسیرهای بازی هرکدام مجوز خودشان را دارند؛ نگاشت اولِ مسیر فقط برای
+// حالت پیش‌فرض (خودِ /dashboard/admin/play) است.
+const PLAY_SEGMENTS = {
+  games: 'play-games',
+  players: 'play-players',
+  leads: 'play-leads',
+  analytics: 'play-reports',
 };
 
 export function permissionForPath(pathname) {
   const path = String(pathname || '').split('?')[0];
   if (path === '/dashboard' || path === '/dashboard/profile') return null;
+  if (path.startsWith('/dashboard/admin/play/') || path.startsWith('/api/admin/play/')) {
+    const rest = path.replace(/^\/(dashboard|api)\/admin\/play\/?/, '');
+    const sub = rest.split('/')[0];
+    return PLAY_SEGMENTS[sub] || 'play-games';
+  }
   if (path.startsWith('/dashboard/admin/')) {
     const segment = path.slice('/dashboard/admin/'.length).split('/')[0];
     return ADMIN_SEGMENTS[segment] || false;

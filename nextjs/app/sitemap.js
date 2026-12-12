@@ -36,6 +36,7 @@ const staticRoutes = [
   '/insurance',
   '/news',
   '/online-learning',
+  '/play',
   '/social-responsibility',
   '/register',
   '/verify',
@@ -84,9 +85,9 @@ export default async function sitemap() {
   // محتوای پویا که ادمین از پنل می‌سازد؛ خودکار وارد نقشهٔ سایت می‌شود تا گوگل تازه‌ها را زود کشف کند.
   // اگر دیتابیس لحظه‌ای پاسخ نداد، نقشهٔ سایت نباید ۵۰۰ بدهد؛ سرچ‌کنسول آن را
   // «Sitemap could not be read» گزارش می‌کند. در این حالت فقط صفحات ثابت برگردانده می‌شوند.
-  let blogPosts, newsPosts, srPosts, courses;
+  let blogPosts, newsPosts, srPosts, courses, playGames;
   try {
-    [blogPosts, newsPosts, srPosts, courses] = await Promise.all([
+    [blogPosts, newsPosts, srPosts, courses, playGames] = await Promise.all([
       livePosts('blog', { take: 1000 }),
       livePosts('news', { take: 1000 }),
       prisma.post.findMany({
@@ -99,6 +100,7 @@ export default async function sitemap() {
         take: 1000,
       }),
       liveCourses(),
+      prisma.playGame.findMany({ where: { status: 'published' }, select: { slug: true, updatedAt: true } }),
     ]);
   } catch {
     return staticEntries;
@@ -110,6 +112,7 @@ export default async function sitemap() {
     ...newsPosts.filter((p) => !p.sourceUrl).map((p) => ({ path: `/news/${p.slug}`, lastModified: p.updatedAt })),
     ...srPosts.filter((p) => !p.sourceUrl).map((p) => ({ path: `/social-responsibility/${p.slug}`, lastModified: p.updatedAt })),
     ...courses.map((c) => ({ path: `/online-learning/${c.slug}`, lastModified: c.updatedAt })),
+    ...(playGames || []).map((g) => ({ path: `/play/${g.slug}`, lastModified: g.updatedAt })),
   ].map((e) => ({
     url: `${baseUrl}${e.path}`,
     lastModified: e.lastModified ? new Date(e.lastModified) : now,

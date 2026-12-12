@@ -1416,3 +1416,121 @@ model FormInstallment {
   @@index([gatewayTrackId])
   @@index([status, dueDate])
 }
+
+// ─────────────────────────── BARDASHT PLAY ───────────────────────────
+// شبیه‌ساز تصمیم در صحنه. محتوای در حال ویرایش در PlayGame است و هر تلاش
+// به یک نسخهٔ تغییرناپذیر (PlayGameVersion) قفل می‌شود تا ویرایش بعدی پنل،
+// گزارش تلاش‌های قبلی را عوض نکند.
+
+model PlayGame {
+  id                 String   @id @default(cuid())
+  slug               String   @unique
+  title              String
+  tagline            String?
+  description        String?
+  coverImage         String?
+  difficulty         String   @default("medium") // easy | medium | hard
+  estMinutes         Int      @default(10)
+  status             String   @default("draft") // draft | published | paused | archived
+  sortOrder          Int      @default(0)
+  draftContent       Json
+  scoringConfig      Json
+  reportConfig       Json
+  courseKey          String?
+  publishedVersionId String?
+  createdById        String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([status, sortOrder])
+}
+
+model PlayGameVersion {
+  id            String   @id @default(cuid())
+  gameId        String
+  version       Int
+  content       Json
+  scoringConfig Json
+  reportConfig  Json
+  publishedAt   DateTime @default(now())
+  publishedBy   String?
+  checksum      String
+
+  @@unique([gameId, version])
+  @@index([gameId])
+}
+
+model PlayAttempt {
+  id                String    @id @default(cuid())
+  gameId            String
+  versionId         String
+  userId            String?
+  visitorHash       String
+  nickname          String?
+  status            String    @default("active") // active | completed | partial | abandoned | flagged
+  cursor            Int       @default(0)
+  preludeKey        String?
+  gender            String?   @default("female") // female | male — فقط ضمیر و توصیف
+  mood              String    @default("neutral") // warm | neutral | cold
+  answersCount      Int       @default(0)
+  unansweredCount   Int       @default(0)
+  interruptionCount Int       @default(0)
+  beatStartedAt     DateTime?
+  beatDeadlineAt    DateTime?
+  lastSeenAt        DateTime  @default(now())
+  score             Int?
+  band              String?
+  dimensions        Json?
+  scenarioScores    Json?
+  silenceCount      Int       @default(0)
+  source            String?
+  startedAt         DateTime  @default(now())
+  completedAt       DateTime?
+  totalMs           Int?
+
+  @@index([gameId, status, score])
+  @@index([visitorHash, gameId])
+  @@index([userId, gameId])
+  @@index([status, completedAt])
+  @@index([versionId])
+}
+
+model PlayAnswer {
+  id        String   @id @default(cuid())
+  attemptId String
+  beatKey   String
+  optionKey String?
+  mood      String?
+  ms        Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([attemptId, beatKey])
+  @@index([attemptId])
+}
+
+model PlayLead {
+  id                 String    @id @default(cuid())
+  phone              String
+  name               String?
+  attemptId          String?   @unique
+  gameSlug           String
+  score              Int?
+  source             String?
+  consentReport      Boolean   @default(false)
+  consentReportAt    DateTime?
+  consentConsult     Boolean   @default(false)
+  consentConsultAt   DateTime?
+  consentMarketing   Boolean   @default(false)
+  consentMarketingAt DateTime?
+  consentText        String?
+  verifiedAt         DateTime?
+  status             String    @default("new") // new | contacted | consult_requested | registered | rejected
+  note               String?
+  userId             String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([phone])
+  @@index([status, createdAt])
+  @@index([gameSlug, createdAt])
+}

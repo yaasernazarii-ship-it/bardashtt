@@ -35,7 +35,9 @@ const AI_TRAINING_BOTS = [
 ];
 
 // همان مسیرهای خصوصی برای همهٔ ربات‌ها بسته است.
-const PRIVATE = ['/api/', '/dashboard/', '/profile', '/panel', '/cafe/admin'];
+// صفحهٔ خودِ بازی و گزارش هر اجرا دادهٔ شخصی دارند و ایندکس نمی‌شوند؛ فقط
+// صفحهٔ معرفی /play و /play/[slug] باز است.
+const PRIVATE = ['/api/', '/dashboard/', '/profile', '/panel', '/cafe/admin', '/play/result/', '/play/*/start'];
 
 export default function robots() {
   return {
