@@ -1,0 +1,135 @@
+import { prisma } from '@/lib/prisma';
+import { sendMessage, isBaleConfigured } from '@/lib/bale';
+import { isLocked, recordFailure } from '@/lib/rateLimit';
+import { answerSupportMessage } from '@/lib/supportBot';
+import { loadContent } from '@/lib/siteContent';
+import { withTimeout } from '@/lib/withTimeout';
+
+const ADMIN_URL = 'https://www.bardashtt.com/dashboard/admin/support';
+
+function serializeMessage(m) {
+  return { id: m.id, role: m.role, body: m.body, createdAt: m.createdAt.toISOString() };
+}
+
+// بازدیدکننده: ایجاد گفتگو یا افزودن پیام جدید.
+export async function POST(request) {
+  try {
+    // محدودسازی نرخ: هر IP حداکثر ۲۰ پیام در ۱۰ دقیقه
+    const ip = String(request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || '').split(',')[0].trim().slice(0, 64) || 'unknown';
+    const rateKey = `support:${ip}`;
+    if (await isLocked(rateKey, { max: 20 })) {
+      return Response.json({ ok: false, error: 'پیام‌های زیادی ارسال شده. کمی بعد دوباره تلاش کنید.' }, { status: 429 });
+    }
+
+    const data = await request.json();
+    const name = String(data.name || '').trim().slice(0, 80);
+    const phone = String(data.phone || '').trim().slice(0, 30);
+    const message = String(data.message || '').trim().slice(0, 2000);
+    const conversationId = String(data.conversationId || '').trim();
+
+    if (!message) {
+      return Response.json({ ok: false, error: 'پیام خالی است.' }, { status: 400 });
+    }
+
+    let conversation = null;
+    if (conversationId) {
+      conversation = await prisma.supportConversation.findUnique({ where: { id: conversationId } });
+    }
+
+    if (!conversation) {
+      if (!name) return Response.json({ ok: false, error: 'نام الزامی است.' }, { status: 400 });
+      conversation = await prisma.supportConversation.create({
+        data: { visitorName: name, visitorPhone: phone || null },
+      });
+    }
+
+    await prisma.supportMessage.create({
+      data: { conversationId: conversation.id, role: 'visitor', body: message },
+    });
+    await prisma.supportConversation.update({
+      where: { id: conversation.id },
+      data: { lastMessageAt: new Date(), adminUnread: { increment: 1 }, status: 'open' },
+    });
+
+    await recordFailure(rateKey, { windowMs: 10 * 60 * 1000 });
+
+    // پاسخ خودکار ۲۴ ساعته: بازدیدکننده منتظر ادمین نمی‌ماند.
+    // اگر هوش مصنوعی کند یا خطا بدهد، پیام کاربر در هر حال برای مدیر ثبت
+    // می‌شود و چت نمی‌شکند؛ فقط پاسخ خودکار نمی‌آید.
+    let autoReply = null;
+    // مدیر می‌تواند پاسخ خودکار را از پنل خاموش کند؛ پیام کاربر در هر حال ثبت می‌شود.
+    let botOn = true;
+    try {
+      const t = await loadContent();
+      botOn = String(t('nav.support.bot') || '').trim() !== 'خاموش';
+    } catch { botOn = true; }
+
+    if (botOn) try {
+      const recent = await prisma.supportMessage.findMany({
+        where: { conversationId: conversation.id },
+        orderBy: { createdAt: 'desc' },
+        take: 6,
+        select: { role: true, body: true },
+      });
+      const history = recent.reverse();
+      const result = await withTimeout(
+        () => answerSupportMessage(message, { history }),
+        20000,
+        null,
+      );
+      if (result?.answer) {
+        const saved = await prisma.supportMessage.create({
+          data: { conversationId: conversation.id, role: 'bot', body: result.answer },
+        });
+        autoReply = serializeMessage(saved);
+      }
+    } catch (error) {
+      // پاسخ خودکار اختیاری است؛ پیام کاربر از دست نمی‌رود. خطا برای عیب‌یابی
+      // در لاگ می‌ماند تا اگر روزی پاسخ‌گویی از کار افتاد، دلیلش پیدا باشد.
+      console.error('support_auto_reply_failed', error?.message || error);
+    }
+
+    if (isBaleConfigured()) {
+      const ping = [
+        '💬 پیام جدید در چت آنلاین سایت',
+        `نام: ${conversation.visitorName}`,
+        conversation.visitorPhone ? `موبایل: ${conversation.visitorPhone}` : null,
+        `پیام: ${message}`,
+        `پاسخ از پنل: ${ADMIN_URL}`,
+      ].filter(Boolean).join('\n');
+      sendMessage(ping).catch(() => {});
+    }
+
+    return Response.json({ ok: true, conversationId: conversation.id, autoReply });
+  } catch {
+    return Response.json({ ok: false, error: 'درخواست نامعتبر است.' }, { status: 400 });
+  }
+}
+
+// بازدیدکننده: دریافت پیام‌های جدید (polling) بر اساس زمان.
+export async function GET(request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const conversationId = String(searchParams.get('conversationId') || '').trim();
+    const after = searchParams.get('after');
+    if (!conversationId) return Response.json({ ok: false, error: 'گفتگو مشخص نیست.' }, { status: 400 });
+
+    const conversation = await prisma.supportConversation.findUnique({ where: { id: conversationId } });
+    if (!conversation) return Response.json({ ok: false, error: 'گفتگو یافت نشد.' }, { status: 404 });
+
+    const where = { conversationId };
+    if (after) {
+      const afterDate = new Date(after);
+      if (!Number.isNaN(afterDate.getTime())) where.createdAt = { gt: afterDate };
+    }
+
+    const messages = await prisma.supportMessage.findMany({
+      where,
+      orderBy: { createdAt: 'asc' },
+    });
+
+    return Response.json({ ok: true, messages: messages.map(serializeMessage) });
+  } catch {
+    return Response.json({ ok: false, error: 'درخواست نامعتبر است.' }, { status: 400 });
+  }
+}
