@@ -259,7 +259,9 @@
   text-align: start;
   cursor: pointer;
   transition: color 0.18s ease, background 0.18s ease;
-  animation: pl-fade-up 0.4s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  /* backwards، نه both: با both مقدار پایانی انیمیشن برای همیشه روی
+     transform می‌ماند و بالا آمدن کارت در هاور را خنثی می‌کند. */
+  animation: pl-fade-up 0.4s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
 }
 .pl-opt:hover { color: #fff; background: rgba(255, 255, 255, 0.025); }
 .pl-opt:active { transform: scale(0.99); }
@@ -516,4 +518,762 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   صحنهٔ سینمایی — فقط داخل .pl-cine (صفحهٔ خود بازی).
+   یک «ست» تمام‌صفحه پشت محتوا، با چهار لایهٔ عمق: پلیت، نور، غبار،
+   سیلوئت نزدیک. دوربین با حرکت اشاره‌گر جابه‌جا می‌شود.
+   ═══════════════════════════════════════════════════════════════════ */
+
+.pl-cine {
+  position: relative;
+  background: #06070a;
+  overflow-x: hidden;
+}
+
+/* ── ست ── */
+
+.pl-set {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: #06070a;
+  pointer-events: none;
+  contain: strict;
+}
+
+.pl-set__world {
+  position: absolute;
+  inset: 0;
+  /* دوربین واقعی: کل ست حول محور عمودی/افقی می‌چرخد و لایه‌ها هم درونش
+     جابه‌جا می‌شوند. همین ترکیب است که «تخت بودن» را از بین می‌برد. */
+  transform: perspective(1600px)
+             rotateY(calc(var(--px, 0) * 1.6deg))
+             rotateX(calc(var(--py, 0) * -1.1deg));
+  transform-origin: 50% 50%;
+  transition: transform 0.18s linear;
+  will-change: transform;
+}
+
+.pl-set__layer {
+  position: absolute;
+  inset: -9%;
+  /* گذار کوتاه و خطی: به‌روزرسانی هر فریم با همین گذار جمع می‌شود و
+     لایه‌های دورتر کمی دیرتر می‌رسند — همان تأخیر طبیعی عمق. */
+  transition: transform 0.18s linear;
+  will-change: transform;
+}
+
+.pl-set__layer--plate {
+  transform: translate3d(calc(var(--px, 0) * -10px), calc(var(--py, 0) * -7px), 0);
+  transition: transform 0.18s linear, scale 0.8s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+/* شات واکنش: دوربین آرام به داخل می‌رود؛ لحظهٔ بعد عقب می‌کشد. */
+.pl-set[data-phase="reaction"] .pl-set__layer--plate { scale: 1.07; }
+.pl-set__layer--beams { transform: translate3d(calc(var(--px, 0) * -22px), calc(var(--py, 0) * -14px), 0); }
+.pl-set__layer--dust  { transform: translate3d(calc(var(--px, 0) * -38px), calc(var(--py, 0) * -26px), 0); transition-duration: 0.26s; }
+.pl-set__layer--fg    { transform: translate3d(calc(var(--px, 0) * -54px), calc(var(--py, 0) * -34px), 0); transition-duration: 0.34s; }
+
+.pl-set__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 34%;
+  transform-origin: 52% 38%;
+  animation: pl-plate-in 1.1s ease-out both, pl-dolly 52s ease-in-out infinite alternate;
+}
+
+/* ورود پلیت: از سایهٔ روشن‌شده به تصویر، مثل باز شدن دیافراگم. */
+@keyframes pl-plate-in {
+  from { opacity: 0; filter: brightness(1.9) saturate(0.35); }
+  to   { opacity: 1; }
+}
+
+/* دوربین آرام نفس می‌کشد؛ همین حرکت است که تخت نبودن را باورپذیر می‌کند. */
+@keyframes pl-dolly {
+  from { transform: scale(1.06) translate3d(0, 0, 0); }
+  to   { transform: scale(1.14) translate3d(-1.4%, -1.2%, 0); }
+}
+
+/* ── نورهای حجمی ── */
+
+.pl-set__layer--beams { mix-blend-mode: screen; }
+
+.pl-set__beam {
+  position: absolute;
+  top: -20%;
+  height: 155%;
+  width: 27%;
+  transform-origin: 50% 0;
+  background: linear-gradient(to bottom, var(--beam, rgba(255, 236, 208, 0.55)) 0%, rgba(255, 255, 255, 0.05) 44%, transparent 76%);
+  clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%);
+  filter: blur(26px);
+  opacity: 0.42;
+  animation: pl-beam 11s ease-in-out infinite alternate;
+}
+.pl-set__beam:nth-child(2) { animation-duration: 14s; animation-delay: -4s; opacity: 0.3; }
+.pl-set__beam:nth-child(3) { animation-duration: 17s; animation-delay: -8s; opacity: 0.24; }
+
+@keyframes pl-beam {
+  from { opacity: 0.2; transform: rotate(var(--r, 0deg)) scaleX(0.92); }
+  to   { opacity: 0.5; transform: rotate(var(--r, 0deg)) scaleX(1.08); }
+}
+
+.pl-set[data-scene="s1"] { --beam: rgba(200, 224, 255, 0.6); }
+.pl-set[data-scene="s1"] .pl-set__beam:nth-child(1) { left: 6%;  --r: 9deg;  width: 30%; }
+.pl-set[data-scene="s1"] .pl-set__beam:nth-child(2) { left: 38%; --r: -5deg; width: 24%; }
+.pl-set[data-scene="s1"] .pl-set__beam:nth-child(3) { left: 70%; --r: 12deg; width: 26%; }
+
+.pl-set[data-scene="s2"] { --beam: rgba(255, 196, 128, 0.62); }
+.pl-set[data-scene="s2"] .pl-set__beam:nth-child(1) { left: 16%; --r: -8deg; width: 34%; }
+.pl-set[data-scene="s2"] .pl-set__beam:nth-child(2) { left: 58%; --r: 14deg; width: 22%; }
+.pl-set[data-scene="s2"] .pl-set__beam:nth-child(3) { left: 82%; --r: -16deg; width: 18%; }
+
+.pl-set[data-scene="s3"] { --beam: rgba(150, 200, 255, 0.6); }
+.pl-set[data-scene="s3"] .pl-set__beam:nth-child(1) { left: 30%; --r: 3deg; width: 20%; }
+.pl-set[data-scene="s3"] .pl-set__beam:nth-child(2) { left: 44%; --r: -3deg; width: 20%; }
+.pl-set[data-scene="s3"] .pl-set__beam:nth-child(3) { left: 60%; --r: 7deg; width: 18%; }
+
+/* ── غبار معلق ── */
+
+.pl-set__mote {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 246, 226, 0.95) 0%, rgba(255, 246, 226, 0) 70%);
+  filter: blur(0.4px);
+  animation-name: pl-mote;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+
+@keyframes pl-mote {
+  0%   { transform: translate3d(0, 0, 0) scale(0.85); }
+  50%  { transform: translate3d(14px, -28px, 0) scale(1.18); }
+  100% { transform: translate3d(-11px, -56px, 0) scale(0.9); }
+}
+
+/* ── نزدیک‌ترین لایه: خارج از فوکوس ── */
+
+.pl-set__shoulder {
+  position: absolute;
+  left: -12%;
+  bottom: -26%;
+  width: 48%;
+  height: 82%;
+  border-radius: 50% 50% 0 0;
+  background: radial-gradient(ellipse at 50% 18%, rgba(4, 4, 6, 0.9) 0%, rgba(4, 4, 6, 0) 66%);
+  filter: blur(36px);
+  opacity: 0.8;
+}
+
+.pl-set__curtain {
+  position: absolute;
+  right: -10%;
+  top: -14%;
+  width: 32%;
+  height: 128%;
+  background: linear-gradient(to left, rgba(3, 3, 5, 0.88) 0%, rgba(3, 3, 5, 0) 72%);
+  filter: blur(30px);
+}
+
+/* ── رنگ، وینیت، دانه، قاب ── */
+
+.pl-set__grade {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: soft-light;
+  opacity: 0.85;
+  background: var(--grade, none);
+}
+
+.pl-set[data-scene="s1"] { --grade: radial-gradient(ellipse 92% 74% at 72% 8%, rgba(150, 192, 242, 0.55), rgba(10, 16, 26, 0) 70%); }
+.pl-set[data-scene="s2"] { --grade: radial-gradient(ellipse 72% 62% at 26% 16%, rgba(255, 158, 60, 0.62), rgba(20, 8, 4, 0) 68%); }
+.pl-set[data-scene="s3"] { --grade: radial-gradient(ellipse 82% 82% at 50% -8%, rgba(120, 180, 255, 0.5), rgba(4, 8, 16, 0) 72%); }
+
+.pl-set__vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 40%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.66) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0) 20%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.74) 100%);
+}
+
+.pl-set__grain {
+  position: absolute;
+  inset: -60px;
+  opacity: 0.15;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='160' height='160' filter='url(%23g)' opacity='0.85'/></svg>");
+  background-size: 160px 160px;
+  animation: pl-grain 0.9s steps(3) infinite;
+}
+
+@keyframes pl-grain {
+  0%   { transform: translate3d(0, 0, 0); }
+  33%  { transform: translate3d(-14px, 9px, 0); }
+  66%  { transform: translate3d(11px, -12px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+.pl-set__frame {
+  position: absolute;
+  inset: 13px;
+  border: 1px solid rgba(237, 230, 214, 0.07);
+  border-radius: 2px;
+}
+
+/* برش بین صحنه‌ها: یک لحظه تاریک، بعد پلیت تازه. */
+.pl-set__cut {
+  position: absolute;
+  inset: 0;
+  background: #05060a;
+  opacity: 0;
+  animation: pl-cut 0.66s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes pl-cut {
+  0%   { opacity: 0; }
+  20%  { opacity: 0.94; }
+  52%  { opacity: 0.52; }
+  100% { opacity: 0; }
+}
+
+.pl-set.is-dim .pl-set__img { filter: brightness(0.55) saturate(0.7); }
+.pl-set.is-dim .pl-set__layer--plate { transform: translate3d(0, 0, 0) scale(1.02); }
+
+/* ── پردهٔ خوانایی: تصویر بالا آزاد، متن پایین روی زمینهٔ تیره ── */
+
+.pl-cine__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(5, 6, 9, 0) 0%,
+    rgba(5, 6, 9, 0.04) 18%,
+    rgba(5, 6, 9, 0.44) 38%,
+    rgba(5, 6, 9, 0.84) 54%,
+    rgba(5, 6, 9, 0.95) 70%,
+    rgba(5, 6, 9, 0.99) 100%
+  );
+}
+
+.pl-cine .pl-topbar { position: relative; z-index: 3; }
+.pl-cine .pl-strip { position: relative; z-index: 3; }
+.pl-cine .pl-body { position: relative; z-index: 2; }
+
+/* ── نوار بالا: شمارهٔ صحنه، ضبط، تایم‌کد ── */
+
+.pl-cine .pl-counter {
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  color: rgba(237, 230, 214, 0.5);
+}
+
+.pl-rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-inline-start: auto;
+  margin-inline-end: 12px;
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  color: rgba(237, 230, 214, 0.42);
+}
+
+.pl-rec__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b8342f;
+  box-shadow: 0 0 12px rgba(184, 52, 47, 0.85);
+  animation: pl-rec 1.7s ease-in-out infinite;
+}
+
+.pl-rec__tc {
+  direction: ltr;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+  color: rgba(237, 230, 214, 0.55);
+}
+
+@keyframes pl-rec {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+/* ── نوار پیشرفت به سبک فیلم ── */
+
+.pl-cine .pl-strip { gap: 4px; }
+
+.pl-cine .pl-strip__cell {
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(237, 230, 214, 0.13);
+}
+
+.pl-cine .pl-strip__cell.is-done { background: rgba(201, 162, 39, 0.9); box-shadow: 0 0 10px rgba(201, 162, 39, 0.35); }
+.pl-cine .pl-strip__cell.is-current { background: #f3ecdd; box-shadow: 0 0 14px rgba(243, 236, 221, 0.6); }
+.pl-cine .pl-strip__cell.is-skip { background: rgba(122, 31, 31, 0.9); }
+
+/* ── شات معرفی: متن صحنه روی خود تصویر ── */
+
+.pl-cine .pl-stage {
+  background: transparent;
+  border-radius: 0;
+  min-height: 40vh;
+  place-items: end start;
+  padding: 0 0 22px;
+  overflow: visible;
+  isolation: auto;
+}
+
+.pl-cine .pl-stage::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 72%;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(5, 6, 9, 0.94) 0%, rgba(5, 6, 9, 0.6) 42%, rgba(5, 6, 9, 0) 100%);
+}
+
+.pl-cine .pl-stage::after { display: none; }
+
+.pl-cine .pl-stage--tight::before { height: 100%; }
+
+.pl-cine .pl-stage__num {
+  top: -6px;
+  inset-inline-end: 0;
+  font-size: clamp(3.4rem, 13vw, 5.6rem);
+  font-weight: 900;
+  color: rgba(243, 236, 221, 0.12);
+  text-shadow: 0 8px 40px rgba(0, 0, 0, 0.8);
+}
+
+.pl-cine .pl-stage__caption {
+  text-align: start;
+  font-size: 0.9rem;
+  line-height: 2;
+  color: rgba(243, 236, 221, 0.84);
+  max-width: 44ch;
+  margin: 0;
+  padding-inline-start: 14px;
+  border-inline-start: 1px solid rgba(201, 162, 39, 0.55);
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.95);
+}
+
+/* شات واکنش: مرکز کادر، با «کشیدن فوکوس». */
+.pl-cine .pl-stage--reaction {
+  min-height: 46vh;
+  place-items: center;
+  text-align: center;
+}
+
+.pl-cine .pl-stage--reaction .pl-stage__caption {
+  border: 0;
+  padding: 0;
+  max-width: 38ch;
+  text-align: center;
+  font-size: clamp(1.06rem, 3.6vw, 1.34rem);
+  line-height: 2.1;
+  color: #f6efe0;
+  animation: pl-focus-pull 0.95s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes pl-focus-pull {
+  from { opacity: 0; filter: blur(7px); transform: scale(1.025); }
+  to   { opacity: 1; filter: blur(0); transform: scale(1); }
+}
+
+/* ── کارت معرفی صحنه در پیش‌درآمد ── */
+
+.pl-open { position: relative; width: 100%; }
+
+.pl-open__clap {
+  display: flex;
+  gap: 0;
+  height: 13px;
+  width: 132px;
+  margin-bottom: 20px;
+  border: 1px solid rgba(237, 230, 214, 0.16);
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgba(6, 6, 8, 0.6);
+}
+
+.pl-open__clap span {
+  flex: 1;
+  background: linear-gradient(135deg, rgba(237, 230, 214, 0.85) 0 50%, transparent 50% 100%);
+  opacity: 0.55;
+}
+
+.pl-open__kicker {
+  display: block;
+  font-size: 0.64rem;
+  letter-spacing: 0.3em;
+  color: rgba(201, 162, 39, 0.9);
+  margin-bottom: 12px;
+}
+
+.pl-open__title {
+  font-size: clamp(1.9rem, 8vw, 2.9rem);
+  font-weight: 800;
+  line-height: 1.25;
+  margin: 0 0 10px;
+  color: #f6efe0;
+  text-shadow: 0 6px 40px rgba(0, 0, 0, 0.95);
+}
+
+.pl-open__short {
+  font-size: 0.9rem;
+  color: rgba(243, 236, 221, 0.6);
+  margin: 0;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9);
+}
+
+/* ── بریف نقش: یادداشت کارگردان ── */
+
+.pl-cine .pl-brief { padding: 18px 0 0; }
+
+.pl-cine .pl-brief__label {
+  display: inline-block;
+  font-size: 0.6rem;
+  letter-spacing: 0.24em;
+  color: rgba(201, 162, 39, 0.85);
+  padding: 3px 9px;
+  border: 1px solid rgba(201, 162, 39, 0.28);
+  border-radius: 2px;
+  margin: 0 0 10px;
+}
+
+.pl-cine .pl-brief__text { font-size: 0.86rem; line-height: 1.95; color: rgba(237, 230, 214, 0.66); }
+
+/* ── پنل دیالوگ: شیشهٔ شناور در فضا ── */
+
+.pl-cine .pl-dialogue {
+  margin-top: 16px;
+  padding: 20px 20px 22px;
+  border: 1px solid rgba(237, 230, 214, 0.1);
+  border-top-color: rgba(201, 162, 39, 0.3);
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(19, 19, 22, 0.66) 0%, rgba(9, 9, 12, 0.8) 100%);
+  box-shadow:
+    0 26px 64px -34px rgba(0, 0, 0, 0.98),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transform: perspective(1200px) rotateX(calc(var(--py, 0) * 0.7deg)) rotateY(calc(var(--px, 0) * -1deg));
+  transition: transform 0.22s linear;
+}
+
+.pl-cine .pl-speaker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  color: rgba(201, 162, 39, 0.92);
+  margin: 0 0 10px;
+}
+
+.pl-cine .pl-speaker::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #b8342f;
+  box-shadow: 0 0 12px rgba(184, 52, 47, 0.9);
+  animation: pl-rec 1.7s ease-in-out infinite;
+}
+
+.pl-cine .pl-line { font-size: clamp(1.04rem, 2.8vw, 1.2rem); line-height: 2.05; color: #f4eddd; }
+
+/* ── گزینه‌ها: کارت‌های شناور سه‌بعدی ── */
+
+.pl-cine .pl-options {
+  gap: 9px;
+  margin-top: 18px;
+  perspective: 1100px;
+}
+
+.pl-cine .pl-options li { transform-style: preserve-3d; }
+
+.pl-cine .pl-opt {
+  position: relative;
+  padding: 15px 17px;
+  border: 1px solid rgba(237, 230, 214, 0.1);
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(23, 23, 26, 0.68) 0%, rgba(11, 11, 14, 0.8) 100%);
+  box-shadow:
+    0 16px 38px -24px rgba(0, 0, 0, 1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transform: translateZ(0);
+  transform-origin: 50% 100%;
+  transition: transform 0.34s cubic-bezier(0.2, 0.7, 0.3, 1), border-color 0.34s ease,
+    box-shadow 0.34s ease, background 0.34s ease;
+}
+
+.pl-cine .pl-opt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 28%, rgba(255, 255, 255, 0.07) 45%, transparent 62%);
+  opacity: 0;
+  transition: opacity 0.34s ease;
+}
+
+.pl-cine .pl-opt:hover {
+  transform: translateZ(26px) translateY(-2px) rotateX(-1.4deg);
+  border-color: rgba(201, 162, 39, 0.42);
+  background: linear-gradient(180deg, rgba(32, 30, 26, 0.8) 0%, rgba(14, 14, 16, 0.88) 100%);
+  box-shadow:
+    0 34px 66px -30px rgba(0, 0, 0, 1),
+    0 0 0 1px rgba(201, 162, 39, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.pl-cine .pl-opt:hover::after { opacity: 1; }
+
+.pl-cine .pl-opt:focus-visible {
+  outline: 2px solid var(--pl-gold);
+  outline-offset: 3px;
+}
+
+.pl-cine .pl-opt__mark {
+  width: 2px;
+  height: 15px;
+  background: rgba(201, 162, 39, 0.5);
+  box-shadow: 0 0 10px rgba(201, 162, 39, 0.35);
+}
+
+.pl-cine .pl-opt__type {
+  font-size: 0.58rem;
+  letter-spacing: 0.18em;
+  color: rgba(237, 230, 214, 0.32);
+}
+
+.pl-cine .pl-opt__text { font-size: 0.95rem; line-height: 1.8; color: rgba(246, 239, 224, 0.94); }
+
+.pl-cine .pl-opt--silence {
+  background: linear-gradient(180deg, rgba(16, 16, 18, 0.5) 0%, rgba(9, 9, 11, 0.62) 100%);
+  border-style: dashed;
+  border-color: rgba(237, 230, 214, 0.14);
+}
+
+.pl-cine .pl-opt--silence .pl-opt__text { color: rgba(237, 230, 214, 0.56); }
+
+/* ── تایمر: نوار پایین کادر، همیشه دیده می‌شود ── */
+
+.pl-cine .pl-timerbar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 4;
+  padding: 26px 20px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgba(5, 6, 9, 0.97) 0%, rgba(5, 6, 9, 0.72) 52%, rgba(5, 6, 9, 0) 100%);
+  pointer-events: none;
+}
+
+.pl-cine .pl-timerbar__inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.pl-cine .pl-timer {
+  flex: 1;
+  height: 2px;
+  margin: 0;
+  background: rgba(237, 230, 214, 0.12);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.pl-cine .pl-timer__bar {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, rgba(201, 162, 39, 0.55) 0%, #e8c457 100%);
+  transform-origin: right center;
+  box-shadow: 0 0 14px rgba(201, 162, 39, 0.6);
+  transition: transform 0.25s linear;
+}
+
+.pl-cine .pl-timer__num {
+  margin: 0;
+  min-width: 3.4em;
+  text-align: end;
+  font-size: 0.74rem;
+  color: rgba(237, 230, 214, 0.6);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+
+.pl-cine .pl-timerbar.is-low .pl-timer__bar {
+  background: linear-gradient(90deg, rgba(150, 40, 34, 0.6) 0%, #d0564a 100%);
+  box-shadow: 0 0 16px rgba(208, 86, 74, 0.75);
+}
+
+.pl-cine .pl-timerbar.is-low .pl-timer__num {
+  color: #e08a80;
+  animation: pl-rec 1s ease-in-out infinite;
+}
+
+.pl-cine.is-timing .pl-body { padding-bottom: 96px; }
+
+/* ── ایستگاه: تختهٔ پایان صحنه ── */
+
+.pl-cine .pl-station {
+  margin-top: 22px;
+  padding: 30px 22px 26px;
+  border: 1px solid rgba(237, 230, 214, 0.1);
+  border-top-color: rgba(201, 162, 39, 0.34);
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(17, 17, 20, 0.72) 0%, rgba(8, 8, 10, 0.86) 100%);
+  box-shadow: 0 30px 70px -40px rgba(0, 0, 0, 1), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  animation: pl-focus-pull 0.8s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.pl-cine .pl-station__head { font-size: 1.3rem; margin-bottom: 22px; }
+
+.pl-cine .pl-score-big {
+  font-size: clamp(3.6rem, 17vw, 5.4rem);
+  color: #e8c457;
+  text-shadow: 0 0 60px rgba(232, 196, 87, 0.28);
+}
+
+/* ── دکمهٔ اصلی ── */
+
+.pl-cine .pl-cta {
+  background: linear-gradient(180deg, #e2be4b 0%, #c19a22 100%);
+  box-shadow: 0 16px 40px -18px rgba(201, 162, 39, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.pl-cine .pl-cta:hover {
+  background: linear-gradient(180deg, #edcb5c 0%, #cfa52a 100%);
+  box-shadow: 0 22px 52px -18px rgba(201, 162, 39, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* ── انتخاب قبلی ── */
+
+.pl-cine .pl-picked { padding: 0 0 14px; }
+
+.pl-cine .pl-picked__label {
+  display: inline-block;
+  font-size: 0.6rem;
+  letter-spacing: 0.24em;
+  color: rgba(201, 162, 39, 0.85);
+  padding: 3px 9px;
+  border: 1px solid rgba(201, 162, 39, 0.26);
+  border-radius: 2px;
+  margin: 0 0 10px;
+}
+
+.pl-cine .pl-picked__text { font-size: 0.92rem; line-height: 1.9; color: rgba(237, 230, 214, 0.72); }
+
+/* ── صفحهٔ خروج ── */
+
+.pl-cine .pl-overlay {
+  z-index: 95;
+  background: rgba(4, 5, 8, 0.86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.pl-cine .pl-modal {
+  background: linear-gradient(180deg, rgba(22, 22, 25, 0.98) 0%, rgba(12, 12, 15, 0.99) 100%);
+  border-color: rgba(237, 230, 214, 0.12);
+}
+
+/* ── موبایل: سبک‌تر و بدون شیشهٔ سنگین ── */
+
+@media (max-width: 767px) {
+  .pl-set__grain { opacity: 0.1; }
+  .pl-set__beam { filter: blur(20px); opacity: 0.3; }
+  .pl-set__shoulder { filter: blur(28px); opacity: 0.6; }
+  .pl-set__curtain { filter: blur(24px); }
+
+  .pl-cine .pl-stage { min-height: 34vh; }
+  .pl-cine .pl-stage--reaction { min-height: 38vh; }
+
+  .pl-cine .pl-dialogue,
+  .pl-cine .pl-station {
+    background: linear-gradient(180deg, rgba(17, 17, 20, 0.9) 0%, rgba(8, 8, 10, 0.95) 100%);
+    box-shadow: 0 20px 46px -28px rgba(0, 0, 0, 1);
+  }
+
+  .pl-cine .pl-opt {
+    background: linear-gradient(180deg, rgba(21, 21, 24, 0.92) 0%, rgba(10, 10, 13, 0.96) 100%);
+    padding: 14px 15px;
+  }
+}
+
+/* بدون حرکت: صحنه ثابت می‌ماند، فقط تصویر عوض می‌شود. */
+@media (prefers-reduced-motion: reduce) {
+  .pl-set__img { animation: none; transform: scale(1.06); }
+  .pl-set__beam,
+  .pl-set__mote,
+  .pl-set__grain,
+  .pl-set__cut { animation: none !important; }
+  .pl-set__layer { transform: none !important; transition: none !important; }
+  .pl-set__world { transform: none !important; transition: none !important; }
+  .pl-cine .pl-dialogue { transform: none; }
+}
+
+/* ── شات تنگ (لحظه‌های ۲ تا ۵ هر صحنه) ── */
+
+.pl-cine .pl-stage--tight {
+  min-height: 15vh;
+  place-items: end start;
+  padding: 0 0 10px;
+}
+
+.pl-scene-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 5px 11px 5px 9px;
+  border: 1px solid rgba(237, 230, 214, 0.12);
+  border-radius: 999px;
+  background: rgba(6, 7, 10, 0.5);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.pl-scene-chip__num {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--pl-gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.pl-scene-chip__title {
+  font-size: 0.76rem;
+  letter-spacing: 0.02em;
+  color: rgba(243, 236, 221, 0.72);
+}
+
+/* ── انتخاب نقش ── */
+
+.pl-identity { display: flex; gap: 9px; margin-top: 12px; }
+.pl-cine .pl-identity .pl-opt { flex: 1; padding: 12px 14px; }
+
+/* ── اصلاح چیدمان نوار بالا با سه عنصر ── */
+
+.pl-cine .pl-rec { margin: 0; }
+
+/* عنوان شات معرفی، بالای متن صحنه */
+.pl-cine .pl-open__title { font-size: clamp(1.7rem, 7vw, 2.5rem); }
+
+@media (max-width: 767px) {
+  .pl-cine .pl-stage--tight { min-height: 11vh; }
 }

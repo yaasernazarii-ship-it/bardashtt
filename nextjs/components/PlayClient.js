@@ -2,12 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import PlayStage from '@/components/PlayStage';
 
 const fa = (n) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+const pad2 = (n) => String(n).padStart(2, '0');
 
 // تجربهٔ بازی. صفحهٔ بازی هرگز فرم نیست: صحنه، دیالوگ، تصمیم، واکنش، ایستگاه.
 // همهٔ امتیازدهی سمت سرور است؛ این‌جا فقط متن و تصمیم جابه‌جا می‌شود.
-export default function PlayClient({ slug, title, firstPrelude, totalBeats, totalScenarios, resumable }) {
+export default function PlayClient({
+  slug, title, firstScene, firstPrelude, totalBeats, totalScenarios, resumable,
+}) {
   const router = useRouter();
 
   const [phase, setPhase] = useState('prelude'); // prelude | beat | reaction | station | preludeNext
@@ -252,15 +256,52 @@ export default function PlayClient({ slug, title, firstPrelude, totalBeats, tota
     return () => window.removeEventListener('beforeunload', handler);
   }, [phase]);
 
+  // هر لحظهٔ تازه از بالای کادر شروع می‌شود؛ وگرنه بازیکن وسط صفحهٔ قبلی
+  // فرود می‌آید و متن تازه را نمی‌بیند.
+  const scrollKey = `${phase}:${current?.beat?.uid || ''}`;
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [scrollKey]);
+
   const total = totalBeats || current?.beat?.totalAll || 15;
   const currentIndex = current?.beat?.globalIndex || 1;
 
+  // ست پشت بازی: صحنهٔ جاری. در پیش‌درآمد صحنهٔ بعد، current از قبل عوض شده است.
+  const sceneKey = current?.scenario?.key || firstScene?.key || 's1';
+
+  // هر صحنه با یک «شات معرفی» باز می‌شود؛ لحظه‌های بعد کادر تنگ‌تر و متن
+  // کوتاه‌تری دارند تا تصمیم‌ها زودتر برسند.
+  const isSceneOpening = phase === 'beat' && current?.beat?.index === 1;
+
+  const beatSeconds = current?.beat?.timeSec || 40;
+  const elapsed = Math.max(0, beatSeconds - remaining);
+  const timecode = `00:00:${pad2(elapsed)}`;
+
+  const openSlate = phase === 'prelude'
+    ? { key: firstScene?.key || 's1', index: 1, total: firstScene?.total || totalScenarios || 3, title: firstScene?.title || title, short: firstScene?.short || '' }
+    : phase === 'preludeNext' && current?.scenario
+      ? { key: current.scenario.key, index: current.scenario.index, total: current.scenario.total, title: current.scenario.title, short: current.scenario.short }
+      : null;
+
   return (
-    <div className="pl-root pl-game">
+    <div
+      className={`pl-root pl-game pl-cine${phase === 'beat' ? ' is-timing' : ''}`}
+      data-phase={phase}
+      data-scene={sceneKey}
+    >
+      <PlayStage scene={sceneKey} phase={phase} dim={phase === 'station'} />
+      <div className="pl-cine__scrim" aria-hidden="true" />
+
       <div className="pl-topbar">
         <button type="button" className="pl-close" onClick={askExit} aria-label="خروج از بازی">✕</button>
+        {phase === 'beat' && (
+          <span className="pl-rec">
+            <span className="pl-rec__dot" aria-hidden="true" />
+            <span className="pl-rec__tc">{timecode}</span>
+          </span>
+        )}
         <span className="pl-counter">
-          {current ? `صحنهٔ ${fa(current.scenario.index)} از ${fa(current.scenario.total)}` : `BARDASHT PLAY`}
+          {current ? `صحنهٔ ${fa(current.scenario.index)} از ${fa(current.scenario.total)}` : 'BARDASHT PLAY'}
         </span>
       </div>
 
@@ -277,26 +318,28 @@ export default function PlayClient({ slug, title, firstPrelude, totalBeats, tota
       <div className="pl-body">
         {phase === 'prelude' && (
           <>
-            <div className="pl-stage" data-scene="s1">
-              <span className="pl-stage__num">۰۱</span>
-              <p className="pl-stage__caption">{title}</p>
-            </div>
-            <div className="pl-brief">
-              <p className="pl-brief__label">پیش از شروع</p>
-              <p className="pl-brief__text">این انتخاب‌ها امتیاز ندارند؛ فقط حال صحنه را می‌سازند.</p>
+            <div className="pl-stage">
+              <div className="pl-open">
+                <div className="pl-open__clap" aria-hidden="true">
+                  <span /><span /><span /><span /><span />
+                </div>
+                <span className="pl-open__kicker">صحنهٔ ۰۱ از {fa(firstScene?.total || totalScenarios || 3)}</span>
+                <h1 className="pl-open__title">{firstScene?.title || title}</h1>
+                {firstScene?.short && <p className="pl-open__short">{firstScene.short}</p>}
+              </div>
             </div>
 
             <div className="pl-dialogue">
               <p className="pl-speaker">تو در این سه صحنه کیستی؟</p>
-              <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
+              <div className="pl-identity">
                 {[['female', 'بازیگر زن'], ['male', 'بازیگر مرد']].map(([key, label]) => (
                   <button
                     key={key}
                     type="button"
                     className={`pl-opt ${gender === key ? 'is-selected' : ''}`}
-                    style={{ padding: '12px 16px', border: '1px solid rgba(237,230,214,.12)', borderRadius: 3 }}
                     onClick={() => setGender(key)}
                   >
+                    <span className="pl-opt__mark" aria-hidden="true" />
                     <span className="pl-opt__body"><span className="pl-opt__text">{label}</span></span>
                   </button>
                 ))}
@@ -332,16 +375,21 @@ export default function PlayClient({ slug, title, firstPrelude, totalBeats, tota
           </>
         )}
 
-        {phase === 'preludeNext' && nextPrelude && (
+        {phase === 'preludeNext' && nextPrelude && openSlate && (
           <>
-            <div className="pl-stage" data-scene={current?.scenario?.key || 's2'}>
-              <span className="pl-stage__num">{fa(current?.scenario?.index || 2)}</span>
-              <p className="pl-stage__caption">{current?.scenario?.title}</p>
+            <div className="pl-stage">
+              <div className="pl-open">
+                <div className="pl-open__clap" aria-hidden="true">
+                  <span /><span /><span /><span /><span />
+                </div>
+                <span className="pl-open__kicker">
+                  صحنهٔ {fa(openSlate.index)} از {fa(openSlate.total)} — پیش‌درآمد
+                </span>
+                <h1 className="pl-open__title">{openSlate.title}</h1>
+                {openSlate.short && <p className="pl-open__short">{openSlate.short}</p>}
+              </div>
             </div>
-            <div className="pl-brief">
-              <p className="pl-brief__label">پیش‌درآمد</p>
-              <p className="pl-brief__text">{nextPrelude.note}</p>
-            </div>
+
             <div className="pl-dialogue">
               <p className="pl-line">{nextPrelude.prompt}</p>
               <ul className="pl-options">
@@ -354,6 +402,7 @@ export default function PlayClient({ slug, title, firstPrelude, totalBeats, tota
                   </li>
                 ))}
               </ul>
+              {nextPrelude.note && <p className="pl-under">{nextPrelude.note}</p>}
             </div>
             {error && <p className="pl-msg pl-msg--err" style={{ marginTop: 14 }}>{error}</p>}
           </>
@@ -361,10 +410,24 @@ export default function PlayClient({ slug, title, firstPrelude, totalBeats, tota
 
         {phase === 'beat' && current && (
           <>
-            <div className="pl-stage" data-scene={current.scenario.key}>
-              <span className="pl-stage__num">{fa(current.scenario.index)}</span>
-              <p className="pl-stage__caption">{current.scenario.scene}</p>
-            </div>
+            {isSceneOpening ? (
+              <div className="pl-stage">
+                <div className="pl-open">
+                  <span className="pl-open__kicker">
+                    صحنهٔ {fa(current.scenario.index)} از {fa(current.scenario.total)}
+                  </span>
+                  <h2 className="pl-open__title">{current.scenario.title}</h2>
+                  <p className="pl-stage__caption">{current.scenario.scene}</p>
+                </div>
+              </div>
+            ) : (
+              <div className="pl-stage pl-stage--tight">
+                <div className="pl-scene-chip">
+                  <span className="pl-scene-chip__num">{fa(current.scenario.index)}</span>
+                  <span className="pl-scene-chip__title">{current.scenario.title}</span>
+                </div>
+              </div>
+            )}
 
             <div className="pl-brief">
               <p className="pl-brief__label">بریف نقش</p>
@@ -378,9 +441,10 @@ export default function PlayClient({ slug, title, firstPrelude, totalBeats, tota
 
             <ul className="pl-options">
               {current.beat.options.map((opt, i) => (
-                <li key={opt.key} style={{ animationDelay: `${i * 70}ms` }}>
+                <li key={opt.key}>
                   <button
                     type="button"
+                    style={{ animationDelay: `${i * 70}ms` }}
                     className={`pl-opt ${opt.type === 'silence' ? 'pl-opt--silence' : ''}`}
                     onClick={() => { if (submitted.current) return; submitted.current = true; submit(opt.key); }}
                     disabled={busy}
@@ -395,21 +459,14 @@ export default function PlayClient({ slug, title, firstPrelude, totalBeats, tota
               ))}
             </ul>
 
-            <div className="pl-timer">
-              <div
-                className="pl-timer__bar"
-                style={{ transform: `scaleX(${Math.max(0, Math.min(1, remaining / (current.beat.timeSec || 40)))})` }}
-              />
-            </div>
-            <p className="pl-timer__num">{fa(remaining)}</p>
-            {error && <p className="pl-msg pl-msg--err">{error}</p>}
+            {error && <p className="pl-msg pl-msg--err" style={{ marginTop: 14 }}>{error}</p>}
           </>
         )}
 
         {phase === 'reaction' && (
           <>
             {timedOut ? (
-              <div className="pl-stage pl-stage--reaction" data-scene={current?.scenario?.key}>
+              <div className="pl-stage pl-stage--reaction">
                 <p className="pl-stage__caption">وقت این لحظه تمام شد. این لحظه در محاسبه نمی‌آید.</p>
               </div>
             ) : (
@@ -418,7 +475,7 @@ export default function PlayClient({ slug, title, firstPrelude, totalBeats, tota
                   <p className="pl-picked__label">انتخاب تو</p>
                   <p className="pl-picked__text">{picked?.label}</p>
                 </div>
-                <div className="pl-stage pl-stage--reaction" data-scene={current?.scenario?.key}>
+                <div className="pl-stage pl-stage--reaction">
                   <p className="pl-stage__caption">{reaction}</p>
                 </div>
               </>
@@ -465,6 +522,20 @@ export default function PlayClient({ slug, title, firstPrelude, totalBeats, tota
           </div>
         )}
       </div>
+
+      {phase === 'beat' && current && (
+        <div className={`pl-timerbar${remaining <= 8 ? ' is-low' : ''}`}>
+          <div className="pl-timerbar__inner">
+            <div className="pl-timer">
+              <div
+                className="pl-timer__bar"
+                style={{ transform: `scaleX(${Math.max(0, Math.min(1, remaining / beatSeconds))})` }}
+              />
+            </div>
+            <span className="pl-timer__num">{fa(remaining)}″</span>
+          </div>
+        </div>
+      )}
 
       {confirmExit && (
         <div className="pl-overlay" role="dialog" aria-modal="true">

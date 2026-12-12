@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import PlayClient from '@/components/PlayClient';
 import { getPublishedGame } from '@/lib/play/game';
-import { publicPrelude, timelineOf } from '@/lib/play/flow';
+import { publicPrelude, scenarioMeta, timelineOf } from '@/lib/play/flow';
 import '../../play.css';
 
 export const dynamic = 'force-dynamic';
@@ -26,6 +26,7 @@ export default async function PlayStartPage({ params }) {
     <PlayClient
       slug={slug}
       title={game.title}
+      firstScene={firstScenario ? scenarioMeta(content, firstScenario, 0) : null}
       firstPrelude={publicPrelude(firstScenario)}
       totalBeats={totalBeats}
       totalScenarios={(content.scenarios || []).length}
