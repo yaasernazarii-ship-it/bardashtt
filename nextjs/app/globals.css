@@ -784,11 +784,73 @@ body.nav-open {
 .cafe-fab:active { transform: translateY(0) scale(.97); }
 .cafe-fab > svg { display: block; flex-shrink: 0; }
 .cafe-fab__out { display: none; }
-/* وقتی منوی پشتیبانی باز است، دکمهٔ کافه زیر آن نمی‌ماند */
-body:has(.sup-fab.open) .cafe-fab { opacity: 0; pointer-events: none; }
+
+/* دکمهٔ شناور «بازی» — بین دکمهٔ کافه و دکمهٔ «پاسخ‌گو ۲۴ ساعته»، با همان ظاهر */
+.play-fab {
+  position: relative;
+  display: inline-flex; flex-direction: column; align-items: flex-start;
+  pointer-events: none; /* ستون والد کلیک‌ها را نمی‌بلعد؛ خودِ دکمه فعال می‌شود */
+}
+.play-fab__btn {
+  display: inline-flex; align-items: center; gap: 9px;
+  pointer-events: auto;
+  padding: 11px 18px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255,215,0,.35);
+  background: linear-gradient(135deg, #FFE066 0%, var(--gold) 60%, #E8B800 100%);
+  color: var(--dark); font-family: inherit; font-size: .85rem; font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 12px 30px rgba(0,0,0,.28), 0 2px 0 rgba(255,255,255,.25) inset;
+  transition: transform .2s ease, box-shadow .2s ease, opacity .2s ease;
+}
+.play-fab__btn:hover { transform: translateY(-2px); box-shadow: 0 16px 36px rgba(0,0,0,.32); }
+.play-fab__btn:active { transform: translateY(0) scale(.97); }
+.play-fab__btn svg { display: block; flex-shrink: 0; }
+
+/* حباب پیشنهاد بازی — ۱۵ ثانیه پس از ورود، یک‌بار در هر نشست */
+.play-fab__hint {
+  position: absolute; bottom: calc(100% + 10px); left: 0;
+  width: 262px; max-width: min(262px, calc(100vw - 36px));
+  display: flex; align-items: flex-start; gap: 8px;
+  pointer-events: auto;
+  padding: 12px 10px 12px 14px; border-radius: 14px;
+  background: #1f1f1f; border: 1px solid rgba(255,215,0,.4);
+  box-shadow: 0 20px 48px rgba(0,0,0,.45);
+  animation: playHintIn .32s ease-out both;
+}
+.play-fab__hint p {
+  margin: 0; flex: 1; font-size: .80rem; line-height: 1.75;
+  color: rgba(255,255,255,.9); font-weight: 600;
+}
+.play-fab__close {
+  flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 50%; cursor: pointer;
+  background: rgba(255,255,255,.08); border: 0; color: rgba(255,255,255,.7);
+  transition: background .15s ease, color .15s ease;
+}
+.play-fab__close:hover { background: rgba(255,255,255,.16); color: #fff; }
+/* حلقهٔ ملایم دور دکمه، فقط چند بار، تا حباب دیده شود و اذیت نکند */
+.play-fab.is-nudging .play-fab__btn { animation: playFabPulse 1.8s ease-in-out 2; }
+@keyframes playHintIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes playFabPulse {
+  0%, 100% { box-shadow: 0 12px 30px rgba(0,0,0,.28), 0 2px 0 rgba(255,255,255,.25) inset; }
+  50% { box-shadow: 0 12px 30px rgba(0,0,0,.28), 0 0 0 6px rgba(255,215,0,.22); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-fab__hint { animation: none; }
+  .play-fab.is-nudging .play-fab__btn { animation: none; }
+}
+/* وقتی منوی پشتیبانی باز است، دکمهٔ بازی زیر آن نمی‌ماند */
+body:has(.sup-fab.open) .cafe-fab,
+body:has(.sup-fab.open) .play-fab { opacity: 0; pointer-events: none; }
 @media (max-width: 767px) {
   .fab-stack { bottom: calc(74px + env(safe-area-inset-bottom)); left: 14px; }
   .sup-fab__btn { padding: 10px 14px; font-size: .78rem; }
+  .play-fab__btn { padding: 10px 14px; font-size: .78rem; }
+  .play-fab__hint { width: 232px; padding: 11px 10px 11px 12px; }
+  .play-fab__hint p { font-size: .76rem; }
   .cafe-fab { padding: 10px 14px; font-size: .78rem; }
 }
 

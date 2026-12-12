@@ -27,6 +27,7 @@ export default async function PageLayout({ children }) {
     drawerTitle: t('nav.drawer.title'),
     drawerSubtitle: t('nav.drawer.subtitle'),
     playLabel: t('play.nav.label'),
+    playHint: t('play.nav.hint'),
   };
   const pageHeaderSlides = {
     '/news': splitLines(t('header.news.slides')),

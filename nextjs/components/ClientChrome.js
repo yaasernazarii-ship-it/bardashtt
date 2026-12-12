@@ -6,6 +6,7 @@ import Nav from './Nav';
 import Footer from './Footer';
 import SupportChat from './SupportChat';
 import SupportFab from './SupportFab';
+import PlayFab from './PlayFab';
 import CafeFab from './CafeFab';
 import MobileBottomNav from './MobileBottomNav';
 
@@ -28,11 +29,12 @@ export default function ClientChrome({ children, logo, nav, footer }) {
       <main>{children}</main>
       <Footer content={footer} />
       <MobileBottomNav />
-      {/* کافه و پشتیبانی در یک ستون واحد: کافه بالا، پشتیبانی دقیقاً زیرش */}
+      {/* کافه، بازی و پشتیبانی در یک ستون واحد: بازی بالای دکمهٔ پشتیبانی */}
       {standalone ? null : (
         <>
           <div className="fab-stack">
             <CafeFab label={nav.cafeLabel} href={nav.cafeHref} />
+            <PlayFab label={nav.playLabel} hint={nav.playHint} />
             <SupportFab onOpenChat={() => setChatOpen(true)} labels={{
               button: nav.supportButton,
               faq: nav.supportFaq,

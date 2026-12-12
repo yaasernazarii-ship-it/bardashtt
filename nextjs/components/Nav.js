@@ -61,14 +61,10 @@ const FALLBACK_TEXT = {
 
 export default function Nav({ onOpenChat, logo, content, hideSupport = false }) {
   const c = { ...FALLBACK_TEXT, ...(content || {}) };
-  // ورودی «بازی» از رجیستری متن‌ها می‌آید (play.nav.label)؛ اگر مدیر آن را خالی
-  // کند، آیتم هم از منو حذف می‌شود. اگر خودش /play را در منو گذاشته باشد،
-  // دوباره اضافه نمی‌شود.
-  const playLabel = String(content?.playLabel || '').trim();
-  const baseLinks = content?.menu?.length ? content.menu : FALLBACK_LINKS;
-  const navLinks = !playLabel || baseLinks.some((item) => item.href === '/play')
-    ? baseLinks
-    : [...baseLinks, { href: '/play', label: playLabel }];
+  // «بازی» دیگر در ردیف صفحات نیست؛ به‌صورت دکمهٔ شناور بالای دکمهٔ پشتیبانی
+  // نمایش داده می‌شود (PlayFab). اگر مدیر خودش /play را در منو گذاشته باشد،
+  // همان آیتم دستی دست‌نخورده می‌ماند.
+  const navLinks = content?.menu?.length ? content.menu : FALLBACK_LINKS;
   const [menuOpen, setMenuOpen] = useState(false);
   const [openIndex, setOpenIndex] = useState(null);
   const [openSub, setOpenSub] = useState(false);
