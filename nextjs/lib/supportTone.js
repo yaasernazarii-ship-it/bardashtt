@@ -1,4 +1,5 @@
 import { normalize, tokens } from './siteIndex';
+import { tidy } from './persianText';
 
 // تحلیل نیت بازدیدکننده و ساخت پاسخ با لحن انسانی و هدایتگر.
 //
@@ -133,47 +134,47 @@ const NEXT_STEP = {
   register: {
     label: 'ثبت‌نام رایگان',
     path: '/register',
-    line: 'اگر دوست داشتید، از همین‌جا ثبت‌نام رایگان را شروع کنید',
+    line: 'ثبت‌نام رایگان',
   },
   audition: {
     label: 'ثبت درخواست تست بازیگری',
     path: '/audition',
-    line: 'برای تست بازیگری می‌توانید از همین‌جا درخواست بدهید',
+    line: 'درخواست تست بازیگری',
   },
   online: {
     label: 'دوره‌های غیرحضوری',
     path: '/online-learning',
-    line: 'دوره‌های غیرحضوری را از همین‌جا ببینید',
+    line: 'دوره‌های غیرحضوری',
   },
   verify: {
     label: 'استعلام گواهی‌نامه',
     path: '/verify',
-    line: 'اصالت گواهی را از همین‌جا می‌توانید بررسی کنید',
+    line: 'استعلام گواهی‌نامه',
   },
   blog: {
     label: 'مقاله‌های آموزشی بازیگری',
     path: '/blog',
-    line: 'این مقاله‌ها برای شروع خوب‌اند',
+    line: 'مقاله‌های آموزشی',
   },
   courses: {
     label: 'دوره‌های حضوری',
     path: '/courses',
-    line: 'جزئیات دوره‌ها را از همین‌جا ببینید',
+    line: 'جزئیات دوره‌ها',
   },
   play: {
     label: 'بازی تعاملی سایت',
     path: '/play',
-    line: 'بازی تعاملی را از همین‌جا امتحان کنید',
+    line: 'بازی تعاملی',
   },
   book: {
     label: 'معرفی و سفارش کتاب',
     path: '/social-responsibility',
-    line: 'معرفی و سفارش کتاب را از همین‌جا ببینید',
+    line: 'معرفی و سفارش کتاب',
   },
   actors: {
     label: 'بانک بازیگران',
     path: '/actors',
-    line: 'بانک بازیگران را از همین‌جا ببینید',
+    line: 'بانک بازیگران',
   },
 };
 
@@ -223,42 +224,35 @@ const OPENERS = {
   general: 'خوشحالم که پرسیدید.',
 };
 
-const CLOSERS = [
-  'سؤال دیگری داشتید، همین‌جا بنویسید.',
-  'اگر ابهامی ماند، بپرسید.',
-  'هر وقت خواستید، همین‌جا هستم.',
-];
-
 // پاسخ را با لحن انسانی می‌چیند. متن سایت هستهٔ پاسخ است و این لایه فقط
 // سلام، پیوند و قدم بعدی اضافه می‌کند.
-export function composeReply({ core, path, intent, name = '' }) {
+// `direct` برای وقتی است که پاسخ از یک مدخلِ مشخص آمده و باید همان صفحه
+// پیشنهاد شود، نه قدم بعدیِ عمومیِ نیت (کتاب → صفحهٔ کتاب، نه فرم ثبت‌نام).
+export function composeReply({ core, path, intent, name = '', direct = null }) {
   const who = String(name || '').trim();
   const greet = who ? `${who} عزیز، ` : '';
   const opener = OPENERS[intent.key] || OPENERS.general;
 
   // اگر پاسخ سایت خودش با سلام یا جملهٔ خبری شروع می‌شود، تکرارش نمی‌کنیم.
-  const body = String(core || '').trim();
+  const body = tidy(String(core || '').trim());
   const startsNaturally = /^(بله|خیر|در حال حاضر|آموزش|دوره|شهریه|هزینه|شماره|نشانی|برای)/.test(body);
 
   let text = startsNaturally
     ? `${greet}${body}`
     : `${greet}${opener} ${body}`;
 
-  // قدم بعدی: فقط اگر نیت واقعی بود و لینک معتبر داشت.
-  const step = intent.next ? NEXT_STEP[intent.next] : null;
+  // قدم بعدی: فقط اگر نیت واقعی بود و لینک معتبر داشت. اگر `direct` داده
+  // شده باشد (پاسخ آموخته‌شده با صفحهٔ مشخص خودش)، همان اولویت دارد.
+  const step = direct
+    ? { label: 'صفحهٔ مرتبط', path: direct.path, line: direct.line || 'همین صفحه' }
+    : intent.next ? NEXT_STEP[intent.next] : null;
   const url = step ? absoluteUrl(step.path) : null;
 
-  // اگر پاسخ خودش گفت «فرم ثبت‌نام را پر کنید»، تکرار خط CTA فقط حشو است؛
-  // در آن حالت فقط لینک کوتاه اضافه می‌شود.
-  const alreadyMentionsAction = /ثبت‌?\s*نام|فرم|درخواست/.test(body) && intent.next === 'register';
-  if (alreadyMentionsAction && url && !text.includes(url)) {
-    text = `${text}\n\nلینک مستقیم: ${url}`;
-  } else if (step && url && !text.includes(url)) {
+  // لینک همیشه در یک خط کوتاه جدا می‌آید. پاسخ بلند، لینک را از دید
+  // بازدیدکننده بیرون می‌برد؛ این خط باید آخرین چیزی باشد که می‌بیند و
+  // یک‌خطی جا شود.
+  if (step && url && !text.includes(url)) {
     text = `${text}\n\n${step.line}: ${url}`;
-  } else if (!url) {
-    // بدون لینک: یک جملهٔ انسانی ببندد تا پاسخ خشک نماند.
-    const closer = CLOSERS[Math.floor(body.length / 90) % CLOSERS.length];
-    if (!text.endsWith(closer)) text = `${text}\n\n${closer}`;
   }
 
   return { text, path: step?.path || null };
@@ -267,7 +261,7 @@ export function composeReply({ core, path, intent, name = '' }) {
 // پاسخ آمادهٔ نبودِ اطلاعات، با لحن و قدم بعدی.
 export function composeFallback() {
   return {
-    text: 'این مورد را در اطلاعات سایت پیدا نکردم و نمی‌خواهم چیزی از خودم بگویم که درست نباشد. پیام شما برای همکاران ما ثبت شد و در اولین فرصت پاسخ می‌دهند. اگر عجله دارید، با شمارهٔ ۰۲۱-۹۱۰۹۰۹۳۴ تماس بگیرید یا همین‌جا شماره‌تان را بگذارید تا تماس بگیریم.',
+    text: 'این مورد را در اطلاعات سایت پیدا نکردم و نمی‌خواهم حدس بزنم. پیام‌تان برای همکاران ثبت شد. اگر عجله دارید، با ۰۲۱-۹۱۰۹۰۹۳۴ تماس بگیرید.',
     path: '/faq',
   };
 }
@@ -275,7 +269,7 @@ export function composeFallback() {
 // پاسخ خوش‌آمد و دعوت به گفت‌وگو.
 export function composeGreeting() {
   return {
-    text: 'سلام و وقت بخیر! خوش آمدید. هر ساعت از شبانه‌روز همین‌جا در خدمت هستم.\n\nمی‌توانم دربارهٔ دوره‌ها، هزینه، شعب، ثبت‌نام، تست بازیگری یا گواهی‌نامه راهنمایی‌تان کنم. چه چیزی می‌خواهید بدانید؟',
+    text: 'سلام و وقت بخیر! هر ساعت از شبانه‌روز همین‌جا در خدمت هستم.\n\nدربارهٔ دوره‌ها، هزینه، شعبه، ثبت‌نام یا گواهی‌نامه بپرسید.',
     path: '/courses',
   };
 }
@@ -291,7 +285,7 @@ export function composeThanks() {
 // وقتی کاربر ناراضی است: اول همدلی، بعد راه پیگیری واقعی.
 export function composeComplaint() {
   return {
-    text: 'متأسفم که این تجربه را داشتید و ممنون که گفتید. پیام شما را با اولویت برای مدیر پشتیبانی ثبت می‌کنم تا شخصاً پیگیری کند. اگر شمارهٔ تماس‌تان را همین‌جا بگذارید، زودتر با شما تماس می‌گیریم.',
+    text: 'متأسفم که این تجربه را داشتید. پیام شما با اولویت برای مدیر پشتیبانی ثبت شد. اگر شماره‌تان را همین‌جا بنویسید، زودتر تماس می‌گیریم.',
     path: '/faq',
   };
 }

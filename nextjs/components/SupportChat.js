@@ -112,11 +112,16 @@ export default function SupportChat({ isOpen, onClose }) {
   function startChat() {
     if (!userName.trim()) { nameRef.current?.focus(); return; }
     setStep('chat');
-    setMessages([{ id: 'welcome', role: 'bot', body: `سلام ${userName.trim()} عزیز، خوش آمدید. پیامتون رو بنویسید؛ پشتیبانی همین‌جا پاسخ می‌ده.` }]);
+    setMessages([{
+      id: 'welcome',
+      role: 'bot',
+      body: `سلام ${userName.trim()} عزیز، خوش آمدید. پیامتون رو بنویسید؛ پشتیبانی همین‌جا پاسخ می‌ده.`,
+      suggestions: ['دوره‌های حضوری چه‌هایی هستند؟', 'شهریه دوره‌ها چقدر است؟', 'آدرس شعبه‌ها کجاست؟'],
+    }]);
   }
 
-  async function sendMsg() {
-    const msg = inputVal.trim();
+  async function sendMsg(text) {
+    const msg = String(typeof text === 'string' ? text : inputVal).trim();
     if (!msg || sending) return;
     setInputVal('');
     setSending(true);
@@ -145,6 +150,9 @@ export default function SupportChat({ isOpen, onClose }) {
     } catch { /* silent */ }
     setSending(false);
   }
+
+  const lastMsg = messages[messages.length - 1];
+  const lastBot = lastMsg && lastMsg.role === 'bot' ? lastMsg : null;
 
   return (
     <div className={`support-chat-box${open ? ' open' : ''}`}>
@@ -180,6 +188,23 @@ export default function SupportChat({ isOpen, onClose }) {
                 {linkify(m.body)}
               </div>
             ))}
+            {/* گزینه‌های پیشنهادی فقط زیر آخرین پاسخ می‌آیند؛ اگر زیر همه
+                بمانند، گفتگو شلوغ می‌شود و کاربر نمی‌داند کدام تازه است. */}
+            {lastBot?.suggestions?.length ? (
+              <div className="chat-suggest">
+                {lastBot.suggestions.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className="chat-suggest__chip"
+                    disabled={sending}
+                    onClick={() => sendMsg(s)}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
           <div className="support-chat-foot">
             <input ref={inputRef} type="text" placeholder="پیام بنویسید..." value={inputVal}

@@ -500,6 +500,36 @@ model SupportMessage {
   @@index([conversationId, createdAt])
 }
 
+// پاسخ‌های آموخته‌شدهٔ پاسخ‌گوی ۲۴ ساعته. مدیری که برای یک پرسش پاسخ می‌نویسد،
+// همان پاسخ پیش از جست‌وجوی عمومی سایت بررسی می‌شود؛ این تنها راه بهبود ربات
+// بدون هیچ سرویس هوش مصنوعی است.
+model BotAnswer {
+  id        String   @id @default(cuid())
+  question  String // پرسش نمونه (عنوان) که با پیام بازدیدکننده تطبیق داده می‌شود
+  keywords  String? // واژه‌های کلیدی اضافه، جدا با ویرگول
+  answer    String
+  url       String? // صفحهٔ مرتبط برای لینک پایانی
+  published Boolean  @default(true)
+  hits      Int      @default(0) // چند بار این پاسخ واقعاً استفاده شد
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([published, updatedAt])
+}
+
+// پرسش‌هایی که ربات نتوانست پاسخ بدهد. هر پرسش یک ردیف است با شمارندهٔ تکرار؛
+// مدیر در پنل می‌بیند چه چیزی بی‌پاسخ مانده و برایش پاسخ می‌نویسد.
+model BotUnknown {
+  id         String   @id @default(cuid())
+  question   String   @unique
+  count      Int      @default(1)
+  answered   Boolean  @default(false)
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@index([answered, lastSeenAt])
+}
+
 model Post {
   id          String    @id @default(cuid())
   title       String

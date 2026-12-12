@@ -289,7 +289,7 @@ async function playEntries() {
       title: `${g.title} — بازی تعاملی`,
       // واژهٔ «سایت» عمداً آمده است: پرسش رایج «این بازی جدید سایت چیه؟» است
       // و بدون آن، واژهٔ «بازی» به خبرهای سینمایی با بازیگرها می‌چسبید.
-      text: [`بازی تعاملی سایت: ${g.title}`, g.tagline || '', g.description || ''].filter(Boolean).join(' '),
+      text: [`بازی تعاملی سایت: ${g.title}`, g.tagline || '', g.description || ''].filter(Boolean).join(' — '),
       url: '/play',
     })).filter((e) => e.text.trim().length > 20);
   } catch {
@@ -385,7 +385,20 @@ const STOP = new Set([
   // فعل‌های دیدن و گفتن در پرسش‌های محاوره‌ای («بازیگرها رو کجا ببینم؟»)
   // موضوع پرسش نیستند و فقط پوشش را پایین می‌آورند.
   'ببینم', 'ببینید', 'ببینم؟', 'بدید', 'بدهید', 'بگین', 'بگید', 'بشه؟',
+  // صرف‌های «هستن» و واژه‌های نسبت خانوادگی. «دخترم ۱۲ سالشه» دربارهٔ سن است،
+  // نه دربارهٔ دختر؛ اگر «دخترم» محتوا شمرده شود، واژهٔ «سن» در پرسش کم‌رنگ
+  // می‌شود و پاسخ به متن بی‌ربط می‌چسبد.
+  'هستند', 'هستن', 'هستم', 'هستیم', 'بودند', 'بودید',
+  'دخترم', 'پسرم', 'دختر', 'پسر', 'بچه', 'بچهم', 'فرزند', 'فرزندم',
+  // شکل‌های محاوره‌ای «می‌توانم» و «ثبت‌نامش» که نیم‌فاصله آن‌ها را به دو
+  // تکه می‌شکند و تکهٔ دومش هیچ معنایی ندارد؛ اگر بماند، پرسش «دخترم ۱۲
+  // سالشه می‌تونم ثبت‌نامش کنم؟» به‌خاطر دو واژهٔ بی‌معنا بی‌پاسخ می‌ماند.
+  'تونم', 'تونی', 'تونن', 'تونست', 'نامش', 'نامشون', 'بده', 'بدین',
+  // «جدید» وصف است، نه موضوع: «این بازی جدید سایت چیه؟» دربارهٔ بازی است.
+  'جدید', 'جدیده', 'جدیدی', 'جدیدترین',
 ]);
+
+export { STOP };
 
 export function tokens(text) {
   return normalize(text).split(' ').filter((w) => w.length >= 3 && !STOP.has(w));
@@ -398,11 +411,12 @@ const QUESTION_WORDS = new Set(['کجا', 'کی', 'چرا', 'چطور', 'چگو�
 // و «دوره» و «دوره‌ها» یکسان شمرده شوند. «مش/تش» شکل محاوره‌ای مالکیت است:
 // «ثبت نامش» باید با «ثبت‌نام» یکی شود، وگرنه پرسش «ثبت نامش کنم» به هیچ
 // مدخلی نمی‌رسد.
-function stem(word) {
-  return word
+export function stem(word) {
+  const s = word
     .replace(/(های|هایی|هایم|ها|هم|تان|شان|مان|مش|تش|یت|ات|اش|ام|ای)$/u, '')
-    .replace(/(تر|ترین)$/u, '')
-    || word;
+    .replace(/(تر|ترین)$/u, '');
+  // «نامش» → «نا» یک ریشهٔ بی‌معناست؛ کوتاه‌تر از سه حرف را نمی‌پذیریم.
+  return s.length >= 3 ? s : word;
 }
 
 function stemSet(list) {
@@ -411,7 +425,7 @@ function stemSet(list) {
 
 // هم‌معنی‌های رایج کاربران. بازدیدکننده «مدرک» می‌نویسد و سایت «گواهی‌نامه»
 // دارد؛ بدون این جدول، تطبیق واژه‌ای آن‌ها را به هم وصل نمی‌کند.
-const SYNONYMS = {
+export const SYNONYMS = {
   مدرک: ['گواهی', 'گواهینامه', 'مدرک'],
   گواهی: ['مدرک', 'گواهینامه'],
   قیمت: ['هزینه', 'شهریه', 'رایگان'],
@@ -447,7 +461,11 @@ function expand(qTokens) {
 }
 
 // امتیازدهی BM25 سبک. ورودی: پرسش و فهرست مدخل‌ها.
-export function searchSite(question, entries, { topN = 4, minScore = 1.2 } = {}) {
+// `unknownGate` سهم واژه‌های پرسش است که در هیچ مدخلی نیستند؛ اگر از این حد
+// بگذرد، پاسخ در سایت نیست و بهتر است صادقانه بگوییم نمی‌دانیم. «کلاس‌ها چند
+// جلسه است؟» نمونهٔ واقعی است: «جلسه» هیچ‌جای سایت نیست و پاسخ، پاراگرافی
+// بی‌ربط می‌شد.
+export function searchSite(question, entries, { topN = 4, minScore = 1.2, unknownGate = 0.5 } = {}) {
   const baseTokens = [...stemSet(tokens(question))];
   const qTokens = expand(baseTokens);
   // واژه‌های هم‌معنی وزن کمتری دارند: پرسش اصلی حرف اول را می‌زند.
@@ -458,6 +476,18 @@ export function searchSite(question, entries, { topN = 4, minScore = 1.2 } = {})
   for (const e of entries) {
     const seen = new Set(stemSet(tokens(`${e.title} ${e.text}`)));
     for (const w of qTokens) if (seen.has(w)) df.set(w, (df.get(w) || 0) + 1);
+  }
+
+  // دروازهٔ واژهٔ ناشناخته: واژه‌ای که نه خودش و نه هم‌معنی‌اش هیچ‌جا نیست،
+  // یعنی موضوع پرسش در سایت نیامده. اگر نیمی از پرسش چنین باشد، پاسخ دادن
+  // یعنی حدس زدن.
+  if (unknownGate < 1 && baseTokens.length) {
+    const unknown = baseTokens.filter((t) => {
+      if (df.get(t)) return false;
+      const variants = (SYNONYMS[t] || []).map((w) => stem(normalize(w)));
+      return !variants.some((v) => df.get(v));
+    });
+    if (unknown.length / baseTokens.length >= unknownGate) return [];
   }
 
   const N = entries.length;
@@ -532,7 +562,11 @@ export function searchSite(question, entries, { topN = 4, minScore = 1.2 } = {})
     const titleStemsArr = [...titleStems];
     if (/[?؟]\s*$/.test(String(e.title || '')) && titleStemsArr.length > 2) {
       const covered = titleStemsArr.filter((w) => qTokens.includes(w)).length;
-      score *= 0.55 + 0.45 * (covered / titleStemsArr.length);
+      const ratio = covered / titleStemsArr.length;
+      // عنوانی که کمتر از نیمی از واژه‌هایش در پرسش آمده، موضوع دیگری است:
+      // «این مسیر جایگزین کلاس حضوری است؟» نباید جواب «کلاس‌ها چند جلسه است؟»
+      // شود، فقط چون واژهٔ «کلاس» مشترک است.
+      score *= ratio >= 0.5 ? 0.55 + 0.45 * ratio : 0.4;
     }
 
     // تطبیق عبارت دوتایی: اگر دو واژهٔ پشت‌سرهم پرسش، در متن هم کنار هم آمده
@@ -549,11 +583,18 @@ export function searchSite(question, entries, { topN = 4, minScore = 1.2 } = {})
     // جریمهٔ طول: مدخل‌های بسیار بلند نباید به‌خاطر حجم زیاد برنده شوند.
     score = score / Math.sqrt(1 + words.length / 260);
 
+    // مدخلی که عنوانش هیچ واژه‌ای از پرسش را ندارد، معمولاً فقط واژه را
+    // اتفاقی در متنش دارد: «مسیر رشد هنرجو…» جواب «کلاس‌ها چند جلسه است؟»
+    // نیست. با دو واژه یا بیشتر، این نشانهٔ ضعف است.
+    if (baseTokens.length >= 2 && !titleStemsArr.some((w) => qTokens.includes(w))) score *= 0.6;
+
     // اولویت پاسخ مستقیم بر مقاله. کسی که در چت پشتیبانی «شماره تماس» را
     // می‌پرسد، جملهٔ کوتاه و دقیق می‌خواهد نه مقاله‌ای که واژه را چند بار
     // تکرار کرده. بدون این وزن، مقاله‌های بلند همیشه بر پرسش‌های متداول
     // پیشی می‌گرفتند.
-    const KIND_WEIGHT = { content: 1, course: 1, book: 1, video: 0.9, article: 0.55, news: 0.5 };
+    // «taught» پاسخی است که مدیر در پنل برای یک پرسش نوشته؛ چون دقیقاً برای
+    // همان پرسش نوشته شده، بر متن عمومی سایت اولویت دارد.
+    const KIND_WEIGHT = { taught: 1.8, content: 1, course: 1, book: 1, video: 0.9, article: 0.55, news: 0.5 };
     score *= KIND_WEIGHT[e.kind] ?? 1;
 
     if (score > 0) scored.push({ ...e, score, coverage, matched });

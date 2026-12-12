@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
+import AdminBotTraining from './AdminBotTraining';
 
 const timeFmt = new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit' });
 const dateFmt = new Intl.DateTimeFormat('fa-IR', { month: 'long', day: 'numeric' });
@@ -32,6 +33,7 @@ const FILTERS = [
 ];
 
 export default function AdminSupport() {
+  const [tab, setTab] = useState('chats'); // 'chats' | 'train'
   const [conversations, setConversations] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -119,6 +121,32 @@ export default function AdminSupport() {
   });
 
   return (
+    <div className="admin-support-wrap">
+      {/* دو حالت: پاسخ‌دادن به گفتگوها، و آموزش ربات برای پرسش‌هایی که
+          نتوانسته جواب بدهد. آموزش، راه بهبود پاسخ‌گو بدون هیچ سرویس بیرونی است. */}
+      <div className="admin-support-tabs" role="tablist" aria-label="بخش پشتیبانی">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'chats'}
+          className={`admin-support-tab${tab === 'chats' ? ' active' : ''}`}
+          onClick={() => setTab('chats')}
+        >
+          گفتگوها
+          {conversations.some((c) => c.adminUnread > 0) ? <span className="admin-support-tab__dot" aria-hidden="true" /> : null}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'train'}
+          className={`admin-support-tab${tab === 'train' ? ' active' : ''}`}
+          onClick={() => setTab('train')}
+        >
+          آموزش ربات
+        </button>
+      </div>
+
+      {tab === 'train' ? <AdminBotTraining /> : (
     <div className="admin-support">
       <div className="admin-support__list">
         <div className="admin-support__filters" role="tablist" aria-label="فیلتر گفتگوها">
@@ -199,6 +227,8 @@ export default function AdminSupport() {
           </>
         )}
       </div>
+    </div>
+      )}
     </div>
   );
 }

@@ -1,11 +1,16 @@
 import { loadContent, splitLines } from './siteContent';
 import { embedOne, chat, cosineSim, isAiConfigured } from './ai';
 import { prisma } from './prisma';
-import { siteIndex, searchSite, bestPassages, tokens } from './siteIndex';
+import { siteIndex, searchSite, bestPassages, tokens, stem, normalize, SYNONYMS } from './siteIndex';
+import { tidy } from './persianText';
 import {
   analyzeIntent, composeReply, composeGreeting, composeThanks,
   composeComplaint, composeFallback, absoluteUrl,
 } from './supportTone';
+import {
+  fixTypos, isMetaFollowUp, isFollowUp, topicTokens, clarifyFor,
+  taughtEntries, bumpTaughtHit, logUnknown, suggestionsFor, indexStats,
+} from './botBrain';
 
 // پاسخ‌گوی خودکار پشتیبانی — «پاسخ‌گو ۲۴ ساعته».
 //
@@ -16,9 +21,13 @@ import {
 //
 // ترتیب لایه‌ها:
 // ۱) سلام و احوال‌پرسی → پاسخ کوتاه.
-// ۲) جست‌وجو در فهرست سایت → بهترین جمله‌های همان متن سایت.
-// ۳) اگر سرویس هوش مصنوعی در دسترس بود → بازنویسی روان‌تر همان منابع سایت.
-// ۴) هیچ چیز پیدا نشد → صادقانه، بدون ساختن اطلاعات.
+// ۲) پاسخ‌های آموخته‌شده (آنچه مدیر در پنل برای یک پرسش نوشته) → همان پاسخ.
+// ۳) جست‌وجو در فهرست سایت → بهترین جمله‌های همان متن سایت.
+// ۴) اگر پرسش موضوع نداشت یا چند موضوع هم‌امتیاز داشت → سؤال روشن‌کننده.
+// ۵) اگر سرویس هوش مصنوعی در دسترس بود → بازنویسی روان‌تر همان منابع سایت.
+// ۶) هیچ چیز پیدا نشد → صادقانه، بدون ساختن اطلاعات؛ پرسش برای یادگیری ثبت می‌شود.
+//
+// لایه‌های ۱ تا ۴ و ۶ کاملاً مستقل‌اند و به هیچ سرویس بیرونی وصل نیستند.
 
 const SUPPORT_PROMPT = `تو پاسخ‌گوی پشتیبانی «خانواده برداشت» هستی؛ یک آموزشگاه بازیگری سینما.
 مثل یک همکار مهربان و باتجربه بنویس که تلفن آموزشگاه را جواب داده — نه مثل یک برگهٔ سایت.
@@ -49,12 +58,13 @@ function isOnlyGreeting(question) {
 const BASE = 'https://www.bardashtt.com';
 
 // متن سایت گاهی نشانه‌گذاری مارک‌داون دارد (`**متد پنج سؤال**`). چت مارک‌داون
-// را رندر نمی‌کند، پس ستاره‌ها عیناً به بازدیدکننده نشان داده می‌شدند.
+// را رندر نمی‌کند، پس ستاره‌ها عیناً به بازدیدکننده نشان داده می‌شدند. پس از
+// آن، غلط‌های نوشتاریِ خودِ متن سایت هم درست می‌شود (lib/persianText.js).
 function plain(text) {
-  return String(text || '')
+  return tidy(String(text || '')
     .replace(/\*\*|__|`/g, '')
     .replace(/[ \t]+/g, ' ')
-    .trim();
+    .trim());
 }
 
 // جست‌وجوی معنایی در دانش‌نامهٔ مدیر (کتاب و منابع تأییدشده). این هم بخشی از
@@ -103,9 +113,48 @@ function stepFor(top, intent) {
   return intent.next;
 }
 
+// واژهٔ کلیدیِ پرسش (کم‌تکرارترین واژه در فهرست) باید در مدخل برنده باشد.
+// «کلاس‌ها چند جلسه است؟» واژهٔ «جلسه» را دارد که فقط یک‌جا در سایت آمده؛
+// مدخلی که آن را ندارد، فقط نیمی از پرسش را دیده است.
+function requireKeyToken(hits, query, entries) {
+  if (hits.length < 1) return hits;
+  // پاسخ‌های پرمطمئن دست‌نخورده می‌مانند؛ این قاعده فقط برای جایی است که
+  // امتیاز پایین است و مدخل ممکن است فقط نیمی از پرسش را دیده باشد.
+  if (hits[0].score >= 10) return hits;
+  const base = [...new Set(tokens(query).map(stem))];
+  if (base.length < 2) return hits;
+
+  let stats;
+  try { stats = indexStats(entries); } catch { return hits; }
+  const rarest = base
+    .filter((t) => (stats.df.get(t) || 0) > 0)
+    .sort((a, b) => (stats.df.get(a) || 0) - (stats.df.get(b) || 0))[0];
+  // واژه‌ای که هیچ‌جای سایت نیست را دروازهٔ واژهٔ ناشناخته در searchSite
+  // گرفته است؛ اینجا فقط واژه‌های موجود مهم‌اند.
+  if (!rarest) return hits;
+
+  const variants = [rarest, ...(SYNONYMS[rarest] || []).map((w) => stem(normalize(w)))];
+  // عبارت دوتاییِ پرسش («ساعت کاری») باید در مدخل هم کنار هم آمده باشد؛
+  // مدخلی که فقط «کاری» را در جملهٔ دیگری دارد، جواب «ساعت کاری» نیست.
+  const norm = normalize(query);
+  const phrases = [];
+  for (let i = 0; i < base.length - 1; i++) {
+    const pair = `${base[i]} ${base[i + 1]}`;
+    if (norm.includes(pair)) phrases.push(pair);
+  }
+
+  const keep = hits.filter((h) => {
+    const entryNorm = normalize(`${h.title} ${h.text}`);
+    if (phrases.length && !phrases.some((p) => entryNorm.includes(p))) return false;
+    const words = new Set(tokens(`${h.title} ${h.text}`).map(stem));
+    return variants.some((v) => words.has(v));
+  });
+  return keep;
+}
+
 // پاسخ خودکار به یک پیام پشتیبانی.
-// خروجی: { answer, source, url }
-// source: 'greeting' | 'site' | 'ai' | 'none'
+// خروجی: { answer, source, url, suggestions }
+// source: 'greeting' | 'thanks' | 'complaint' | 'taught' | 'site' | 'clarify' | 'ai' | 'none'
 export async function answerSupportMessage(question, { history = [] } = {}) {
   const intent = analyzeIntent(question, history);
 
@@ -113,24 +162,116 @@ export async function answerSupportMessage(question, { history = [] } = {}) {
   // پاسخش «سلام، چه چیزی می‌خواهید بدانید؟» نیست.
   if (intent.key === 'thanks') {
     const t = composeThanks();
-    return { answer: t.text, source: 'thanks', url: t.path };
+    return { answer: t.text, source: 'thanks', url: t.path, suggestions: [] };
   }
   if (intent.key === 'complaint') {
     const c = composeComplaint();
-    return { answer: c.text, source: 'complaint', url: c.path };
+    return { answer: c.text, source: 'complaint', url: c.path, suggestions: [] };
   }
 
   if (isOnlyGreeting(question)) {
     const g = composeGreeting();
-    return { answer: g.text, source: 'greeting', url: g.path };
+    return { answer: g.text, source: 'greeting', url: g.path, suggestions: suggestionsFor('general') };
   }
 
-  // ۱) جست‌وجو در کل محتوای سایت.
-  let hits = [];
+  // پرسش «قیمتش چنده؟» به‌تنهایی موضوع ندارد؛ از پیام قبلی استفاده می‌شود
+  // تا گفتگو ادامه پیدا کند، نه اینکه از صفر شروع شود.
+  const prevVisitor = [...history].reverse().find((m) => m.role === 'visitor' && m.body !== question);
+  const topic = prevVisitor ? topicTokens(prevVisitor.body) : [];
+
+  let entries = [];
+  try { entries = await siteIndex(); } catch { entries = []; }
+
+  // غلط تایپی و شکل محاوره‌ای واژه‌ها پیش از جست‌وجو اصلاح می‌شود.
+  const query = fixTypos(question, entries);
+
+  // «بیشتر توضیح بده» پرسش تازه نیست؛ همان پاسخ قبلی بازتر گفته می‌شود.
+  // موضوع از آخرین پیام «محتوادار» گرفته می‌شود، نه از آخرین پیام: اگر
+  // کاربر پیش‌تر «هزینه‌اش چنده؟» پرسیده باشد، آن پیام خودش موضوع ندارد.
+  if (prevVisitor && isMetaFollowUp(question)) {
+    const substantive = [...history].reverse()
+      .find((m) => m.role === 'visitor' && tokens(m.body).length >= 2 && m.body !== question);
+    const base = substantive || prevVisitor;
+    const prevQuery = fixTypos(base.body, entries);
+    const prevTop = searchSite(prevQuery, entries, { topN: 3, minScore: 3 })
+      .filter((h) => h.kind !== 'news' && h.kind !== 'article')[0];
+    if (prevTop) {
+      const more = plain(bestPassages(prevTop, prevQuery, { maxSentences: 4, maxChars: 560 }));
+      if (more.length > 120) {
+        const composed = composeReply({
+          core: more,
+          path: prevTop.url,
+          intent: { ...intent, next: null },
+          name: '',
+          direct: { path: prevTop.url, line: 'همین صفحه' },
+        });
+        return { answer: composed.text, source: 'site', url: composed.path || prevTop.url, suggestions: suggestionsFor(intent.key) };
+      }
+    }
+  }
+
+  // ۱) پاسخ‌های آموخته‌شده. مدیری که برای یک پرسش پاسخ نوشته، انتظار دارد
+  //    همان پرسش دیگر بی‌پاسخ نماند؛ پس این‌ها پیش از جست‌وجوی عمومی دیده
+  //    می‌شوند. ولی فقط وقتی برنده‌اند که پرسش را واقعاً پوشش بدهند، وگرنه
+  //    یک پاسخ آموخته‌شده دربارهٔ کتاب، پرسش دوره را می‌دزدد.
+  let siteHits = [];
+  try { siteHits = searchSite(query, entries, { topN: 4, minScore: 3 }); } catch { siteHits = []; }
+
+  // خبر و مقاله پاسخ پشتیبانی نیستند، مگر خودِ کاربر خبر بخواهد. «گفتن
+  // حقیقت درباره صاحبان قدرت هزینه دارد» جواب «هزینهٔ دوره چنده؟» نیست.
+  const wantsNews = /خبر|اخبار|رویداد|آخرین/.test(normalize(question));
+  if (!wantsNews) siteHits = siteHits.filter((h) => h.kind !== 'news');
+
+  // واژهٔ کلیدیِ پرسش باید در مدخل باشد. اگر پرسش «کلاس‌ها چند جلسه است؟» است
+  // و مدخل برنده هیچ «جلسه»ای ندارد، یعنی فقط واژهٔ «کلاس» را دیده؛ پاسخ
+  // چنین مدخلی، جواب پرسش نیست و بهتر است صادقانه بگوییم نمی‌دانیم.
+  siteHits = requireKeyToken(siteHits, query, entries);
+
+  // ادامهٔ گفتگو: مدخلی که هم واژهٔ پرسش تازه را دارد و هم به موضوع قبلی
+  // مربوط است، بر مدخلی که فقط واژهٔ تازه را اتفاقی دارد اولویت می‌گیرد.
+  if (topic.length && isFollowUp(question)) {
+    siteHits = siteHits.map((h) => {
+      const words = new Set(tokens(`${h.title} ${h.text}`).map(stem));
+      const overlap = topic.filter((t) => words.has(t)).length;
+      return { ...h, score: h.score * (1 + 0.35 * Math.min(2, overlap)) };
+    }).sort((a, b) => b.score - a.score);
+  }
+
+  let taughtHits = [];
   try {
-    const entries = await siteIndex();
-    hits = searchSite(question, entries, { topN: 4 });
-  } catch { hits = []; }
+    const taught = await taughtEntries();
+    // دروازهٔ واژهٔ ناشناخته برای پاسخ‌های آموخته‌شده معنا ندارد؛ فهرست کوچک
+    // است و هر پاسخ فقط چند واژه دارد.
+    if (taught.length) taughtHits = searchSite(query, taught, { topN: 2, unknownGate: 1.1 });
+  } catch { taughtHits = []; }
+
+  const taughtTop = taughtHits[0];
+  const siteTop = siteHits[0];
+  // پاسخ آموخته‌شده وقتی برنده است که پرسش را واقعاً پوشش بدهد. امتیازش لازم
+  // نیست چند برابر متن سایت باشد؛ خودش دقیقاً برای همین پرسش نوشته شده است.
+  const taughtWins = taughtTop
+    && taughtTop.coverage >= 0.6
+    && (!siteTop || taughtTop.score >= siteTop.score * 0.85);
+
+  if (taughtWins) {
+    bumpTaughtHit(taughtTop.id);
+    const answer = plain(bestPassages(taughtTop, query, { maxSentences: 3, maxChars: 420 }));
+    const composed = composeReply({
+      core: answer,
+      path: taughtTop.url,
+      intent: { ...intent, next: null },
+      name: '',
+      direct: { path: taughtTop.url, line: 'همین صفحه' },
+    });
+    return {
+      answer: composed.text,
+      source: 'taught',
+      url: composed.path || taughtTop.url,
+      suggestions: suggestionsFor(intent.key),
+    };
+  }
+
+  const hits = siteHits;
 
   // ۲) اگر سرویس هوش مصنوعی در دسترس بود، پاسخ از همان منابع سایت بازنویسی
   //    می‌شود (روان‌تر و با درک بهتری از پرسش). اعتبار تمام‌شده یا خطای شبکه،
@@ -138,9 +279,9 @@ export async function answerSupportMessage(question, { history = [] } = {}) {
   if (isAiConfigured()) {
     try {
       const sitePassages = hits.length
-        ? hits.map((h, i) => `[بخش ${i + 1} از سایت — ${h.title} (${BASE}${h.url})]\n${bestPassages(h, question, { maxSentences: 5, maxChars: 1200 })}`).join('\n\n')
+        ? hits.map((h, i) => `[بخش ${i + 1} از سایت — ${h.title} (${BASE}${h.url})]\n${bestPassages(h, query, { maxSentences: 5, maxChars: 1200 })}`).join('\n\n')
         : '';
-      const kb = await knowledgeContext(question);
+      const kb = await knowledgeContext(query);
       const context = [sitePassages, kb].filter(Boolean).join('\n\n');
 
       if (context) {
@@ -155,7 +296,12 @@ export async function answerSupportMessage(question, { history = [] } = {}) {
         const answer = plain(await chat(messages, { temperature: 0.25, maxTokens: 400 }));
         if (answer) {
           const composed = composeReply({ core: answer, path: hits[0]?.url, intent: { ...intent, next: stepFor(hits[0], intent) }, name: '' });
-          return { answer: composed.text, source: 'ai', url: composed.path || hits[0]?.url || null };
+          return {
+            answer: composed.text,
+            source: 'ai',
+            url: composed.path || hits[0]?.url || null,
+            suggestions: suggestionsFor(intent.key),
+          };
         }
       }
     } catch { /* اعتبار یا شبکه؛ به پاسخ متنی سایت برمی‌گردیم */ }
@@ -163,8 +309,19 @@ export async function answerSupportMessage(question, { history = [] } = {}) {
 
   // ۳) پاسخ متنی از خود سایت، بدون هیچ واسطه‌ای.
   if (hits.length) {
+    // وقتی پرسش موضوع ندارد یا چند موضوع هم‌امتیاز دارد، حدس زدن پاسخ
+    // اشتباه است؛ یک سؤال کوتاه با گزینه‌های آماده دقیق‌تر است. ولی اگر
+    // موضوع از پیام قبلی روشن است، پرسیدن دوباره آزاردهنده است.
+    const hasTopic = topic.length > 0 && isFollowUp(question);
+    const clarify = hasTopic ? null : clarifyFor(query, hits);
+    if (clarify) {
+      return { answer: clarify.text, source: 'clarify', url: null, suggestions: clarify.suggestions };
+    }
+
     const top = hits[0];
-    let answer = plain(bestPassages(top, question));
+    // پاسخ چت باید در دو جمله تمام شود؛ پاسخ بلند، لینک پایانی را از دید
+    // بازدیدکننده بیرون می‌برد (پنجرهٔ چت کوچک است).
+    let answer = plain(bestPassages(top, query, { maxSentences: 2, maxChars: 280 }));
     // پاسخ خیلی کوتاه (مثل یک جملهٔ ناقص) با عنوان همان بند کامل می‌شود تا
     // بازدیدکننده بداند این جمله دربارهٔ چیست. ولی اگر عنوان خودش یک پرسش
     // باشد (پرسش‌های متداول)، چسباندنش به پاسخ جمله را خراب می‌کند:
@@ -177,10 +334,10 @@ export async function answerSupportMessage(question, { history = [] } = {}) {
     // پاسخ چت باید کوتاه باشد؛ اگر بند انتخابی بلند شد، در مرز جمله بریده
     // می‌شود. جملهٔ کمکی از مدخل دوم عمداً اضافه نمی‌شود: در تجربهٔ تست،
     // بیشتر اوقات جمله‌ای بی‌ربط به پاسخ می‌چسباند.
-    if (answer.length > 380) {
-      const cut = answer.slice(0, 380);
+    if (answer.length > 240) {
+      const cut = answer.slice(0, 240);
       const lastStop = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('؟'), cut.lastIndexOf('!'));
-      answer = lastStop > 150 ? `${cut.slice(0, lastStop + 1)}` : `${cut.trim()}…`;
+      answer = lastStop > 110 ? `${cut.slice(0, lastStop + 1)}` : `${cut.trim()}…`;
     }
 
     // لحن و قدم بعدی. نیت کاربر تعیین می‌کند کدام صفحه پیشنهاد شود؛ اگر
@@ -190,12 +347,24 @@ export async function answerSupportMessage(question, { history = [] } = {}) {
       path: top.url,
       intent: { ...intent, next: stepFor(top, intent) },
       name: '',
+      // پرسش عمومی («آخرین خبر چیه؟»، «سینمای پارس چیه؟») باید به همان
+      // صفحه‌ای لینک بدهد که پاسخ از آن آمده، نه به فرم ثبت‌نام.
+      direct: intent.key === 'general' && top.url && top.url !== '/'
+        ? { path: top.url, line: 'همین صفحه' }
+        : null,
     });
 
-    return { answer: composed.text, source: 'site', url: composed.path || top.url };
+    return {
+      answer: composed.text,
+      source: 'site',
+      url: composed.path || top.url,
+      suggestions: suggestionsFor(intent.key),
+    };
   }
 
-  // ۴) هیچ چیز در سایت پیدا نشد: صادقانه، با لحن و راه پیگیری.
+  // ۴) هیچ چیز در سایت پیدا نشد. پرسش برای یادگیری ثبت می‌شود تا مدیر در
+  //    پنل ببیند چه پرسشی بی‌پاسخ مانده و برایش پاسخ بنویسد.
+  logUnknown(question);
   const fb = composeFallback();
-  return { answer: fb.text, source: 'none', url: fb.path };
+  return { answer: fb.text, source: 'none', url: fb.path, suggestions: suggestionsFor('general') };
 }

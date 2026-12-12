@@ -81,7 +81,9 @@ export async function POST(request) {
         const saved = await prisma.supportMessage.create({
           data: { conversationId: conversation.id, role: 'bot', body: result.answer },
         });
-        autoReply = serializeMessage(saved);
+        // گزینه‌های پیشنهادی در دیتابیس ذخیره نمی‌شوند؛ فقط همان لحظه به چت
+        // داده می‌شوند تا بازدیدکننده با یک کلیک ادامه بدهد.
+        autoReply = { ...serializeMessage(saved), suggestions: Array.isArray(result.suggestions) ? result.suggestions : [] };
       }
     } catch (error) {
       // پاسخ خودکار اختیاری است؛ پیام کاربر از دست نمی‌رود. خطا برای عیب‌یابی
