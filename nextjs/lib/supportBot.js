@@ -48,6 +48,15 @@ function isOnlyGreeting(question) {
 
 const BASE = 'https://www.bardashtt.com';
 
+// متن سایت گاهی نشانه‌گذاری مارک‌داون دارد (`**متد پنج سؤال**`). چت مارک‌داون
+// را رندر نمی‌کند، پس ستاره‌ها عیناً به بازدیدکننده نشان داده می‌شدند.
+function plain(text) {
+  return String(text || '')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
+}
+
 // جست‌وجوی معنایی در دانش‌نامهٔ مدیر (کتاب و منابع تأییدشده). این هم بخشی از
 // محتوای تأییدشدهٔ مجموعه است و به همان منابع سایت اضافه می‌شود.
 async function knowledgeContext(question, topK = 4) {
@@ -82,6 +91,16 @@ async function knowledgeContext(question, topK = 4) {
   } catch {
     return '';
   }
+}
+
+// اگر پاسخ از مدخل خودِ یک بخش آمده باشد (کتاب، بازی)، قدم بعدی همان بخش
+// است، نه پیشنهاد کلی ثبت‌نام؛ وگرنه کاربری که قیمت کتاب را پرسیده به فرم
+// ثبت‌نام دوره فرستاده می‌شود.
+function stepFor(top, intent) {
+  if (top?.kind === 'book') return 'book';
+  if (top?.url === '/play') return 'play';
+  if (top?.url === '/actors') return 'actors';
+  return intent.next;
 }
 
 // پاسخ خودکار به یک پیام پشتیبانی.
@@ -133,9 +152,9 @@ export async function answerSupportMessage(question, { history = [] } = {}) {
           })),
           { role: 'user', content: `بخش‌هایی از سایت:\n\n${context}\n\n---\nپیام بازدیدکننده: ${question}` },
         ];
-        const answer = (await chat(messages, { temperature: 0.25, maxTokens: 400 })).trim();
+        const answer = plain(await chat(messages, { temperature: 0.25, maxTokens: 400 }));
         if (answer) {
-          const composed = composeReply({ core: answer, path: hits[0]?.url, intent, name: '' });
+          const composed = composeReply({ core: answer, path: hits[0]?.url, intent: { ...intent, next: stepFor(hits[0], intent) }, name: '' });
           return { answer: composed.text, source: 'ai', url: composed.path || hits[0]?.url || null };
         }
       }
@@ -145,10 +164,14 @@ export async function answerSupportMessage(question, { history = [] } = {}) {
   // ۳) پاسخ متنی از خود سایت، بدون هیچ واسطه‌ای.
   if (hits.length) {
     const top = hits[0];
-    let answer = bestPassages(top, question);
+    let answer = plain(bestPassages(top, question));
     // پاسخ خیلی کوتاه (مثل یک جملهٔ ناقص) با عنوان همان بند کامل می‌شود تا
-    // بازدیدکننده بداند این جمله دربارهٔ چیست.
-    if (answer.length < 90 && top.title && !answer.includes(top.title.slice(0, 18))) {
+    // بازدیدکننده بداند این جمله دربارهٔ چیست. ولی اگر عنوان خودش یک پرسش
+    // باشد (پرسش‌های متداول)، چسباندنش به پاسخ جمله را خراب می‌کند:
+    // «آیا بدون سابقه هم می‌توانم شرکت کنم؟: دوره‌های مقدماتی…». در آن حالت
+    // پاسخ به‌تنهایی خوانده می‌شود و پرسش از بافت پیدا است.
+    const isQuestionTitle = /[?؟]\s*$/.test(String(top.title || ''));
+    if (!isQuestionTitle && answer.length < 90 && top.title && !answer.includes(top.title.slice(0, 18))) {
       answer = `${top.title}: ${answer}`;
     }
     // پاسخ چت باید کوتاه باشد؛ اگر بند انتخابی بلند شد، در مرز جمله بریده
@@ -165,7 +188,7 @@ export async function answerSupportMessage(question, { history = [] } = {}) {
     const composed = composeReply({
       core: answer,
       path: top.url,
-      intent: { ...intent, next: intent.next || null },
+      intent: { ...intent, next: stepFor(top, intent) },
       name: '',
     });
 

@@ -24,6 +24,9 @@ export const VALID_PATHS = new Set([
   '/social-responsibility', '/khane-bardasht', '/yaser-nazari',
   '/metod-panj-soal', '/ketab-panj-soal', '/growth-path', '/works/output',
   '/works/advertising', '/works/resume', '/profile', '/auth',
+  // بازی تعاملی. بدون این، هر لینکی که پاسخ‌گو به بازی می‌داد در
+  // absoluteUrl() حذف می‌شد و کاربر به بازی نمی‌رسید.
+  '/play',
 ]);
 
 export const SITE = 'https://www.bardashtt.com';
@@ -156,6 +159,21 @@ const NEXT_STEP = {
     label: 'دوره‌های حضوری',
     path: '/courses',
     line: 'جزئیات دوره‌ها را از همین‌جا ببینید',
+  },
+  play: {
+    label: 'بازی تعاملی سایت',
+    path: '/play',
+    line: 'بازی تعاملی را از همین‌جا امتحان کنید',
+  },
+  book: {
+    label: 'معرفی و سفارش کتاب',
+    path: '/social-responsibility',
+    line: 'معرفی و سفارش کتاب را از همین‌جا ببینید',
+  },
+  actors: {
+    label: 'بانک بازیگران',
+    path: '/actors',
+    line: 'بانک بازیگران را از همین‌جا ببینید',
   },
 };
 

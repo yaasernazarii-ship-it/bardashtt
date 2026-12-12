@@ -33,6 +33,18 @@ const PAGE_BY_PREFIX = [
   ['register.', '/register'],
   ['audition.', '/audition'],
   ['verify.', '/verify'],
+  // گروه‌های محتوایی که پیش‌تر به صفحهٔ خودشان وصل نبودند و پاسخ‌گو لینکشان
+  // را به «/» می‌داد: کافه‌بازار، مسئولیت اجتماعی، گالری، اپلیکیشن، گواهی،
+  // دوره‌ها (کلید مفرد course.)، بازی و بیمه.
+  ['sr.', '/social-responsibility'],
+  ['community.', '/community'],
+  ['gallery.', '/gallery'],
+  ['application.', '/application'],
+  ['certificate.', '/certificate'],
+  ['course.', '/courses'],
+  ['play.', '/play'],
+  ['insurance', '/insurance'],
+  ['bookPromo.', '/social-responsibility'],
 ];
 
 // کلیدهایی که متن قابل پاسخ نیستند: متادیتا، رسانه و قالب‌های پیامکی.
@@ -44,6 +56,15 @@ const HAS_PLACEHOLDER = /\{[^}]{1,24}\}/;
 
 function looksLikeTemplate(text) {
   return HAS_PLACEHOLDER.test(String(text || ''));
+}
+
+// خطوط حقوقی و شناسنامه‌ای پاسخ نیستند. «© برداشت سینمای پارس — تمامی حقوق
+// محفوظ است» واژه‌های نام صفحه را دارد و در جست‌وجوی «سینمای پارس چیه؟» بر
+// متن معرفی صفحه پیشی می‌گرفت.
+const BOILERPLATE = /(تمامی|کلیه)\s+حقوق\s+محفوظ|all rights reserved|©/i;
+
+function looksLikeBoilerplate(text) {
+  return BOILERPLATE.test(String(text || ''));
 }
 
 function pageFor(key) {
@@ -76,6 +97,7 @@ async function contentEntries(t) {
       // نیست؛ جمله‌ای که شماره را در متن دارد مفیدتر است.
       if (!/[\p{L}]{3,}/u.test(value)) continue;
       if (looksLikeTemplate(value)) continue;
+      if (looksLikeBoilerplate(value)) continue;
 
       const url = pageFor(field.key);
       const lines = value.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -137,7 +159,10 @@ function contactEntry(t) {
   return {
     id: 'c:contact',
     kind: 'content',
-    title: 'تماس با ما و نشانی شعبه‌ها',
+    // «آدرس» و «آموزشگاه» عمداً در عنوان آمده‌اند: پرتکرارترین شکل پرسش
+    // «آدرس آموزشگاه کجاست؟» است و بدون این واژه‌ها، مدخل نشانی به آستانهٔ
+    // تطبیق نمی‌رسید و پاسخ از یک متن بازاریابی بی‌ربط می‌آمد.
+    title: 'تماس با ما — شماره تماس، آدرس و نشانی شعبه‌های آموزشگاه',
     text: parts.join(' — '),
     url: '/faq',
   };
@@ -166,6 +191,42 @@ async function postEntries() {
   }
 }
 
+// «آخرین خبر چیه؟» پرسشی است که هیچ خبری به‌تنهایی جوابش نیست؛ چون متن خبر
+// لزوماً واژهٔ «خبر» را ندارد. یک مدخل فهرست از عنوان‌های واقعی آخرین اخبار
+// ساخته می‌شود تا پاسخ، همان تیترهای منتشرشدهٔ سایت باشد.
+function withLatestNews(entries) {
+  const latest = entries.filter((e) => e.kind === 'news').slice(0, 6);
+  if (latest.length < 2) return entries;
+  return [
+    ...entries,
+    {
+      id: 'p:news-latest',
+      kind: 'content',
+      title: 'آخرین اخبار خانواده برداشت',
+      text: `آخرین خبرهای سایت: ${latest.map((e) => e.title).join('؛ ')}.`,
+      url: '/news',
+    },
+  ];
+}
+
+// بانک بازیگران: فهرست رزومه‌های منتشرشده. این صفحه متن ثابت ندارد و از
+// رکورد رزومه‌ها ساخته می‌شود، پس بدون این مدخل هیچ پرسشی به /actors نمی‌رسید.
+async function actorsEntries() {
+  try {
+    const count = await prisma.actorResume.count({ where: { isPublic: true } });
+    if (!count) return [];
+    return [{
+      id: 'a:bank',
+      kind: 'content',
+      title: 'بانک بازیگرها و بازیگران — رزومه‌های منتشرشده',
+      text: `بانک بازیگران: فهرست بازیگرها و ${count.toLocaleString('fa-IR')} رزومهٔ منتشرشده از هنرجویان و بازیگران آموزشگاه. رزومه و نمونه‌کار هر بازیگر در همین صفحه دیده می‌شود و فیلمسازان می‌توانند برای ست تایم درخواست بدهند.`,
+      url: '/actors',
+    }];
+  } catch {
+    return [];
+  }
+}
+
 async function courseEntries() {
   try {
     const rows = await prisma.course.findMany({
@@ -180,6 +241,57 @@ async function courseEntries() {
       text: `${c.description || ''}\nهزینه: ${c.price === 0 ? 'رایگان' : `${c.price} تومان`}`.trim(),
       url: `/online-learning/${c.slug}`,
     }));
+  } catch {
+    return [];
+  }
+}
+
+// کتاب‌های منتشرشده. قیمت کتاب یکی از پرتکرارترین پرسش‌های پشتیبانی است و
+// عمداً در «متن صفحات» نیست؛ از رکورد خود کتاب خوانده می‌شود تا با تغییر قیمت
+// در پنل، پاسخ هم عوض شود. صفحهٔ فروش و سفارش در /social-responsibility است.
+async function bookEntries() {
+  try {
+    const rows = await prisma.book.findMany({
+      where: { published: true },
+      orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
+      select: { title: true, slug: true, author: true, description: true, price: true },
+    });
+    return rows.map((b) => ({
+      id: `bk:${b.slug}`,
+      kind: 'book',
+      title: `کتاب «${b.title}»${b.author ? ` — ${b.author}` : ''}`,
+      // قیمت عمداً اول متن می‌آید: پرسش «قیمت کتاب چنده؟» باید با عدد شروع
+      // شود، نه با یک بند بلند معرفی که پاسخ را عقب می‌اندازد.
+      text: [
+        b.price > 0
+          ? `قیمت کتاب «${b.title}»: ${Number(b.price).toLocaleString('fa-IR')} تومان.`
+          : `کتاب «${b.title}» رایگان است.`,
+        b.description || '',
+      ].filter(Boolean).join('\n'),
+      url: '/social-responsibility',
+    })).filter((e) => e.text.trim().length > 20);
+  } catch {
+    return [];
+  }
+}
+
+// بازی تعاملی سایت. بازدیدکننده‌ای که «این بازی چیه؟» می‌پرسد باید پاسخ
+// بگیرد؛ این مدخل از رکورد منتشرشدهٔ بازی ساخته می‌شود، نه از متن ثابت.
+async function playEntries() {
+  try {
+    const rows = await prisma.playGame.findMany({
+      where: { status: 'published', publishedVersionId: { not: null } },
+      select: { title: true, slug: true, tagline: true, description: true },
+    });
+    return rows.map((g) => ({
+      id: `pl:${g.slug}`,
+      kind: 'content',
+      title: `${g.title} — بازی تعاملی`,
+      // واژهٔ «سایت» عمداً آمده است: پرسش رایج «این بازی جدید سایت چیه؟» است
+      // و بدون آن، واژهٔ «بازی» به خبرهای سینمایی با بازیگرها می‌چسبید.
+      text: [`بازی تعاملی سایت: ${g.title}`, g.tagline || '', g.description || ''].filter(Boolean).join(' '),
+      url: '/play',
+    })).filter((e) => e.text.trim().length > 20);
   } catch {
     return [];
   }
@@ -212,15 +324,18 @@ export async function siteIndex({ force = false } = {}) {
   let t = null;
   try { t = await loadContent(); } catch { t = null; }
 
-  const [content, posts, courses, videos] = await Promise.all([
+  const [content, posts, courses, videos, books, games, actors] = await Promise.all([
     contentEntries(t).catch(() => []),
     postEntries(),
     courseEntries(),
     videoEntries(),
+    bookEntries(),
+    playEntries(),
+    actorsEntries(),
   ]);
 
   const contact = contactEntry(t);
-  const entries = [...content, ...(contact ? [contact] : []), ...posts, ...courses, ...videos];
+  const entries = [...content, ...(contact ? [contact] : []), ...withLatestNews(posts), ...courses, ...videos, ...books, ...games, ...actors];
   cache = { at: now, entries };
   return entries;
 }
@@ -232,6 +347,12 @@ export function clearSiteIndex() {
 // ── جست‌وجو ─────────────────────────────────────────────────────────
 export function normalize(text) {
   return String(text || '')
+    // «چه کار کنم»، «چیکار کنم» و «چه کنم» پرسش واقعی نمی‌سازند؛ فقط شکل
+    // محاوره‌ای «چگونه»اند. اگر بمانند، واژهٔ «کار» به پرسش‌های متداولی
+    // می‌چسبد که واژهٔ «کار» را در متن دارند و پاسخ بی‌ربط می‌دهد. فقط خودِ
+    // «چه کار» حذف می‌شود تا «ثبت‌نام کنم» سالم بماند و تشخیص نیت از دست نرود.
+    .replace(/چ[یی]\s*کار/g, ' ')
+    .replace(/چه\s*کار/g, ' ')
     .replace(/[يى]/g, 'ی')
     .replace(/ك/g, 'ک')
     // «آنلاین» و «انلاین» باید یکی باشند؛ همین‌طور همزه‌ها.
@@ -255,17 +376,31 @@ const STOP = new Set([
   // مصنوعی پایین می‌آورند؛ مفهوم‌شان در واژه‌های دیگر پرسش هست.
   'دارید', 'دارد', 'چنده', 'چقدر', 'چند', 'هستید', 'میشه', 'بشه',
   'میدید', 'میدنید', 'میگیرم', 'بگیرم', 'میکنید', 'میکنم', 'هستش', 'داره',
+  // شکل‌های پرسشی که با ریشه‌یابی ساده گرفته نمی‌شوند. «کجاست» بی این
+  // ورودی یک واژهٔ مجزا شمرده می‌شد و پرسش «آدرس آموزشگاه کجاست؟» هرگز به
+  // مدخل نشانی نمی‌رسید.
+  'کجاست', 'کجایید', 'کجایی', 'کجاهست', 'کدوم', 'کدام', 'چیه', 'چی', 'کیه',
+  'چطوره', 'چگونه‌است', 'بگید', 'بگویید', 'میخوام', 'میخواهم', 'میخواستم',
+  'میتونم', 'میتوانم', 'میشه', 'ممکنه', 'لطفا', 'بفرمایید',
+  // فعل‌های دیدن و گفتن در پرسش‌های محاوره‌ای («بازیگرها رو کجا ببینم؟»)
+  // موضوع پرسش نیستند و فقط پوشش را پایین می‌آورند.
+  'ببینم', 'ببینید', 'ببینم؟', 'بدید', 'بدهید', 'بگین', 'بگید', 'بشه؟',
 ]);
 
 export function tokens(text) {
   return normalize(text).split(' ').filter((w) => w.length >= 3 && !STOP.has(w));
 }
 
+// واژه‌های پرسشی که خودشان محتوا نیستند و فقط از راه هم‌معنی سنجیده می‌شوند.
+const QUESTION_WORDS = new Set(['کجا', 'کی', 'چرا', 'چطور', 'چگونه', 'کدام']);
+
 // ریشه‌یابی سبک: پسوندهای پرتکرار فارسی را می‌برد تا «ثبت‌نام» و «ثبت‌نامی»
-// و «دوره» و «دوره‌ها» یکسان شمرده شوند.
+// و «دوره» و «دوره‌ها» یکسان شمرده شوند. «مش/تش» شکل محاوره‌ای مالکیت است:
+// «ثبت نامش» باید با «ثبت‌نام» یکی شود، وگرنه پرسش «ثبت نامش کنم» به هیچ
+// مدخلی نمی‌رسد.
 function stem(word) {
   return word
-    .replace(/(های|هایی|هایم|ها|هم|تان|شان|مان|یت|ات|اش|ام|ای)$/u, '')
+    .replace(/(های|هایی|هایم|ها|هم|تان|شان|مان|مش|تش|یت|ات|اش|ام|ای)$/u, '')
     .replace(/(تر|ترین)$/u, '')
     || word;
 }
@@ -290,6 +425,11 @@ const SYNONYMS = {
   غیرحضوری: ['انلاین', 'مجازی'],
   ثبتنام: ['ثبت', 'عضویت'],
   نامنویسی: ['ثبتنام', 'عضویت'],
+  // «۱۲ سالشه» یعنی پرسش سن؛ بدون این، واژهٔ «سالشه» به هیچ مدخلی نمی‌خورد.
+  // «سنی» هم شکل صفتی همان واژه است («محدودیت سنی»).
+  سالشه: ['سن', 'ساله', 'سنی'],
+  ساله: ['سن', 'سنی'],
+  سن: ['ساله', 'سنی', 'نوجوان', 'کودک'],
   استاد: ['مدرس', 'مربی'],
   مربی: ['مدرس', 'استاد'],
   کلاس: ['دوره', 'اموزش'],
@@ -336,19 +476,28 @@ export function searchSite(question, entries, { topN = 4, minScore = 1.2 } = {})
 
     let score = 0;
     let matched = 0;
+    // تطبیق فقط از راه هم‌معنی (بدون هیچ واژهٔ عینی پرسش) شاهد ضعیفی است:
+    // «بازیگرها رو کجا ببینم؟» نباید با مدخل نشانی جواب بگیرد، فقط چون «کجا»
+    // هم‌معنی «نشانی» دارد.
+    let literalHits = 0;
 
     // هر واژهٔ اصلی پرسش با خودش و هم‌معنی‌هایش سنجیده می‌شود. اگر «کجا»
     // نوشته شده و مدخل «نشانی» دارد، همان یک تطبیق کامل حساب می‌شود؛ وگرنه
     // پرسش‌های طبیعی هرگز به پاسخ درست نمی‌رسیدند.
     for (const primary of baseTokens) {
+      // واژه‌های پرسشی (کجا، کی، چطور…) فقط با هم‌معنی‌هایشان سنجیده می‌شوند.
+      // حضور اتفاقی «کجا» در یک جملهٔ بازاریابی («کجا صحنه را در دست گرفتی»)
+      // مدرکی برای پاسخ نیست و بی این قاعده، مدخل بی‌ربط برنده می‌شد.
       const variants = [primary, ...(SYNONYMS[primary] || []).map((w) => stem(normalize(w)))];
       let bestGain = 0;
       let hit = false;
       for (let vi = 0; vi < variants.length; vi++) {
         const v = variants[vi];
+        if (vi === 0 && QUESTION_WORDS.has(primary)) continue;
         const tf = counts.get(v) || 0;
         if (!tf) continue;
         hit = true;
+        if (vi === 0) literalHits += 1;
         const idf = Math.log(1 + N / (1 + (df.get(v) || 0)));
         const titleBoost = titleStems.has(v) ? 2.4 : 1;
         // هم‌معنی نصف وزن واژهٔ اصلی را دارد.
@@ -369,8 +518,22 @@ export function searchSite(question, entries, { topN = 4, minScore = 1.2 } = {})
     const coverage = matched / Math.max(1, baseTokens.length);
     score = score * (0.45 + coverage);
 
+    // مدخلی که هیچ واژهٔ عینی پرسش را ندارد و فقط با هم‌معنی چسبیده، شاهد
+    // ضعیفی است؛ جریمه می‌شود تا بر مدخلی که واژهٔ واقعی را دارد پیشی نگیرد.
+    if (!literalHits) score *= 0.3;
+
     // مدخلی که خودش پرسش است (پرسش‌های متداول) برای پرسش کاربر مناسب‌تر است.
     if (/[?؟]\s*$/.test(String(e.title || ''))) score *= 1.18;
+
+    // ولی پرسشِ متداول فقط وقتی برنده است که واژه‌های خودِ آن پرسش هم در
+    // پرسش کاربر آمده باشند. بدون این، «برای ثبت‌نام چه کار کنم؟» به
+    // «اگر بعد از ثبت‌نام پاسخی دریافت نکردم چه کار کنم؟» می‌چسبد، چون هر
+    // دو واژهٔ «ثبت‌نام» را دارند و عنوان دوم فقط واژه‌های اضافه دارد.
+    const titleStemsArr = [...titleStems];
+    if (/[?؟]\s*$/.test(String(e.title || '')) && titleStemsArr.length > 2) {
+      const covered = titleStemsArr.filter((w) => qTokens.includes(w)).length;
+      score *= 0.55 + 0.45 * (covered / titleStemsArr.length);
+    }
 
     // تطبیق عبارت دوتایی: اگر دو واژهٔ پشت‌سرهم پرسش، در متن هم کنار هم آمده
     // باشد، نشانهٔ تطبیق واقعی است، نه اشتراک اتفاقی یک واژه.
@@ -390,14 +553,17 @@ export function searchSite(question, entries, { topN = 4, minScore = 1.2 } = {})
     // می‌پرسد، جملهٔ کوتاه و دقیق می‌خواهد نه مقاله‌ای که واژه را چند بار
     // تکرار کرده. بدون این وزن، مقاله‌های بلند همیشه بر پرسش‌های متداول
     // پیشی می‌گرفتند.
-    const KIND_WEIGHT = { content: 1, course: 1, video: 0.9, article: 0.55, news: 0.5 };
+    const KIND_WEIGHT = { content: 1, course: 1, book: 1, video: 0.9, article: 0.55, news: 0.5 };
     score *= KIND_WEIGHT[e.kind] ?? 1;
 
     if (score > 0) scored.push({ ...e, score, coverage, matched });
   }
 
+  // آستانهٔ پوشش ۰٫۳ و نه ۰٫۳۴: پرسش سه‌واژه‌ای که یک واژه‌اش را دقیق دارد
+  // (مثل «آدرس آموزشگاه کجاست») پوشش ۰٫۳۳ می‌گیرد و با آستانهٔ قبلی کامل
+  // حذف می‌شد، حتی وقتی مدخل درست همان یکی را داشت.
   return scored
-    .filter((s) => s.score >= minScore && s.coverage >= 0.34)
+    .filter((s) => s.score >= minScore && s.coverage >= 0.3)
     .sort((a, b) => b.score - a.score)
     .slice(0, topN);
 }
