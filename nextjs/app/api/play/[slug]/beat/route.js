@@ -4,7 +4,7 @@ import { getPublishedGame } from '@/lib/play/game';
 import { timelineOf, afterAnswer, reactionOf, stationOf } from '@/lib/play/flow';
 import { scoreAttempt } from '@/lib/play/scoring';
 import { buildStation } from '@/lib/play/report';
-import { clientIp, fail, json, sameOrigin } from '@/lib/play/api';
+import { beatDeadline, clientIp, fail, json, sameOrigin } from '@/lib/play/api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -83,22 +83,33 @@ export async function POST(request, ctx) {
     return fail('این گزینه در این لحظه نیست.', 400, 'bad-option');
   }
 
-  // مهلت سمت سرور؛ تحمل شبکه از قبل داخل beatDeadlineAt است.
-  if (attempt.beatDeadlineAt && Date.now() > new Date(attempt.beatDeadlineAt).getTime()) {
-    return fail('وقت این لحظه تمام شد.', 409, 'expired');
+  // مهلت سمت سرور. اگر کلاینت هرگز «آماده» را صدا نزده باشد (مثلاً جاوااسکریپت
+  // دیر بیدار شده)، همین‌جا مسلح می‌شود تا لحظهٔ اولِ صحنه بی‌دلیل بی‌پاسخ نشود.
+  // پاسخِ دیررس هرگز خطا نمی‌دهد: همان لحظه بی‌پاسخ ثبت می‌شود و بازی جلو
+  // می‌رود؛ وگرنه بازیکن برای همیشه در آن لحظه قفل می‌شد.
+  let deadlineAt = attempt.beatDeadlineAt;
+  if (!deadlineAt) {
+    const timer = beatDeadline(content.secondsPerBeat || 40, gameData.scoringConfig?.toleranceSec ?? 2);
+    deadlineAt = timer.deadlineAt;
+    await prisma.playAttempt.update({
+      where: { id: attemptId },
+      data: { beatStartedAt: timer.startedAt, beatDeadlineAt: timer.deadlineAt },
+    });
   }
+  const late = Date.now() > new Date(deadlineAt).getTime();
+  const givenKey = late ? null : optionKey;
 
-  const { reaction, mood: nextMood } = optionKey
-    ? reactionOf(line.beat, optionKey, attempt.gender || 'female')
+  const { reaction, mood: nextMood } = givenKey
+    ? reactionOf(line.beat, givenKey, attempt.gender || 'female')
     : { reaction: '', mood: attempt.mood };
-  const resultingMood = optionKey ? (nextMood || 'neutral') : attempt.mood;
+  const resultingMood = givenKey ? (nextMood || 'neutral') : attempt.mood;
 
   await prisma.$transaction(async (tx) => {
     await tx.playAnswer.create({
       data: {
         attemptId,
         beatKey,
-        optionKey,
+        optionKey: givenKey,
         mood: resultingMood,
         ms,
       },
@@ -109,9 +120,12 @@ export async function POST(request, ctx) {
         cursor: at + 1,
         mood: resultingMood,
         lastSeenAt: new Date(),
-        answersCount: { increment: optionKey ? 1 : 0 },
-        unansweredCount: { increment: optionKey ? 0 : 1 },
-        silenceCount: { increment: optionKey === 'silence' ? 1 : 0 },
+        // تایمر لحظهٔ بعد تا وقتی روی صفحه ننشسته، مسلح نمی‌شود.
+        beatStartedAt: null,
+        beatDeadlineAt: null,
+        answersCount: { increment: givenKey ? 1 : 0 },
+        unansweredCount: { increment: givenKey ? 0 : 1 },
+        silenceCount: { increment: givenKey === 'silence' ? 1 : 0 },
         totalMs: { increment: ms },
       },
     });
@@ -126,7 +140,8 @@ export async function POST(request, ctx) {
     ok: true,
     reaction,
     mood: resultingMood,
-    timedOut: !optionKey,
+    timedOut: !givenKey,
+    late,
     next: after.next,
     nextPrelude: after.nextPrelude,
     station,

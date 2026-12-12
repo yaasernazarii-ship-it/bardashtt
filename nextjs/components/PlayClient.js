@@ -31,6 +31,21 @@ export default function PlayClient({ slug, title, firstPrelude, totalBeats, tota
 
   const beatStart = useRef(0);
   const submitted = useRef(false);
+  const armedFor = useRef(null);
+
+  // به سرور می‌گوییم این لحظه روی صفحه نشست، تا تایمر ۴۰ ثانیه‌ای از همین
+  // لحظه شروع شود، نه از لحظهٔ ثبت پاسخ قبلی. فقط یک‌بار برای هر لحظه.
+  useEffect(() => {
+    const uid = current?.beat?.uid;
+    if (phase !== 'beat' || !attemptId || !uid) return;
+    if (armedFor.current === uid) return;
+    armedFor.current = uid;
+    fetch(`/api/play/${slug}/ready`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ attemptId, beatKey: uid }),
+    }).catch(() => {});
+  }, [phase, current, attemptId, slug]);
 
   // نمایش دکمهٔ «ادامهٔ بازی» فقط وقتی واقعاً اجرای نیمه‌کاره هست.
   useEffect(() => {
@@ -115,6 +130,13 @@ export default function PlayClient({ slug, title, firstPrelude, totalBeats, tota
         ({ res, data } = await postBeat(null, ms));
       }
       if (!res.ok) {
+        // اگر نشانگر اجرا جابه‌جا شده بود (مثلاً پاسخ تکراری از شبکهٔ موبایل)،
+        // به لحظهٔ جاری سرور برگرد تا بازیکن روی یک لحظهٔ کهنه قفل نشود.
+        if (data?.code === 'out-of-order') {
+          setError('این لحظه جابه‌جا شده بود؛ به لحظهٔ جاری برگشتم.');
+          await start({ resume: true });
+          return;
+        }
         setError(data?.error || 'پاسخ ثبت نشد.');
         submitted.current = false;
         return;
@@ -200,10 +222,17 @@ export default function PlayClient({ slug, title, firstPrelude, totalBeats, tota
   }
 
   function continueAfterStation() {
-    if (nextPrelude) { setPhase('preludeNext'); return; }
+    if (nextPrelude) {
+      // سرِ صحنهٔ بعد همین‌جا باید عوض شود؛ وگرنه پیش‌درآمد صحنهٔ ۲ زیر عنوان
+      // صحنهٔ ۱ نشان داده می‌شود.
+      if (nextBeat) setCurrent({ scenario: nextBeat.scenario, beat: nextBeat.beat });
+      setPhase('preludeNext');
+      return;
+    }
     if (nextBeat) {
       setCurrent({ scenario: nextBeat.scenario, beat: nextBeat.beat });
       setStation(null);
+      setPicked(null); setReaction(''); setTimedOut(false); setNextBeat(null);
       beatStart.current = Date.now();
       submitted.current = false;
       setRemaining(nextBeat.beat.timeSec || 40);
