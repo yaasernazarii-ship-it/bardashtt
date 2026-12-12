@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import PageLayout from '@/components/PageLayout';
-import { loadContent, splitLines } from '@/lib/siteContent';
+import { defaultFor, loadContent, splitLines } from '@/lib/siteContent';
 import { pageMetadata } from '@/lib/pageMeta';
 import { siteUrl } from '@/lib/siteUrl';
 import { faqJsonLd, jsonLdScript } from '@/lib/seo';
@@ -10,7 +10,17 @@ import './play.css';
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata() {
-  return pageMetadata('play');
+  const meta = await pageMetadata('play');
+  const main = (await listPublishedGames())[0];
+  if (!main) return meta;
+  const t = await loadContent();
+  // عنوان مرورگر هم مثل تیتر صفحه از رکورد بازی می‌آید، مگر اینکه مدیر در «متن صفحات»
+  // عمداً عنوان سئوی همین صفحه را عوض کرده باشد.
+  const custom = String(t('seo.play.title') || '').trim();
+  if (custom && custom !== String(defaultFor('seo.play.title') || '').trim()) return meta;
+  // قالب عنوانِ ریشه خودش «| برداشت» را اضافه می‌کند؛ اینجا فقط نام بازی.
+  const title = main.title;
+  return { ...meta, title, openGraph: { ...meta.openGraph, title } };
 }
 
 const fa = (n) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
@@ -27,6 +37,12 @@ export default async function PlayLandingPage() {
   const site = await siteUrl();
   const games = await listPublishedGames();
   const main = games[0] || null;
+
+  // تیتر و زیرتیتر این صفحه از رکورد بازی خوانده می‌شوند تا هر ویرایشی در پنل «بازی‌ها»
+  // بلافاصله همین‌جا دیده شود. متن «متن صفحات» فقط وقتی اولویت دارد که مدیر عمداً
+  // چیزی در آن نوشته باشد (پیش‌فرضش خالی است).
+  const heroTitle = String(t('play.hero.title') || '').trim() || main?.title || 'آیا تو استعداد بازیگری داری؟';
+  const heroSub = String(t('play.hero.subtitle') || '').trim() || main?.tagline || 'سه صحنه. پانزده تصمیم. حدود ده دقیقه.';
 
   // صحنه‌های بازی اصلی، برای کارت‌های صفحهٔ ورود (فقط عنوان و مشخصات؛ هیچ محتوای بازی لو نمی‌رود).
   let scenes = [];
@@ -50,7 +66,7 @@ export default async function PlayLandingPage() {
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
-    name: t('play.hero.title'),
+    name: heroTitle,
     description: t('play.intro.text'),
     url: pageUrl,
     inLanguage: 'fa-IR',
@@ -79,7 +95,7 @@ export default async function PlayLandingPage() {
     '@id': `${pageUrl}#hero-image`,
     contentUrl: `${site}${heroImage}`,
     url: `${site}${heroImage}`,
-    caption: t('play.hero.title'),
+    caption: heroTitle,
     representativeOfPage: true,
   };
 
@@ -98,12 +114,12 @@ export default async function PlayLandingPage() {
               className="pl-hero__media"
               style={{ backgroundImage: `url(${heroImage})` }}
               role="img"
-              aria-label={t('play.hero.title')}
+              aria-label={heroTitle}
             />
             <div className="pl-hero__body">
               <span className="pl-eyebrow">{t('play.hero.eyebrow')}</span>
-              <h1 className="pl-title">{t('play.hero.title')}</h1>
-              <p className="pl-sub">{t('play.hero.subtitle')}</p>
+              <h1 className="pl-title">{heroTitle}</h1>
+              <p className="pl-sub">{heroSub}</p>
               <Link
                 href={`/play/${main?.slug || 'acting'}/start`}
                 className="pl-cta pl-cta--wide"

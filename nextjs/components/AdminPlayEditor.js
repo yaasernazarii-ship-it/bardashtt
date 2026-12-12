@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 const AXES = [
@@ -15,6 +15,9 @@ const inputStyle = { width: '100%', padding: '8px 10px', border: '1px solid rgba
 const labelStyle = { display: 'block', fontSize: '.74rem', color: 'var(--muted)', marginBottom: 4 };
 const boxStyle = { border: '1px solid rgba(27,27,27,.1)', borderRadius: 10, padding: 14, background: '#fff', display: 'grid', gap: 10 };
 
+// مشخصاتی که کنار محتوا در همین رکورد ذخیره می‌شوند و مستقیماً روی صفحهٔ سایت می‌روند.
+const metaKey = (g) => JSON.stringify([g?.title, g?.tagline, g?.description, g?.difficulty, g?.estMinutes, g?.coverImage]);
+
 export default function AdminPlayEditor({ id }) {
   const router = useRouter();
   const [game, setGame] = useState(null);
@@ -27,6 +30,11 @@ export default function AdminPlayEditor({ id }) {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [draftChecksum, setDraftChecksum] = useState('');
+  const [publishedChecksum, setPublishedChecksum] = useState('');
+  // امضای آخرین محتوایی که واقعاً روی سرور ذخیره شده؛ برای تشخیص ویرایشِ ذخیره‌نشده.
+  const savedRef = useRef('');
+  const savedMetaRef = useRef('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -36,8 +44,12 @@ export default function AdminPlayEditor({ id }) {
       if (!res.ok) { setError(data.error || 'خطا در خواندن بازی'); return; }
       setGame(data.game);
       setContent(data.game.draftContent);
+      savedRef.current = JSON.stringify(data.game.draftContent);
+      savedMetaRef.current = metaKey(data.game);
       setVersions(data.versions || []);
       setErrors(data.validation || []);
+      setDraftChecksum(data.draftChecksum || '');
+      setPublishedChecksum(data.publishedChecksum || '');
     } catch {
       setError('اتصال برقرار نشد.');
     } finally {
@@ -46,6 +58,17 @@ export default function AdminPlayEditor({ id }) {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
+
+  const dirty = Boolean(content)
+    && (savedRef.current !== JSON.stringify(content) || savedMetaRef.current !== metaKey(game));
+
+  // اگر ویرایشی ذخیره نشده باشد، بستن یا ترک صفحه بی‌هشدار انجام نشود.
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   const mutate = (fn) => setContent((prev) => {
     const next = structuredClone(prev);
@@ -72,6 +95,9 @@ export default function AdminPlayEditor({ id }) {
       const data = await res.json();
       if (!res.ok) { setError(data.error || 'ذخیره نشد.'); return; }
       setErrors(data.validation || []);
+      savedRef.current = JSON.stringify(content);
+      savedMetaRef.current = metaKey(game);
+      if (data.draftChecksum) setDraftChecksum(data.draftChecksum);
       setNotice('ذخیره شد.');
     } catch {
       setError('اتصال برقرار نشد.');
@@ -83,11 +109,21 @@ export default function AdminPlayEditor({ id }) {
   async function publish() {
     setBusy(true); setError(''); setNotice('');
     try {
-      await fetch(`/api/admin/play/games/${id}`, {
+      // اول باید ذخیره قطعی شود؛ اگر ذخیره شکست بخورد، انتشارِ نسخهٔ قبلی
+      // «موفق» گزارش می‌شد و ویرایشِ کاربر بی‌صدا از دست می‌رفت.
+      const put = await fetch(`/api/admin/play/games/${id}`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ title: game.title, tagline: game.tagline, description: game.description, difficulty: game.difficulty, estMinutes: game.estMinutes, coverImage: game.coverImage, draftContent: content }),
       });
+      const putData = await put.json().catch(() => ({}));
+      if (!put.ok) {
+        setErrors(putData.validation || []);
+        setError(putData.error || 'ذخیرهٔ پیش‌نویس انجام نشد؛ انتشار متوقف شد.');
+        return;
+      }
+      savedRef.current = JSON.stringify(content);
+      savedMetaRef.current = metaKey(game);
       const res = await fetch(`/api/admin/play/games/${id}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -124,6 +160,14 @@ export default function AdminPlayEditor({ id }) {
         <button type="button" className="btn btn--ghost btn--sm" onClick={() => router.push('/dashboard/admin/play/games')}>بازگشت</button>
         <span style={{ fontSize: '.78rem', color: 'var(--muted)' }}>
           {versions.length ? `آخرین نسخهٔ منتشرشده: ${versions[0].version}` : 'هنوز نسخه‌ای منتشر نشده'}
+        </span>
+        {/* وضعیت واقعی: آیا ویرایش روی سرور نشسته و آیا روی سایت دیده می‌شود. */}
+        <span style={{ fontSize: '.78rem', fontWeight: 700, color: dirty ? '#b45309' : '#3f6212' }}>
+          {dirty
+            ? 'ویرایش ذخیره‌نشده دارید — «ذخیرهٔ پیش‌نویس» را بزنید.'
+            : draftChecksum && publishedChecksum && draftChecksum === publishedChecksum
+              ? 'پیش‌نویس با نسخهٔ منتشرشده یکی است؛ سایت همین را نشان می‌دهد.'
+              : 'ذخیره شده، اما از نسخهٔ منتشرشده جلوتر است — «انتشار» را بزنید.'}
         </span>
       </div>
 

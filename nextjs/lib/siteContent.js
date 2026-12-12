@@ -514,8 +514,8 @@ export const CONTENT_GROUPS = [
     fields: [
       { key: 'play.hero.image', label: 'تصویر هدر صفحهٔ بازی', type: 'image', default: '/play/hero.jpg' },
       { key: 'play.hero.eyebrow', label: 'برچسب بالای عنوان', type: 'text', default: 'BARDASHT PLAY' },
-      { key: 'play.hero.title', label: 'عنوان صفحه', type: 'text', default: 'آیا تو استعداد بازیگری داری؟' },
-      { key: 'play.hero.subtitle', label: 'زیرعنوان', type: 'text', default: 'سه صحنه. پانزده تصمیم. حدود ده دقیقه.' },
+      { key: 'play.hero.title', label: 'عنوان صفحه (خالی بماند، عنوانِ بازی از پنل «بازی‌ها» خوانده می‌شود)', type: 'text', default: '' },
+      { key: 'play.hero.subtitle', label: 'زیرعنوان (خالی بماند، زیرعنوانِ بازی از پنل «بازی‌ها» خوانده می‌شود)', type: 'text', default: '' },
       { key: 'play.hero.cta', label: 'دکمهٔ شروع', type: 'text', default: 'شروع بازی' },
       { key: 'play.hero.note', label: 'زیر دکمه', type: 'text', default: 'بدون ثبت‌نام · گزارش رایگان' },
       { key: 'play.intro.title', label: 'عنوان معرفی', type: 'text', default: 'این چه چیزی است؟' },

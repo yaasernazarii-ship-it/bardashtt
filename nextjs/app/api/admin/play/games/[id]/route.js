@@ -31,6 +31,9 @@ export async function GET(request, ctx) {
   if (!data) return Response.json({ ok: false, error: 'بازی پیدا نشد.' }, { status: 404 });
 
   const errors = validateContent(data.game.draftContent);
+  const published = data.game.publishedVersionId
+    ? data.versions.find((v) => v.id === data.game.publishedVersionId) || null
+    : null;
 
   return Response.json({
     ok: true,
@@ -41,6 +44,14 @@ export async function GET(request, ctx) {
     },
     versions: data.versions.map((v) => ({ ...v, publishedAt: v.publishedAt.toISOString() })),
     validation: errors,
+    // اثر انگشت پیش‌نویس با همان فرمولِ لحظهٔ انتشار ساخته می‌شود تا پنل بتواند
+    // بی‌درنگ بگوید «این ویرایش ذخیره شده» و «آیا با نسخهٔ منتشرشده فرق دارد».
+    draftChecksum: checksum({
+      content: data.game.draftContent,
+      scoringConfig: data.game.scoringConfig,
+      reportConfig: data.game.reportConfig,
+    }),
+    publishedChecksum: published ? published.checksum : null,
   });
 }
 
@@ -77,7 +88,16 @@ export async function PUT(request, ctx) {
   await logAction(user, { action: 'play.game.save', targetType: 'PlayGame', targetId: id, summary: `ذخیرهٔ پیش‌نویس ${updated.title}` });
 
   const errors = validateContent(updated.draftContent);
-  return Response.json({ ok: true, validation: errors, updatedAt: updated.updatedAt.toISOString() });
+  return Response.json({
+    ok: true,
+    validation: errors,
+    updatedAt: updated.updatedAt.toISOString(),
+    draftChecksum: checksum({
+      content: updated.draftContent,
+      scoringConfig: updated.scoringConfig,
+      reportConfig: updated.reportConfig,
+    }),
+  });
 }
 
 export async function POST(request, ctx) {
