@@ -21,6 +21,18 @@ MAX_ARTICLE_CHARS = 18000
 DEFAULT_IMAGE_ALT = 'تصویر مرتبط با خدمات آموزشی و هنری خانه برداشت'
 
 
+class AiQuotaError(RuntimeError):
+    """اعتبار یا دسترسی سرویس هوش مصنوعی تمام شده است.
+
+    این خطا با خطای معمولیِ یک مقاله فرق دارد: تا وقتی اعتبار شارژ نشود، هر
+    درخواست بعدی هم شکست می‌خورد. پس پردازش باید همان‌جا متوقف شود، نه اینکه
+    برای هر مقالهٔ بعدی دوباره تلاش کند و صدها درخواست بی‌نتیجه بفرستد.
+    """
+
+
+QUOTA_HINTS = ('insufficient balance', 'insufficient_quota', 'quota', 'balance', 'credit')
+
+
 def slugify(value):
     slug = re.sub(r'[^a-z0-9آ-ی]+', '-', value.lower()).strip('-')
     if len(slug) < 3:
@@ -77,6 +89,11 @@ class ContentWorker:
                 continue
             try:
                 self.import_entry(source, section, url, title)
+            except AiQuotaError as error:
+                # مقاله را «ناموفق» علامت می‌زنیم تا بعد از شارژ اعتبار دوباره
+                # پردازش شود، بعد کل منبع را رها می‌کنیم.
+                self.record_failure(source.name, section, url, str(error))
+                raise
             except Exception as error:
                 self.record_failure(source.name, section, url, str(error))
 
@@ -191,6 +208,13 @@ class ContentWorker:
             headers={'Authorization': f'Bearer {GAPGPT_API_KEY}'},
             json={'model': GAPGPT_MODEL, 'messages': messages, 'temperature': 0.4, 'response_format': {'type': 'json_object'}},
         )
+        if response.status_code in (401, 402, 403):
+            detail = response.text[:400]
+            if response.status_code in (402, 403) and not any(hint in detail.lower() for hint in QUOTA_HINTS):
+                # ۴۰۳ می‌تواند دلیل دیگری هم داشته باشد؛ فقط وقتی اعتبار را
+                # مطمئن می‌دانیم پردازش را متوقف می‌کنیم.
+                response.raise_for_status()
+            raise AiQuotaError(f'سرویس هوش مصنوعی درخواست را رد کرد ({response.status_code}): {detail}')
         response.raise_for_status()
         try:
             return json.loads(response.json()['choices'][0]['message']['content'])
