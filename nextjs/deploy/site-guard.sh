@@ -10,6 +10,9 @@ set -u
 
 ENV_FILE=/var/www/bardasht-nextjs/.env
 STATE_FILE=/run/site-guard.state
+EXT_FILE=/run/site-guard.ext        # کش نتیجهٔ سنجش بیرونی
+EXT_TTL=600                         # هر ۱۰ دقیقه یک سنجش واقعی از اینترنت
+INBOUND_STRIKES=/run/site-guard.inbound   # دورهای متوالیِ قطعی مسیر ورودی
 PRIMARY=www.bardashtt.com
 BACKUP=www.bardashtt.ir
 REPEAT_ALERT_SEC=21600   # تکرار هشدار هر ۶ ساعت
@@ -44,6 +47,73 @@ dns_state() {
   if [ -z "$dns_ip" ]; then echo unresolved
   elif [ "$local_ip" = "$dns_ip" ]; then echo ok
   else echo mismatch; fi
+}
+
+# ── دسترسی واقعی از اینترنت ─────────────────────────────
+# host_ok فقط از loopback می‌پرسد. اگر مسیر ورودی از اینترنت قطع شود ولی
+# nginx و اپ سالم باشند، همه چیز «ok» دیده می‌شود. در ۲۰۲۶-۱۲-۱۳ همین اتفاق
+# افتاد: سایت حدود ۶ ساعت از بیرون قطع بود، ترافیک ورودی صفر شد، ولی هیچ
+# هشداری نیامد چون همهٔ بررسی‌ها از داخل سرور انجام می‌شد. اینجا از چند گرهٔ
+# بیرونی پرسیده می‌شود. نتیجه ۱۰ دقیقه کش می‌شود تا به محدودیت نرخ نخوریم.
+ext_probe() {
+  local resp rid result
+  resp=$(curl -s -m 15 -H 'Accept: application/json' \
+    "https://check-host.net/check-http?host=https%3A%2F%2F${PRIMARY}%2F&max_nodes=3" 2>/dev/null) || { echo unknown; return; }
+  rid=$(printf '%s' "$resp" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("request_id",""))' 2>/dev/null)
+  [ -n "$rid" ] || { echo unknown; return; }
+  sleep 22
+  result=$(curl -s -m 15 -H 'Accept: application/json' "https://check-host.net/check-result/${rid}" 2>/dev/null)
+  printf '%s' "$result" | python3 -c '
+import sys, json
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print("unknown"); sys.exit()
+oks = fails = 0
+for v in d.values():
+    if not v:
+        continue
+    r = v[0]
+    if isinstance(r, list) and r and r[0] == 1:
+        oks += 1
+    else:
+        fails += 1
+print("ok" if oks > 0 else ("down" if fails > 0 else "unknown"))
+' 2>/dev/null || echo unknown
+}
+
+ext_state() {
+  local now cached_at cached_val v
+  now=$(date +%s)
+  cached_at=0; cached_val=""
+  if [ -f "$EXT_FILE" ]; then
+    cached_at=$(sed -n '1p' "$EXT_FILE" 2>/dev/null)
+    cached_val=$(sed -n '2p' "$EXT_FILE" 2>/dev/null)
+    case "$cached_at" in ''|*[!0-9]*) cached_at=0 ;; esac
+  fi
+  if [ -n "$cached_val" ] && [ "$cached_val" != "unknown" ] && [ $((now - cached_at)) -lt "$EXT_TTL" ]; then
+    echo "$cached_val"; return
+  fi
+  v=$(ext_probe)
+  # فقط نتیجهٔ قطعی کش می‌شود؛ «unknown» یعنی سرویس سنجش در دسترس نبود و
+  # نباید مثل «سالم» یا «خراب» تلقی شود.
+  if [ "$v" != "unknown" ]; then
+    printf '%s\n%s\n' "$now" "$v" > "$EXT_FILE"
+  fi
+  echo "$v"
+}
+
+# اعلام دوبارهٔ آدرس به شبکه و تمدید اجارهٔ DHCP. اگر ترافیک ورودی به خاطر
+# کهنه‌شدن ARP یا NAT در سمت شبکه گم شود، این کار معمولاً مسیر را برمی‌گرداند
+# و اتصال موجود را نمی‌بندد.
+net_nudge() {
+  local ip
+  ip=$(ip -4 -o addr show scope global dev eth0 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -1)
+  if command -v arping >/dev/null 2>&1 && [ -n "$ip" ]; then
+    arping -A -c 3 -I eth0 "$ip" >/dev/null 2>&1 || true
+  fi
+  timeout 15 networkctl renew eth0 >/dev/null 2>&1 || true
+  logger -t site-guard "inbound down: sent GARP and renewed DHCP lease on eth0"
 }
 
 # ── وضعیت دیتابیس ──────────────────────────────────────
@@ -87,6 +157,33 @@ if host_ok "$BACKUP"; then backup=ok; else backup=down; fi
 local_ip=$(ip -4 -o addr show scope global dev eth0 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -1)
 dns=$(dns_state "$PRIMARY" "$local_ip")
 
+# ── مسیر ورودی از اینترنت ──────────────────────────────
+# فقط وقتی معنا دارد که خودِ سرور سالم باشد؛ اگر اپ یا nginx خراب باشد،
+# گزارش جدا و دقیق‌تری برای همان مشکل وجود دارد.
+ext=unknown
+inbound_strikes=0
+if [ "$app" = "ok" ] && [ "$primary" = "ok" ]; then
+  ext=$(ext_state)
+  if [ "$ext" = "down" ]; then
+    inbound_strikes=$(cat "$INBOUND_STRIKES" 2>/dev/null || echo 0)
+    case "$inbound_strikes" in ''|*[!0-9]*) inbound_strikes=0 ;; esac
+    inbound_strikes=$((inbound_strikes + 1))
+    echo "$inbound_strikes" > "$INBOUND_STRIKES"
+    net_nudge
+    # اگر دو دور پیاپی (حدود ۲۰ دقیقه) نودل هم جواب نداد، اتصال شبکه را از نو
+    # برقرار می‌کنیم. این کار یک قطع کوتاه دارد، ولی وقتی سایت از بیرون قطع
+    # است و مسیر برنگشته، تنها اقدامی است که از سمت سرور ممکن است.
+    if [ "$inbound_strikes" -ge 2 ]; then
+      logger -t site-guard "inbound still down after nudges; restarting systemd-networkd"
+      systemctl restart systemd-networkd 2>/dev/null || true
+      sleep 10
+      echo 0 > "$INBOUND_STRIKES"
+    fi
+  else
+    echo 0 > "$INBOUND_STRIKES"
+  fi
+fi
+
 # ── تصمیم اعلان ────────────────────────────────────────
 problems=()
 [ "$db" = "down" ] && problems+=("db")
@@ -95,6 +192,7 @@ problems=()
 [ "$backup" = "down" ] && problems+=("backup")
 [ "$dns" = "mismatch" ] && problems+=("dns-mismatch")
 [ "$dns" = "unresolved" ] && problems+=("dns-unresolved")
+[ "$ext" = "down" ] && problems+=("inbound")
 
 signature="${problems[*]:-ok}"
 now=$(date +%s)
@@ -133,6 +231,12 @@ if [ "$send" = "1" ]; then
 
     [ "$primary" = "down" ] && notify "🚨 دامنهٔ اصلی (${PRIMARY}) پاسخ نمی‌دهد، در حالی که اپ سالم است. nginx یا گواهی SSL را بررسی کنید. دامنهٔ پشتیبان ${BACKUP} فعال است."
     [ "$backup" = "down" ] && [ "$primary" = "ok" ] && notify "⚠️ دامنهٔ پشتیبان (${BACKUP}) پاسخ نمی‌دهد؛ نسخهٔ اصلی ${PRIMARY} سالم است."
+
+    # قطعی مسیر ورودی: سرور و اپ سالم‌اند، ولی از اینترنت کسی به سایت نمی‌رسد.
+    # این حالت از داخل سرور دیده نمی‌شود و قبلاً هشدار نداشت.
+    if [ "$ext" = "down" ]; then
+      notify "🚨 سایت از اینترنت در دسترس نیست: سرور و اپ سالم‌اند، ولی بازدیدکننده‌ها به سایت نمی‌رسند (مسیر ورودی شبکه قطع است). تمدید شبکه انجام شد؛ اگر ادامه داشت به ابرآروان اطلاع دهید."
+    fi
 
     if [ "$dns" = "mismatch" ]; then
       notify "⚠️ IP سرور تغییر کرده است. IP فعلی ${local_ip} ولی ${PRIMARY} به آدرس دیگری اشاره می‌کند. رکورد DNS را به‌روز کنید تا سایت در دسترس بماند."

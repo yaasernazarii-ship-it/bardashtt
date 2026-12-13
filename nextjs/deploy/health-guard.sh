@@ -101,7 +101,11 @@ else
 fi
 
 # ── گواهی SSL ─────────────────────────────────────────
-CERT_END=$(echo | openssl s_client -servername "$DOMAIN" -connect "${DOMAIN}:443" 2>/dev/null \
+# اعتبار گواهی از مسیر محلی (127.0.0.1) خوانده می‌شود، نه از اینترنت. اگر مسیر
+# ورودی از بیرون قطع باشد، خواندن از دامنه شکست می‌خورد و پیام گمراه‌کنندهٔ
+# «خطای SSL» می‌داد، در حالی که گواهی سالم بود (۲۰۲۶-۱۲-۱۳). قطعی مسیر ورودی
+# کار site-guard است که هر ۲ دقیقه از گره‌های بیرونی می‌سنجد.
+CERT_END=$(echo | openssl s_client -servername "$DOMAIN" -connect "127.0.0.1:443" 2>/dev/null \
   | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
 if [ -n "$CERT_END" ]; then
   END_TS=$(date -d "$CERT_END" +%s 2>/dev/null || echo 0)
@@ -111,7 +115,7 @@ if [ -n "$CERT_END" ]; then
     problems+=("گواهی SSL تا ${DAYS} روز دیگر منقضی می‌شود")
   fi
 else
-  problems+=("خواندن گواهی SSL ممکن نشد")
+  problems+=("خواندن گواهی SSL از مسیر محلی ممکن نشد؛ nginx یا گواهی را بررسی کنید")
 fi
 
 # ── پایداری سرویس ─────────────────────────────────────
