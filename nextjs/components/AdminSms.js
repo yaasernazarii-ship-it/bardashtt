@@ -134,25 +134,29 @@ const SmsTextCard = memo(function SmsTextCard({ group, onSaved, onError }) {
 
 const faMoney = (n) => Number(n || 0).toLocaleString('fa-IR');
 
-// پیامک لینک پرداخت شهریه با انتخاب هنرجو: هنرجو را جست‌وجو و انتخاب می‌کنید،
-// یکی از فاکتورهای در انتظارش را برمی‌دارید (یا فاکتور جدیدِ شهریه می‌سازید) و
-// لینک /dashboard/pay/<id> با متن «پیامک فاکتور پرداخت‌نشده» برایش پیامک می‌شود.
+// پیامک لینک پرداخت شهریه با انتخاب هنرجو: مدیر خودش هنرجویان را از فهرست کاملِ
+// هنرجویان فعال (با جست‌وجو) تیک می‌زند — یک نفر یا چند نفر — برای هرکدام یکی از
+// فاکتورهای در انتظارش را برمی‌دارد یا فاکتور جدیدِ شهریه می‌سازد و لینک
+// /dashboard/pay/<id> با متن «پیامک فاکتور پرداخت‌نشده» برایش پیامک می‌شود.
 function TuitionSmsPanel({ overview, onSent }) {
   const [q, setQ] = useState('');
   const [students, setStudents] = useState([]);
   const [searching, setSearching] = useState(true);
-  const [student, setStudent] = useState(null);
-  const [loadingStudent, setLoadingStudent] = useState(false);
-  const [choice, setChoice] = useState(''); // شناسهٔ فاکتور در انتظار یا 'new'
+  const [picked, setPicked] = useState({}); // id -> { id, name, phone, courseTitle }
+  const [step, setStep] = useState('pick'); // pick | compose
+  const [contexts, setContexts] = useState([]);
+  const [skipped, setSkipped] = useState([]);
+  const [loadingCtx, setLoadingCtx] = useState(false);
+  const [choice, setChoice] = useState({}); // userId -> paymentId | 'new'
   const [newTitle, setNewTitle] = useState('');
   const [newAmount, setNewAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
 
-  // جست‌وجوی هنرجو تا وقتی هنرجویی انتخاب نشده؛ با تأخیر کوتاه تا هر حرف درخواست نرود.
+  // جست‌وجوی هنرجویان در مرحلهٔ انتخاب؛ با تأخیر کوتاه تا هر حرف درخواست نرود.
   useEffect(() => {
-    if (student) return undefined;
+    if (step !== 'pick') return undefined;
     let alive = true;
     setSearching(true);
     const timer = setTimeout(async () => {
@@ -169,90 +173,175 @@ function TuitionSmsPanel({ overview, onSent }) {
       }
     }, 300);
     return () => { alive = false; clearTimeout(timer); };
-  }, [q, student]);
+  }, [q, step]);
 
-  async function fetchStudentContext(id) {
+  const pickedList = Object.values(picked);
+  const pickedCount = pickedList.length;
+  const allInViewPicked = students.length > 0 && students.every((s) => !!picked[s.id]);
+
+  function togglePick(s) {
+    setPicked((prev) => {
+      const next = { ...prev };
+      if (next[s.id]) delete next[s.id];
+      else next[s.id] = { id: s.id, name: s.name, phone: s.phone, courseTitle: s.courseTitle || '' };
+      return next;
+    });
+  }
+
+  function toggleAllInView() {
+    setPicked((prev) => {
+      const next = { ...prev };
+      if (allInViewPicked) {
+        for (const s of students) delete next[s.id];
+      } else {
+        for (const s of students) next[s.id] = { id: s.id, name: s.name, phone: s.phone, courseTitle: s.courseTitle || '' };
+      }
+      return next;
+    });
+  }
+
+  async function fetchContexts(ids) {
+    const res = await fetch(`/api/admin/sms/tuition?userIds=${encodeURIComponent(ids.join(','))}`, { cache: 'no-store' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || 'اطلاعات هنرجویان دریافت نشد.');
+    return data;
+  }
+
+  async function goCompose() {
+    const ids = Object.keys(picked);
+    if (!ids.length) { setError('حداقل یک هنرجو را انتخاب کنید.'); return; }
+    setError(''); setResult(null); setLoadingCtx(true);
     try {
-      const res = await fetch(`/api/admin/sms/tuition?userId=${encodeURIComponent(id)}`, { cache: 'no-store' });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok) { setError(data.error || 'اطلاعات هنرجو دریافت نشد.'); return null; }
-      return data;
-    } catch {
-      setError('ارتباط با سرور برقرار نشد.');
-      return null;
+      const data = await fetchContexts(ids);
+      const list = data.students || [];
+      setContexts(list);
+      setSkipped(data.skipped || []);
+      const nextChoice = {};
+      for (const c of list) nextChoice[c.student.id] = c.payments.length ? c.payments[0].id : 'new';
+      setChoice(nextChoice);
+      setNewTitle(data.defaultTitle || 'شهریه');
+      setNewAmount('');
+      setStep('compose');
+    } catch (err) {
+      setError(err?.message || 'ارتباط با سرور برقرار نشد.');
+    } finally {
+      setLoadingCtx(false);
     }
   }
 
-  async function pick(id) {
-    setError(''); setResult(null);
-    setLoadingStudent(true);
-    const data = await fetchStudentContext(id);
-    setLoadingStudent(false);
-    if (!data) return;
-    setStudent(data);
-    setNewTitle(data.defaultTitle || '');
-    setNewAmount('');
-    setChoice(data.payments.length ? data.payments[0].id : 'new');
+  // بعد از ارسال، فاکتورهای در انتظار هر هنرجو را تازه می‌کنیم.
+  async function refreshContexts() {
+    const ids = contexts.map((c) => c.student.id);
+    if (!ids.length) return;
+    try {
+      const data = await fetchContexts(ids);
+      const list = data.students || [];
+      setContexts(list);
+      setSkipped(data.skipped || []);
+      setChoice((prev) => {
+        const next = {};
+        for (const c of list) {
+          const id = c.student.id;
+          const old = prev[id];
+          next[id] = c.payments.some((p) => p.id === old)
+            ? old
+            : c.payments.length ? c.payments[0].id : 'new';
+        }
+        return next;
+      });
+    } catch {
+      // خطای تازه‌سازی مهم نیست؛ فهرست قبلی می‌ماند.
+    }
   }
 
-  async function refreshStudent(paymentId) {
-    if (!student) return;
-    const data = await fetchStudentContext(student.student.id);
-    if (!data) return;
-    setStudent(data);
-    setChoice(
-      data.payments.some((p) => p.id === paymentId)
-        ? paymentId
-        : data.payments.length ? data.payments[0].id : 'new'
-    );
+  function paymentFor(c) {
+    const ch = choice[c.student.id];
+    if (ch && ch !== 'new') return c.payments.find((p) => p.id === ch) || null;
+    return null;
   }
 
-  const selected = student && choice !== 'new' ? student.payments.find((p) => p.id === choice) || null : null;
-  const makingNew = choice === 'new';
-  const previewTitle = selected ? selected.title : newTitle.trim();
-  const previewAmount = selected ? selected.amount : (parseInt(newAmount, 10) || 0);
-  const previewReady = !!selected || (makingNew && previewTitle && previewAmount >= 1000);
-  const previewLink = `${student?.site || ''}/dashboard/pay/${selected ? selected.id : '…'}`;
-  const preview = student && previewReady
-    ? paymentLinkSmsText(student.template, {
-      name: student.student.name,
-      title: previewTitle,
-      amount: previewAmount,
-      link: previewLink,
-    })
-    : '';
+  const makingNew = (c) => choice[c.student.id] === 'new';
+  const anyNew = contexts.some(makingNew);
+  const newCount = contexts.filter(makingNew).length;
+  const newAmountNum = parseInt(newAmount, 10) || 0;
+  const newReady = newTitle.trim() && newAmountNum >= 1000;
+
+  const previews = contexts.map((c) => {
+    if (makingNew(c)) {
+      if (!newReady) return { key: c.student.id, name: c.student.name, text: '' };
+      return {
+        key: c.student.id,
+        name: c.student.name,
+        text: paymentLinkSmsText(c.template, {
+          name: c.student.name,
+          title: newTitle.trim(),
+          amount: newAmountNum,
+          link: `${c.site || ''}/dashboard/pay/…`,
+        }),
+      };
+    }
+    const p = paymentFor(c);
+    if (!p) return { key: c.student.id, name: c.student.name, text: '' };
+    return {
+      key: c.student.id,
+      name: c.student.name,
+      text: paymentLinkSmsText(c.template, {
+        name: c.student.name,
+        title: p.title,
+        amount: p.amount,
+        link: `${c.site || ''}/dashboard/pay/${p.id}`,
+      }),
+    };
+  });
+  const allReady = contexts.length > 0 && previews.every((p) => p.text);
 
   async function send() {
-    if (!student || busy) return;
-    if (makingNew) {
-      if (!newTitle.trim()) { setError('بابت پرداخت را بنویسید.'); return; }
-      if (!(previewAmount >= 1000)) { setError('مبلغ را درست وارد کنید (به تومان).'); return; }
+    if (busy || !contexts.length) return;
+    if (anyNew && !newReady) {
+      setError('برای فاکتور جدید، بابت پرداخت و مبلغ (حداقل ۱۰۰۰ تومان) را کامل کنید.');
+      return;
     }
-    const amountLabel = faMoney(previewAmount);
-    const confirmMessage = selected
-      ? `پیامک لینک پرداخت «${selected.title}» به مبلغ ${amountLabel} تومان برای ${student.student.name} ارسال شود؟`
-      : `فاکتور «${newTitle.trim()}» به مبلغ ${amountLabel} تومان برای ${student.student.name} ساخته و لینک پرداختش پیامک شود؟`;
+    if (!allReady) {
+      setError('برای همهٔ هنرجویانِ انتخاب‌شده فاکتور یا فاکتور جدید مشخص کنید.');
+      return;
+    }
+
+    let confirmMessage;
+    if (contexts.length === 1) {
+      const c = contexts[0];
+      const p = paymentFor(c);
+      confirmMessage = p
+        ? `پیامک لینک پرداخت «${p.title}» به مبلغ ${faMoney(p.amount)} تومان برای ${c.student.name} ارسال شود؟`
+        : `فاکتور «${newTitle.trim()}» به مبلغ ${faMoney(newAmountNum)} تومان برای ${c.student.name} ساخته و لینک پرداختش پیامک شود؟`;
+    } else {
+      const invoiceCount = contexts.length - newCount;
+      confirmMessage = `پیامک لینک پرداخت برای ${faMoney(contexts.length)} هنرجوی انتخاب‌شده ارسال شود؟` +
+        (invoiceCount ? ` (${faMoney(invoiceCount)} فاکتور در انتظار)` : '') +
+        (newCount ? ` (برای ${faMoney(newCount)} نفر فاکتور جدید ${faMoney(newAmountNum)} تومانی ساخته می‌شود)` : '');
+    }
     if (!window.confirm(confirmMessage)) return;
+
+    const items = contexts.map((c) => {
+      const p = paymentFor(c);
+      return p
+        ? { userId: c.student.id, paymentId: p.id }
+        : { userId: c.student.id, title: newTitle.trim(), amount: newAmount };
+    });
 
     setBusy(true); setError(''); setResult(null);
     try {
       const res = await fetch('/api/admin/sms/tuition', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          selected
-            ? { userId: student.student.id, paymentId: selected.id }
-            : { userId: student.student.id, title: newTitle.trim(), amount: newAmount }
-        ),
+        body: JSON.stringify({ items }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
-        setError(`${data.error || 'ارسال ناموفق بود.'}${data.created ? ' (فاکتور ساخته شد ولی پیامک نرفت)' : ''}`);
-        if (data.created) refreshStudent(data.paymentId);
+        setError(data.error || 'ارسال ناموفق بود.');
         return;
       }
       setResult(data);
-      refreshStudent(data.paymentId);
+      refreshContexts();
       onSent?.();
     } catch {
       setError('ارتباط با سرور برقرار نشد.');
@@ -261,11 +350,14 @@ function TuitionSmsPanel({ overview, onSent }) {
     }
   }
 
-  if (!student) {
+  if (step === 'pick') {
     return (
       <div>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         {!overview?.configured ? <p className="form-error">خط پیامک پیکربندی نشده است.</p> : null}
+        <p className="fb-help" style={{ marginBottom: 8 }}>
+          هنرجوی فعال با شمارهٔ معتبر را تیک بزنید — می‌توانید یک نفر یا چند نفر را با هم انتخاب کنید.
+        </p>
         <input
           className="form-input"
           style={{ display: 'block', width: '100%', marginBottom: 8 }}
@@ -273,33 +365,62 @@ function TuitionSmsPanel({ overview, onSent }) {
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <p className="fb-help" style={{ marginBottom: 8 }}>
-          {searching
-            ? 'در حال جست‌وجو…'
-            : q.trim()
-              ? `${faMoney(students.length)} هنرجو پیدا شد — برای انتخاب کلیک کنید.`
-              : `${faMoney(students.length)} هنرجو — برای انتخاب کلیک کنید یا نام/موبایل را بنویسید.`}
-        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+          <p className="fb-help" style={{ margin: 0, flex: 1 }}>
+            {searching
+              ? 'در حال جست‌وجو…'
+              : q.trim()
+                ? `${faMoney(students.length)} هنرجو پیدا شد`
+                : `${faMoney(students.length)} هنرجوی فعال`}
+            {' · '}
+            <strong>{faMoney(pickedCount)}</strong> نفر انتخاب شده
+          </p>
+          {students.length > 0 ? (
+            <button type="button" className="btn btn--sm btn--ghost" onClick={toggleAllInView}>
+              {allInViewPicked ? 'برداشتن تیک همهٔ نتایج' : 'تیک همهٔ نتایج'}
+            </button>
+          ) : null}
+        </div>
         {students.length > 0 ? (
-          <div className="pay-picker__list" style={{ border: '1px solid var(--border)', borderRadius: 10 }}>
+          <div
+            className="pay-picker__list"
+            style={{ border: '1px solid var(--border)', borderRadius: 10, maxHeight: 340, overflowY: 'auto' }}
+          >
             {students.map((s) => (
-              <button
+              <label
                 key={s.id}
-                type="button"
                 className="pay-picker__row"
-                style={{ width: '100%', border: 0, background: 'transparent', font: 'inherit', textAlign: 'start' }}
-                disabled={loadingStudent}
-                onClick={() => pick(s.id)}
+                style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', cursor: 'pointer' }}
               >
+                <input type="checkbox" checked={!!picked[s.id]} onChange={() => togglePick(s)} />
                 <span className="pay-picker__name">{s.name}</span>
                 {s.username ? <span className="pay-picker__meta"> · {s.username}</span> : null}
                 <span className="pay-picker__meta" dir="ltr">{s.phone}</span>
                 {s.courseTitle ? <span className="pay-picker__course">دورهٔ {s.courseTitle}</span> : null}
-              </button>
+                {s.pendingCount ? (
+                  <span className="tag tag--gold" style={{ fontSize: '.7rem' }}>
+                    {faMoney(s.pendingCount)} فاکتور در انتظار
+                  </span>
+                ) : null}
+              </label>
             ))}
           </div>
         ) : (!searching ? <p className="pay-picker__empty">هنرجویی با این مشخصات پیدا نشد.</p> : null)}
-        {loadingStudent ? <p className="fb-help">در حال دریافت اطلاعات هنرجو…</p> : null}
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={!pickedCount || loadingCtx || !overview?.configured}
+            onClick={goCompose}
+          >
+            {loadingCtx ? 'در حال دریافت فاکتورها…' : `ادامه — انتخاب فاکتور (${faMoney(pickedCount)})`}
+          </button>
+          {pickedCount ? (
+            <button type="button" className="btn btn--sm btn--ghost" onClick={() => setPicked({})}>
+              پاک کردن انتخاب‌ها
+            </button>
+          ) : null}
+        </div>
       </div>
     );
   }
@@ -308,51 +429,75 @@ function TuitionSmsPanel({ overview, onSent }) {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
         <div style={{ flex: 1, minWidth: 200 }}>
-          <strong>{student.student.name}</strong>
-          <span className="pay-picker__meta" dir="ltr"> · {student.student.phone}</span>
-          {student.student.courseTitle ? <span className="pay-picker__meta"> · دورهٔ {student.student.courseTitle}</span> : null}
+          <strong>{faMoney(contexts.length)} هنرجو انتخاب شده</strong>
         </div>
         <button
           type="button"
           className="btn btn--sm btn--ghost"
-          onClick={() => { setStudent(null); setResult(null); setError(''); setChoice(''); }}
+          onClick={() => { setStep('pick'); setResult(null); setError(''); }}
         >
-          تغییر هنرجو
+          تغییر هنرجویان
         </button>
       </div>
 
-      {student.payments.length > 0 ? (
-        <>
-          <p className="fb-help" style={{ marginBottom: 8 }}>فاکتورهای در انتظار پرداخت این هنرجو:</p>
-          {student.payments.map((p) => (
-            <label
-              key={p.id}
-              className="pay-toggle"
-              style={choice === p.id ? { borderColor: 'var(--gold)' } : undefined}
-            >
-              <input type="radio" name="tuition-invoice" checked={choice === p.id} onChange={() => setChoice(p.id)} />
-              <span>
-                <strong>{p.title}</strong> — {faMoney(p.amount)} تومان
-                <span className="pay-picker__meta"> · {faDate(p.createdAt)}</span>
-              </span>
-            </label>
-          ))}
-        </>
-      ) : (
-        <p className="fb-help" style={{ marginBottom: 8 }}>
-          فاکتور در انتظار پرداختی برای این هنرجو نیست؛ فاکتور جدید بسازید تا لینک پرداختش پیامک شود.
+      {skipped.length > 0 ? (
+        <p className="form-error">
+          {faMoney(skipped.length)} هنرجوی انتخاب‌شده کنار گذاشته شد (غیرفعال یا بدون شمارهٔ معتبر).
         </p>
-      )}
+      ) : null}
 
-      <label
-        className="pay-toggle"
-        style={choice === 'new' ? { borderColor: 'var(--gold)' } : undefined}
-      >
-        <input type="radio" name="tuition-invoice" checked={choice === 'new'} onChange={() => setChoice('new')} />
-        <span><strong>فاکتور جدید (شهریه)</strong> — فاکتور ساخته می‌شود و لینک پرداختش همین حالا پیامک می‌شود.</span>
-      </label>
+      {contexts.map((c) => (
+        <div
+          key={c.student.id}
+          style={{ border: '1px solid var(--border)', borderRadius: 10, padding: '10px 12px', marginBottom: 10 }}
+        >
+          <div style={{ marginBottom: 8 }}>
+            <strong>{c.student.name}</strong>
+            <span className="pay-picker__meta" dir="ltr"> · {c.student.phone}</span>
+            {c.student.courseTitle ? <span className="pay-picker__meta"> · دورهٔ {c.student.courseTitle}</span> : null}
+          </div>
 
-      {makingNew ? (
+          {c.payments.length > 0 ? (
+            c.payments.map((p) => (
+              <label
+                key={p.id}
+                className="pay-toggle"
+                style={choice[c.student.id] === p.id ? { borderColor: 'var(--gold)' } : undefined}
+              >
+                <input
+                  type="radio"
+                  name={`tuition-invoice-${c.student.id}`}
+                  checked={choice[c.student.id] === p.id}
+                  onChange={() => setChoice((prev) => ({ ...prev, [c.student.id]: p.id }))}
+                />
+                <span>
+                  <strong>{p.title}</strong> — {faMoney(p.amount)} تومان
+                  <span className="pay-picker__meta"> · {faDate(p.createdAt)}</span>
+                </span>
+              </label>
+            ))
+          ) : (
+            <p className="fb-help" style={{ marginBottom: 8 }}>
+              فاکتور در انتظار پرداختی ندارد؛ با گزینهٔ «فاکتور جدید» برایش فاکتور بسازید.
+            </p>
+          )}
+
+          <label
+            className="pay-toggle"
+            style={choice[c.student.id] === 'new' ? { borderColor: 'var(--gold)' } : undefined}
+          >
+            <input
+              type="radio"
+              name={`tuition-invoice-${c.student.id}`}
+              checked={choice[c.student.id] === 'new'}
+              onChange={() => setChoice((prev) => ({ ...prev, [c.student.id]: 'new' }))}
+            />
+            <span><strong>فاکتور جدید (شهریه)</strong> — فاکتور ساخته می‌شود و لینک پرداختش پیامک می‌شود.</span>
+          </label>
+        </div>
+      ))}
+
+      {anyNew ? (
         <div className="cal-form-grid" style={{ marginBottom: 12 }}>
           <div className="form-group">
             <label className="form-label">بابت / دلیل پرداخت *</label>
@@ -375,11 +520,14 @@ function TuitionSmsPanel({ overview, onSent }) {
               placeholder="مثلاً ۵۰۰۰۰۰"
             />
           </div>
+          <p className="fb-help" style={{ margin: 0 }}>
+            برای هر هنرجویی که «فاکتور جدید» را برداشته، یک فاکتور با همین بابت و مبلغ ساخته می‌شود.
+          </p>
         </div>
       ) : null}
 
       <p className="fb-help" style={{ marginBottom: 6 }}>
-        پیش‌نمایش پیامک (متن از «پیامک فاکتور پرداخت‌نشده» خوانده می‌شود و پایین همین صفحه قابل ویرایش است):
+        پیش‌نمایش پیامک‌ها (متن از «پیامک فاکتور پرداخت‌نشده» خوانده می‌شود و پایین همین صفحه قابل ویرایش است):
       </p>
       <pre
         style={{
@@ -391,34 +539,48 @@ function TuitionSmsPanel({ overview, onSent }) {
           padding: '10px 12px',
           margin: '0 0 6px',
           fontSize: '.85rem',
+          maxHeight: 240,
+          overflowY: 'auto',
         }}
       >
-        {preview || 'برای دیدن پیش‌نمایش، بابت و مبلغ را کامل کنید.'}
+        {previews.some((p) => p.text)
+          ? previews.map((p) => (p.text ? `— ${p.name}\n${p.text}` : `— ${p.name}\n(فاکتور یا بابت و مبلغ را کامل کنید)`)).join('\n\n')
+          : 'برای دیدن پیش‌نمایش، فاکتور یا بابت و مبلغ را کامل کنید.'}
       </pre>
-      {makingNew && previewReady ? (
-        <p className="fb-help" style={{ marginBottom: 10 }}>لینک واقعی پس از ثبت فاکتور ساخته می‌شود.</p>
-      ) : null}
+      {anyNew ? <p className="fb-help" style={{ marginBottom: 10 }}>لینک فاکتور جدید پس از ثبت ساخته می‌شود.</p> : null}
 
-      {!student.configured ? <p className="form-error">خط پیامک پیکربندی نشده است.</p> : null}
+      {!contexts[0]?.configured ? <p className="form-error">خط پیامک پیکربندی نشده است.</p> : null}
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       {result ? (
-        <div className={`alert ${result.delivered ? 'alert--success' : 'alert--error'}`} style={{ marginBottom: 12 }}>
-          {result.delivered
-            ? `پیامک لینک پرداخت برای ${result.studentName} ارسال شد${result.created ? ` و فاکتور «${result.title}» ثبت شد.` : '.'}`
-            : `${result.created ? `فاکتور «${result.title}» ثبت شد، ولی ` : ''}پیامک ارسال نشد. ${result.error || ''}`}
+        <div className={`alert ${result.failed ? 'alert--error' : 'alert--success'}`} style={{ marginBottom: 12 }}>
+          برای {faMoney(result.count)} هنرجو: {faMoney(result.sent)} پیامک ارسال شد
+          {result.failed ? ` · ${faMoney(result.failed)} ناموفق` : ''}
+          {result.created ? ` · ${faMoney(result.created)} فاکتور جدید ساخته شد` : ''}.
+          {result.failed ? (
+            <ul style={{ margin: '6px 0 0', paddingInlineStart: 18 }}>
+              {(result.results || []).filter((r) => !r.delivered).map((r) => (
+                <li key={`${r.userId}-${r.paymentId}`}>{r.studentName}: {r.error || 'ناموفق'}</li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       ) : null}
 
       <button
         type="button"
         className="btn btn--primary"
-        disabled={busy || loadingStudent || !student.configured || !previewReady}
+        disabled={busy || !allReady || !contexts[0]?.configured}
         onClick={send}
       >
-        {busy ? 'در حال ارسال…' : makingNew ? 'ساخت فاکتور و ارسال پیامک' : 'ارسال پیامک لینک پرداخت'}
+        {busy ? 'در حال ارسال…' : `ارسال پیامک لینک پرداخت (${faMoney(contexts.length)})`}
       </button>
+      {anyNew ? (
+        <span className="fb-help" style={{ marginInlineStart: 8 }}>
+          برای {faMoney(newCount)} نفر فاکتور جدید ساخته می‌شود.
+        </span>
+      ) : null}
       <p className="fb-help" style={{ marginTop: 8 }}>
-        هر پیامک حدود {overview?.creditPerSms ?? 3} اعتبار · گیرنده: هنرجوی انتخاب‌شده
+        هر پیامک حدود {overview?.creditPerSms ?? 3} اعتبار · گیرنده: {faMoney(contexts.length)} هنرجوی انتخاب‌شده
       </p>
     </div>
   );

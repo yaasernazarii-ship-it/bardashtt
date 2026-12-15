@@ -193,11 +193,12 @@ export async function searchStudentsForSms(query = '') {
     if (digits.length >= 3) or.push({ phone: { contains: digits } });
   }
 
+  // همهٔ هنرجویان فعال (نه فقط ۲۰ نفر آخر) تا مدیر بتواند هر هنرجویی را خودش انتخاب کند.
   const users = await prisma.user.findMany({
     where: { role: 'student', active: true, deletedAt: null, ...(or.length ? { OR: or } : {}) },
     select: { id: true, displayName: true, username: true, phone: true, courseTitle: true },
     orderBy: { createdAt: 'desc' },
-    take: 20,
+    take: 200,
   });
 
   const list = [];
@@ -211,6 +212,19 @@ export async function searchStudentsForSms(query = '') {
       phone: maskMobile(mobile),
       courseTitle: u.courseTitle || '',
     });
+  }
+
+  // تعداد فاکتورهای «در انتظار پرداخت» هر هنرجو، برای نشان‌دادن کنار نامش در انتخاب‌گر.
+  if (list.length) {
+    const counts = await prisma.payment
+      .groupBy({
+        by: ['userId'],
+        where: { userId: { in: list.map((s) => s.id) }, status: 'pending' },
+        _count: { _all: true },
+      })
+      .catch(() => []);
+    const map = new Map(counts.map((c) => [c.userId, c._count?._all || 0]));
+    for (const s of list) s.pendingCount = map.get(s.id) || 0;
   }
   return list;
 }
@@ -270,6 +284,135 @@ export async function tuitionStudentContext(userId) {
   };
 }
 
+export const TUITION_BATCH_LIMIT = 100;
+
+/**
+ * زمینهٔ چند هنرجوی انتخاب‌شده برای مرحلهٔ انتخاب فاکتور در پنل.
+ * هنرجویان نامعتبر/غیرفعال کنار گذاشته می‌شوند و در «skipped» با دلیل برمی‌گردند.
+ */
+export async function tuitionStudentsContext(userIds) {
+  const ids = [...new Set((Array.isArray(userIds) ? userIds : String(userIds || '').split(','))
+    .map((v) => String(v || '').trim())
+    .filter(Boolean))].slice(0, TUITION_BATCH_LIMIT);
+  if (!ids.length) return { ok: false, error: 'هنرجو را انتخاب کنید.' };
+
+  const students = [];
+  const skipped = [];
+  for (const id of ids) {
+    const ctx = await tuitionStudentContext(id);
+    if (ctx.ok) students.push(ctx);
+    else skipped.push({ userId: id, error: ctx.error || 'هنرجو پیدا نشد.' });
+  }
+  if (!students.length) return { ok: false, error: skipped[0]?.error || 'هنرجو پیدا نشد.' };
+
+  // اگر همهٔ هنرجویان دورهٔ یکسانی دارند، بابتِ پیش‌فرض همان شهریهٔ دوره است.
+  const courses = new Set(students.map((s) => s.student.courseTitle || ''));
+  const common = courses.size === 1 ? [...courses][0] : '';
+  return {
+    ok: true,
+    students,
+    skipped,
+    defaultTitle: common ? `شهریهٔ دورهٔ ${common}` : 'شهریه',
+  };
+}
+
+// بابت و مبلغ فاکتور جدید؛ برای تک‌هنرجو و گروهی یکسان اعتبارسنجی می‌شود.
+function cleanTuitionInvoice({ title, amount }) {
+  const cleanTitle = String(title || '').trim().slice(0, 160);
+  const cleanAmount = parseInt(amount, 10);
+  if (!cleanTitle) return { ok: false, error: 'بابت پرداخت را بنویسید.' };
+  if (Number.isNaN(cleanAmount) || cleanAmount < 1000 || cleanAmount > 1_000_000_000) {
+    return { ok: false, error: 'مبلغ نامعتبر است (به تومان وارد کنید).' };
+  }
+  return { ok: true, title: cleanTitle, amount: cleanAmount };
+}
+
+// اعتبارسنجی یک ردیف پیش از هر اثر جانبی: هنرجو، فاکتور در انتظار یا فاکتور جدید.
+async function planTuitionItem(item) {
+  const target = await loadTuitionTarget(item?.userId);
+  if (!target.ok) return target;
+  const { user, mobile } = target;
+  const studentName = user.displayName || user.username || 'هنرجو';
+
+  if (item?.paymentId) {
+    const payment = await prisma.payment.findFirst({ where: { id: String(item.paymentId), userId: user.id } });
+    if (!payment) return { ok: false, error: 'فاکتور پرداخت پیدا نشد.', studentName };
+    if (payment.status === 'paid') return { ok: false, error: 'این فاکتور قبلاً پرداخت شده است.', studentName };
+    if (payment.status !== 'pending') {
+      return { ok: false, error: 'این فاکتور در وضعیت «در انتظار پرداخت» نیست.', studentName };
+    }
+    return { ok: true, user, mobile, studentName, payment, created: false };
+  }
+
+  const invoice = cleanTuitionInvoice(item || {});
+  if (!invoice.ok) return { ...invoice, studentName };
+  return { ok: true, user, mobile, studentName, newInvoice: invoice, created: true };
+}
+
+// ساخت (در صورت نیاز) و ارسال یک پیامک لینک پرداخت. هرگز throw نمی‌کند.
+async function executeTuitionPlan(plan, { templateText, site, actor, actorId, actorName }) {
+  let payment = plan.payment;
+  if (plan.created) {
+    payment = await prisma.payment.create({
+      data: {
+        userId: plan.user.id,
+        title: plan.newInvoice.title,
+        amount: plan.newInvoice.amount,
+        status: 'pending',
+        createdById: actor?.id || null,
+      },
+    });
+  }
+
+  const link = `${site}/dashboard/pay/${payment.id}`;
+  const text = paymentLinkSmsText(templateText, {
+    name: plan.user.displayName,
+    title: payment.title,
+    amount: payment.amount,
+    link,
+  });
+  const base = {
+    userId: plan.user.id,
+    paymentId: payment.id,
+    created: plan.created,
+    studentName: plan.studentName,
+    title: payment.title,
+    amount: payment.amount,
+    link,
+  };
+  if (!text) {
+    return { ok: false, delivered: false, error: 'متن پیامک لینک پرداخت خالی است.', ...base };
+  }
+
+  const result = await sendTextSms(plan.mobile, text);
+  await prisma.smsMessage
+    .create({
+      data: {
+        phone: plan.mobile,
+        body: text,
+        kind: 'tuition_link',
+        status: result.delivered ? 'sent' : 'failed',
+        providerId: result.delivered ? String(result.messageId || result.packId || '') || null : null,
+        error: result.delivered ? null : String(result.detail || result.reason || '').slice(0, 300) || null,
+        actorId,
+        actorName,
+        userId: plan.user.id,
+      },
+    })
+    .catch(() => {});
+
+  return {
+    ok: true,
+    delivered: !!result.delivered,
+    error: result.delivered
+      ? null
+      : result.reason === 'not_configured'
+        ? 'خط پیامک پیکربندی نشده است.'
+        : 'پیامک از سرویس رد شد؛ جزئیات در تاریخچهٔ همین صفحه آمده است.',
+    ...base,
+  };
+}
+
 /**
  * ارسال پیامک «لینک پرداخت» برای هنرجوی انتخاب‌شده؛ یا فاکتورِ در انتظارِ انتخاب‌شده
  * (`paymentId`) یا یک فاکتور جدیدِ شهریه (`title` + `amount`) که همین حالا ساخته می‌شود.
@@ -279,85 +422,91 @@ export async function tuitionStudentContext(userId) {
 export async function sendTuitionPaymentSms({ userId, paymentId, title, amount, actor }) {
   if (!isTextSmsConfigured()) return { ok: false, error: 'خط پیامک پیکربندی نشده است.' };
 
-  const target = await loadTuitionTarget(userId);
-  if (!target.ok) return target;
-  const { user, mobile } = target;
+  const plan = await planTuitionItem({ userId, paymentId, title, amount });
+  if (!plan.ok) return plan;
 
-  let payment;
-  let created = false;
-  if (paymentId) {
-    payment = await prisma.payment.findFirst({ where: { id: String(paymentId), userId: user.id } });
-    if (!payment) return { ok: false, error: 'فاکتور پرداخت پیدا نشد.' };
-    if (payment.status === 'paid') return { ok: false, error: 'این فاکتور قبلاً پرداخت شده است.' };
-    if (payment.status !== 'pending') return { ok: false, error: 'این فاکتور در وضعیت «در انتظار پرداخت» نیست.' };
-  } else {
-    const cleanTitle = String(title || '').trim().slice(0, 160);
-    const cleanAmount = parseInt(amount, 10);
-    if (!cleanTitle) return { ok: false, error: 'بابت پرداخت را بنویسید.' };
-    if (Number.isNaN(cleanAmount) || cleanAmount < 1000 || cleanAmount > 1_000_000_000) {
-      return { ok: false, error: 'مبلغ نامعتبر است (به تومان وارد کنید).' };
-    }
-    payment = await prisma.payment.create({
-      data: {
-        userId: user.id,
-        title: cleanTitle,
-        amount: cleanAmount,
-        status: 'pending',
-        createdById: actor?.id || null,
-      },
-    });
-    created = true;
+  const templateText = await loadContent()
+    .then((t) => t('purchaseSms.paymentLink'))
+    .catch(() => '');
+  if (!String(templateText || '').trim()) {
+    return { ok: false, error: 'متن پیامک لینک پرداخت خالی است؛ آن را در «متن پیامک‌های خودکار» بنویسید.' };
   }
+  const site = String(await siteUrl()).replace(/\/+$/, '');
+  const actorId = actor?.id || null;
+  const actorName = actor?.displayName || actor?.username || actor?.phone || null;
 
-  const t = await loadContent();
-  const link = `${String(await siteUrl()).replace(/\/+$/, '')}/dashboard/pay/${payment.id}`;
-  const text = paymentLinkSmsText(t('purchaseSms.paymentLink'), {
-    name: user.displayName,
-    title: payment.title,
-    amount: payment.amount,
-    link,
-  });
-  const base = {
-    paymentId: payment.id,
-    created,
-    studentName: user.displayName || user.username || 'هنرجو',
-    title: payment.title,
-    amount: payment.amount,
-    link,
+  const out = await executeTuitionPlan(plan, { templateText, site, actor, actorId, actorName });
+  if (out.delivered) creditCache.at = 0;
+
+  return {
+    ...out,
+    sent: out.delivered ? 1 : 0,
+    failed: out.delivered ? 0 : 1,
   };
-  if (!text) {
-    return { ok: false, error: 'متن پیامک لینک پرداخت خالی است؛ آن را در «متن پیامک‌های خودکار» بنویسید.', ...base };
+}
+
+/**
+ * ارسال گروهیِ پیامک لینک شهریه برای هنرجویانی که مدیر خودش انتخاب کرده است.
+ * `items`: [{ userId, paymentId }] برای فاکتورهای در انتظار یا [{ userId, title, amount }]
+ * برای فاکتور جدید. همهٔ ردیف‌ها اول اعتبارسنجی می‌شوند؛ اگر یکی نامعتبر بود هیچ فاکتوری
+ * ساخته و هیچ پیامکی فرستاده نمی‌شود.
+ */
+export async function sendTuitionPaymentSmsBatch({ items, actor }) {
+  if (!isTextSmsConfigured()) return { ok: false, error: 'خط پیامک پیکربندی نشده است.' };
+  if (!Array.isArray(items) || !items.length) return { ok: false, error: 'حداقل یک هنرجو را انتخاب کنید.' };
+  if (items.length > TUITION_BATCH_LIMIT) {
+    return { ok: false, error: `حداکثر ${TUITION_BATCH_LIMIT} هنرجو در یک ارسال مجاز است.` };
   }
 
-  const result = await sendTextSms(mobile, text);
-  await prisma.smsMessage
-    .create({
-      data: {
-        phone: mobile,
-        body: text,
-        kind: 'tuition_link',
-        status: result.delivered ? 'sent' : 'failed',
-        providerId: result.delivered ? String(result.messageId || result.packId || '') || null : null,
-        error: result.delivered ? null : String(result.detail || result.reason || '').slice(0, 300) || null,
-        actorId: actor?.id || null,
-        actorName: actor?.displayName || actor?.username || actor?.phone || null,
-        userId: user.id,
-      },
-    })
-    .catch(() => {});
+  const seen = new Set();
+  const unique = [];
+  for (const it of items) {
+    const key = `${String(it?.userId || '').trim()}:${it?.paymentId ? String(it.paymentId) : 'new'}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(it);
+  }
 
-  if (result.delivered) creditCache.at = 0;
+  const templateText = await loadContent()
+    .then((t) => t('purchaseSms.paymentLink'))
+    .catch(() => '');
+  if (!String(templateText || '').trim()) {
+    return { ok: false, error: 'متن پیامک لینک پرداخت خالی است؛ آن را در «متن پیامک‌های خودکار» بنویسید.' };
+  }
+
+  const plans = [];
+  for (const item of unique) {
+    const plan = await planTuitionItem(item);
+    if (!plan.ok) {
+      return {
+        ok: false,
+        userId: plan.userId || item?.userId || null,
+        error: `${plan.studentName ? `${plan.studentName}: ` : ''}${plan.error}`,
+      };
+    }
+    plans.push(plan);
+  }
+
+  const site = String(await siteUrl()).replace(/\/+$/, '');
+  const actorId = actor?.id || null;
+  const actorName = actor?.displayName || actor?.username || actor?.phone || null;
+
+  const results = [];
+  for (const plan of plans) {
+    results.push(await executeTuitionPlan(plan, { templateText, site, actor, actorId, actorName }));
+  }
+
+  const sent = results.filter((r) => r.delivered).length;
+  const failed = results.length - sent;
+  const createdCount = results.filter((r) => r.created).length;
+  if (sent > 0) creditCache.at = 0;
 
   return {
     ok: true,
-    sent: result.delivered ? 1 : 0,
-    failed: result.delivered ? 0 : 1,
-    delivered: !!result.delivered,
-    error: result.delivered
-      ? null
-      : result.reason === 'not_configured'
-        ? 'خط پیامک پیکربندی نشده است.'
-        : 'پیامک از سرویس رد شد؛ جزئیات در تاریخچهٔ همین صفحه آمده است.',
-    ...base,
+    count: results.length,
+    sent,
+    failed,
+    created: createdCount,
+    results,
   };
 }
