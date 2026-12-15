@@ -4,6 +4,7 @@
 import { sendTextSms, isTextSmsConfigured } from './sms';
 import { loadContent } from './siteContent';
 import { normalizePhone } from './auth';
+import { fillSmsTemplate, paymentLinkSmsText } from './smsText';
 
 const money = (n) => Number(n || 0).toLocaleString('fa-IR');
 
@@ -16,16 +17,9 @@ const PLACEHOLDERS = {
 };
 
 function fillTemplate(template, vars) {
-  let out = String(template || '');
-  for (const [token, field] of Object.entries(PLACEHOLDERS)) {
-    out = out.split(token).join(vars[field] ?? '');
-  }
-  // اگر مقدارِ یک جای‌نگهدار خالی بود، خطِ «برچسب:» بی‌مقدار نباید در پیامک بماند.
-  return out
-    .split('\n')
-    .map((line) => line.replace(/[ \t]{2,}/g, ' ').trim())
-    .filter((line) => line && !/^[^:：]{1,30}[:：]$/.test(line))
-    .join('\n');
+  const tokens = {};
+  for (const [token, field] of Object.entries(PLACEHOLDERS)) tokens[token] = vars[field] ?? '';
+  return fillSmsTemplate(template, tokens);
 }
 
 /**
@@ -79,12 +73,7 @@ export async function sendPaymentLinkSms({ phone, name, title, amount, link }) {
       return { delivered: false, reason: 'disabled' };
     }
 
-    const text = fillTemplate(t('purchaseSms.paymentLink'), {
-      name: String(name || '').trim(),
-      title: String(title || '').trim(),
-      amount: money(amount),
-      refId: String(link || ''),
-    });
+    const text = paymentLinkSmsText(t('purchaseSms.paymentLink'), { name, title, amount, link });
     if (!text) return { delivered: false, reason: 'empty_template' };
 
     const result = await sendTextSms(mobile, text);

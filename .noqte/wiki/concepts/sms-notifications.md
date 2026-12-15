@@ -28,6 +28,13 @@
 - **کارایی پنل:** `components/DashboardOverlays.js` جای `BardashtAI` و `SupportChat` را در `app/dashboard/layout.js` گرفته و آن‌ها را با `next/dynamic({ssr:false})` بعد از `requestIdleCallback` بارگذاری می‌کند تا در باندل مشترک هر صفحهٔ پنل نباشند. `app/dashboard/loading.js` هم اسکلت بارگذاری نشان می‌دهد.
 - زمان پاسخ اندازه‌گیری‌شده روی سرور: `smsOverview` ۲۸۹ms (شامل تماس SMS.IR)، `recentSms` ۹ms؛ صفحهٔ `/dashboard/admin/sms` ۳۶ms و صفحهٔ اصلی سایت ۶۹ms.
 
+## پیامک لینک پرداخت شهریه با انتخاب هنرجو (۲۰۲۶-۱۲-۱۵)
+- در `/dashboard/admin/sms` دکمهٔ سوم بخش ارسال اضافه شد: «به هنرجو — پیامک شهریه». مدیر هنرجوی فعال با شمارهٔ معتبر را جست‌وجو و انتخاب می‌کند (`q` روی نام/نام کاربری/موبایل، ۲۰ نتیجه، شماره فقط ماسک‌شده)، یکی از فاکتورهای `pending` او را برمی‌دارد یا فاکتور جدیدِ شهریه (بابت + مبلغ ≥ ۱۰۰۰) می‌سازد؛ متن از `purchaseSms.paymentLink` با لینک `${site}/dashboard/pay/<paymentId>` ساخته و پیش‌نمایش می‌شود.
+- `lib/smsAdmin.js`: `searchStudentsForSms`، `tuitionStudentContext` (هنرجو، فاکتورهای در انتظار، متن خام قالب، `defaultTitle` = «شهریهٔ دورهٔ <courseTitle>»، `site`، `configured`)، `sendTuitionPaymentSms` (فاکتور موجود را می‌فرستد یا فاکتور جدید با `createdById` می‌سازد؛ هر ارسال در `SmsMessage` با `kind: 'tuition_link'` ثبت می‌شود؛ کلید خاموش/روشن `purchaseSms.enabled` اعمال نمی‌شود چون ارسال دستی است).
+- API: `GET/POST /api/admin/sms/tuition` (مجوز `sms`؛ GET با `userId` زمینهٔ هنرجو و بدون آن جست‌وجو؛ POST خطاهای اعتبارسنجی را ۴۰۰ برمی‌گرداند و ارسال موفق را در `AuditLog` با `sms.tuition.send` ثبت می‌کند). UI در `components/AdminSms.js` → `TuitionSmsPanel`.
+- `lib/smsText.js` (جدید، بدون وابستگی سمت سرور): `fillSmsTemplate` و `paymentLinkSmsText` حالا مشترک بین `lib/purchaseSms.js` و پیش‌نمایش پنل‌اند تا متن دقیقاً یکی باشد. `maskMobile` در `smsAdmin.js` مشترک شد.
+- تست ۲۰۲۶-۱۲-۱۵: جست‌وجو ۲۰ نتیجه، زمینهٔ هنرجو ۲۰۰ (قالب ۱۱۱ کاراکتر، `pending=0`)، POSTهای بی‌اثر (بدون هنرجو/بدون بابت/فاکتور ناموجود/کاربر غیرهنرجو) همه ۴۰۰ درست؛ عمداً هیچ پیامک واقعی به هنرجو فرستاده نشد.
+
 ## صف و تحویل
 - `SmsNotificationQueue` + `lib/smsQueue.js`: `enqueueSmsForUsers` فقط هنرجوی فعال با شمارهٔ معتبر را نگه می‌دارد و با `dedupeKey` از تکرار جلوگیری می‌کند.
 - `processSmsQueue` بلافاصله بعد از ثبت صدا زده می‌شود و کران هر دقیقه (`/usr/local/bin/process-bardasht-sms-queue` → `POST /api/internal/sms-queue` با `SMS_QUEUE_SECRET`) هم صف را جلو می‌برد. شکست → `pending` با `nextAttemptAt` دو دقیقه بعد و `lastError`.

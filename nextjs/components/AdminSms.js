@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { paymentLinkSmsText } from '@/lib/smsText';
 
 // بخش «پیامک‌ها»: یک‌جا اعتبار و خط، متن همهٔ پیامک‌های خودکار، ارسال سریع و تاریخچه.
 // نکتهٔ کارایی: هر کارتِ متن، state محلی خودش را دارد و memo شده است؛ تایپ در یک کادر
@@ -23,7 +24,7 @@ function faDate(value) {
   });
 }
 
-const KIND_LABEL = { manual: 'دستی', group: 'گروهی', resume_invite: 'دعوت رزومه', form_reminder: 'یادآوری فرم' };
+const KIND_LABEL = { manual: 'دستی', group: 'گروهی', resume_invite: 'دعوت رزومه', form_reminder: 'یادآوری فرم', tuition_link: 'لینک شهریه' };
 
 // یک کارت متن پیامک. state محلی دارد تا تایپ، والد را دوباره رندر نکند.
 const SmsTextCard = memo(function SmsTextCard({ group, onSaved, onError }) {
@@ -130,6 +131,298 @@ const SmsTextCard = memo(function SmsTextCard({ group, onSaved, onError }) {
     </div>
   );
 });
+
+const faMoney = (n) => Number(n || 0).toLocaleString('fa-IR');
+
+// پیامک لینک پرداخت شهریه با انتخاب هنرجو: هنرجو را جست‌وجو و انتخاب می‌کنید،
+// یکی از فاکتورهای در انتظارش را برمی‌دارید (یا فاکتور جدیدِ شهریه می‌سازید) و
+// لینک /dashboard/pay/<id> با متن «پیامک فاکتور پرداخت‌نشده» برایش پیامک می‌شود.
+function TuitionSmsPanel({ overview, onSent }) {
+  const [q, setQ] = useState('');
+  const [students, setStudents] = useState([]);
+  const [searching, setSearching] = useState(true);
+  const [student, setStudent] = useState(null);
+  const [loadingStudent, setLoadingStudent] = useState(false);
+  const [choice, setChoice] = useState(''); // شناسهٔ فاکتور در انتظار یا 'new'
+  const [newTitle, setNewTitle] = useState('');
+  const [newAmount, setNewAmount] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState(null);
+
+  // جست‌وجوی هنرجو تا وقتی هنرجویی انتخاب نشده؛ با تأخیر کوتاه تا هر حرف درخواست نرود.
+  useEffect(() => {
+    if (student) return undefined;
+    let alive = true;
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/admin/sms/tuition?q=${encodeURIComponent(q.trim())}`, { cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (!alive) return;
+        if (res.ok) setStudents(data.students || []);
+        else setError(data.error || 'جست‌وجوی هنرجو ناموفق بود.');
+      } catch {
+        if (alive) setError('ارتباط با سرور برقرار نشد.');
+      } finally {
+        if (alive) setSearching(false);
+      }
+    }, 300);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [q, student]);
+
+  async function fetchStudentContext(id) {
+    try {
+      const res = await fetch(`/api/admin/sms/tuition?userId=${encodeURIComponent(id)}`, { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) { setError(data.error || 'اطلاعات هنرجو دریافت نشد.'); return null; }
+      return data;
+    } catch {
+      setError('ارتباط با سرور برقرار نشد.');
+      return null;
+    }
+  }
+
+  async function pick(id) {
+    setError(''); setResult(null);
+    setLoadingStudent(true);
+    const data = await fetchStudentContext(id);
+    setLoadingStudent(false);
+    if (!data) return;
+    setStudent(data);
+    setNewTitle(data.defaultTitle || '');
+    setNewAmount('');
+    setChoice(data.payments.length ? data.payments[0].id : 'new');
+  }
+
+  async function refreshStudent(paymentId) {
+    if (!student) return;
+    const data = await fetchStudentContext(student.student.id);
+    if (!data) return;
+    setStudent(data);
+    setChoice(
+      data.payments.some((p) => p.id === paymentId)
+        ? paymentId
+        : data.payments.length ? data.payments[0].id : 'new'
+    );
+  }
+
+  const selected = student && choice !== 'new' ? student.payments.find((p) => p.id === choice) || null : null;
+  const makingNew = choice === 'new';
+  const previewTitle = selected ? selected.title : newTitle.trim();
+  const previewAmount = selected ? selected.amount : (parseInt(newAmount, 10) || 0);
+  const previewReady = !!selected || (makingNew && previewTitle && previewAmount >= 1000);
+  const previewLink = `${student?.site || ''}/dashboard/pay/${selected ? selected.id : '…'}`;
+  const preview = student && previewReady
+    ? paymentLinkSmsText(student.template, {
+      name: student.student.name,
+      title: previewTitle,
+      amount: previewAmount,
+      link: previewLink,
+    })
+    : '';
+
+  async function send() {
+    if (!student || busy) return;
+    if (makingNew) {
+      if (!newTitle.trim()) { setError('بابت پرداخت را بنویسید.'); return; }
+      if (!(previewAmount >= 1000)) { setError('مبلغ را درست وارد کنید (به تومان).'); return; }
+    }
+    const amountLabel = faMoney(previewAmount);
+    const confirmMessage = selected
+      ? `پیامک لینک پرداخت «${selected.title}» به مبلغ ${amountLabel} تومان برای ${student.student.name} ارسال شود؟`
+      : `فاکتور «${newTitle.trim()}» به مبلغ ${amountLabel} تومان برای ${student.student.name} ساخته و لینک پرداختش پیامک شود؟`;
+    if (!window.confirm(confirmMessage)) return;
+
+    setBusy(true); setError(''); setResult(null);
+    try {
+      const res = await fetch('/api/admin/sms/tuition', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          selected
+            ? { userId: student.student.id, paymentId: selected.id }
+            : { userId: student.student.id, title: newTitle.trim(), amount: newAmount }
+        ),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setError(`${data.error || 'ارسال ناموفق بود.'}${data.created ? ' (فاکتور ساخته شد ولی پیامک نرفت)' : ''}`);
+        if (data.created) refreshStudent(data.paymentId);
+        return;
+      }
+      setResult(data);
+      refreshStudent(data.paymentId);
+      onSent?.();
+    } catch {
+      setError('ارتباط با سرور برقرار نشد.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!student) {
+    return (
+      <div>
+        {error ? <p className="form-error" role="alert">{error}</p> : null}
+        {!overview?.configured ? <p className="form-error">خط پیامک پیکربندی نشده است.</p> : null}
+        <input
+          className="form-input"
+          style={{ display: 'block', width: '100%', marginBottom: 8 }}
+          placeholder="جست‌وجوی نام، نام کاربری یا موبایل هنرجو…"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <p className="fb-help" style={{ marginBottom: 8 }}>
+          {searching
+            ? 'در حال جست‌وجو…'
+            : q.trim()
+              ? `${faMoney(students.length)} هنرجو پیدا شد — برای انتخاب کلیک کنید.`
+              : `${faMoney(students.length)} هنرجو — برای انتخاب کلیک کنید یا نام/موبایل را بنویسید.`}
+        </p>
+        {students.length > 0 ? (
+          <div className="pay-picker__list" style={{ border: '1px solid var(--border)', borderRadius: 10 }}>
+            {students.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className="pay-picker__row"
+                style={{ width: '100%', border: 0, background: 'transparent', font: 'inherit', textAlign: 'start' }}
+                disabled={loadingStudent}
+                onClick={() => pick(s.id)}
+              >
+                <span className="pay-picker__name">{s.name}</span>
+                {s.username ? <span className="pay-picker__meta"> · {s.username}</span> : null}
+                <span className="pay-picker__meta" dir="ltr">{s.phone}</span>
+                {s.courseTitle ? <span className="pay-picker__course">دورهٔ {s.courseTitle}</span> : null}
+              </button>
+            ))}
+          </div>
+        ) : (!searching ? <p className="pay-picker__empty">هنرجویی با این مشخصات پیدا نشد.</p> : null)}
+        {loadingStudent ? <p className="fb-help">در حال دریافت اطلاعات هنرجو…</p> : null}
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <strong>{student.student.name}</strong>
+          <span className="pay-picker__meta" dir="ltr"> · {student.student.phone}</span>
+          {student.student.courseTitle ? <span className="pay-picker__meta"> · دورهٔ {student.student.courseTitle}</span> : null}
+        </div>
+        <button
+          type="button"
+          className="btn btn--sm btn--ghost"
+          onClick={() => { setStudent(null); setResult(null); setError(''); setChoice(''); }}
+        >
+          تغییر هنرجو
+        </button>
+      </div>
+
+      {student.payments.length > 0 ? (
+        <>
+          <p className="fb-help" style={{ marginBottom: 8 }}>فاکتورهای در انتظار پرداخت این هنرجو:</p>
+          {student.payments.map((p) => (
+            <label
+              key={p.id}
+              className="pay-toggle"
+              style={choice === p.id ? { borderColor: 'var(--gold)' } : undefined}
+            >
+              <input type="radio" name="tuition-invoice" checked={choice === p.id} onChange={() => setChoice(p.id)} />
+              <span>
+                <strong>{p.title}</strong> — {faMoney(p.amount)} تومان
+                <span className="pay-picker__meta"> · {faDate(p.createdAt)}</span>
+              </span>
+            </label>
+          ))}
+        </>
+      ) : (
+        <p className="fb-help" style={{ marginBottom: 8 }}>
+          فاکتور در انتظار پرداختی برای این هنرجو نیست؛ فاکتور جدید بسازید تا لینک پرداختش پیامک شود.
+        </p>
+      )}
+
+      <label
+        className="pay-toggle"
+        style={choice === 'new' ? { borderColor: 'var(--gold)' } : undefined}
+      >
+        <input type="radio" name="tuition-invoice" checked={choice === 'new'} onChange={() => setChoice('new')} />
+        <span><strong>فاکتور جدید (شهریه)</strong> — فاکتور ساخته می‌شود و لینک پرداختش همین حالا پیامک می‌شود.</span>
+      </label>
+
+      {makingNew ? (
+        <div className="cal-form-grid" style={{ marginBottom: 12 }}>
+          <div className="form-group">
+            <label className="form-label">بابت / دلیل پرداخت *</label>
+            <input
+              className="form-input"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="مثلاً شهریهٔ دورهٔ بازیگری"
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label">مبلغ (تومان) *</label>
+            <input
+              className="form-input"
+              type="number"
+              min={1000}
+              step={1000}
+              value={newAmount}
+              onChange={(e) => setNewAmount(e.target.value)}
+              placeholder="مثلاً ۵۰۰۰۰۰"
+            />
+          </div>
+        </div>
+      ) : null}
+
+      <p className="fb-help" style={{ marginBottom: 6 }}>
+        پیش‌نمایش پیامک (متن از «پیامک فاکتور پرداخت‌نشده» خوانده می‌شود و پایین همین صفحه قابل ویرایش است):
+      </p>
+      <pre
+        style={{
+          whiteSpace: 'pre-wrap',
+          fontFamily: 'inherit',
+          background: 'var(--surface)',
+          border: '1px solid var(--border)',
+          borderRadius: 10,
+          padding: '10px 12px',
+          margin: '0 0 6px',
+          fontSize: '.85rem',
+        }}
+      >
+        {preview || 'برای دیدن پیش‌نمایش، بابت و مبلغ را کامل کنید.'}
+      </pre>
+      {makingNew && previewReady ? (
+        <p className="fb-help" style={{ marginBottom: 10 }}>لینک واقعی پس از ثبت فاکتور ساخته می‌شود.</p>
+      ) : null}
+
+      {!student.configured ? <p className="form-error">خط پیامک پیکربندی نشده است.</p> : null}
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {result ? (
+        <div className={`alert ${result.delivered ? 'alert--success' : 'alert--error'}`} style={{ marginBottom: 12 }}>
+          {result.delivered
+            ? `پیامک لینک پرداخت برای ${result.studentName} ارسال شد${result.created ? ` و فاکتور «${result.title}» ثبت شد.` : '.'}`
+            : `${result.created ? `فاکتور «${result.title}» ثبت شد، ولی ` : ''}پیامک ارسال نشد. ${result.error || ''}`}
+        </div>
+      ) : null}
+
+      <button
+        type="button"
+        className="btn btn--primary"
+        disabled={busy || loadingStudent || !student.configured || !previewReady}
+        onClick={send}
+      >
+        {busy ? 'در حال ارسال…' : makingNew ? 'ساخت فاکتور و ارسال پیامک' : 'ارسال پیامک لینک پرداخت'}
+      </button>
+      <p className="fb-help" style={{ marginTop: 8 }}>
+        هر پیامک حدود {overview?.creditPerSms ?? 3} اعتبار · گیرنده: هنرجوی انتخاب‌شده
+      </p>
+    </div>
+  );
+}
 
 export default function AdminSms() {
   const [overview, setOverview] = useState(null);
@@ -267,54 +560,67 @@ export default function AdminSms() {
           <button
             type="button"
             className={`btn btn--sm ${mode === 'students' ? 'btn--primary' : 'btn--ghost'}`}
-            onClick={() => { setMode('students'); setResult(null); }}
+            onClick={() => { setMode('students'); setResult(null); setSendError(''); }}
           >
             به همهٔ هنرجویان ({overview.studentsWithPhone.toLocaleString('fa-IR')})
           </button>
+          <button
+            type="button"
+            className={`btn btn--sm ${mode === 'student' ? 'btn--primary' : 'btn--ghost'}`}
+            onClick={() => { setMode('student'); setResult(null); setSendError(''); }}
+          >
+            به هنرجو — پیامک شهریه
+          </button>
         </div>
 
-        {mode === 'one' ? (
-          <input
-            className="form-input"
-            style={{ display: 'block', width: '100%', marginBottom: 10 }}
-            placeholder="شمارهٔ موبایل گیرنده — مثال: ۰۹۱۲۳۴۵۶۷۸۹"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            dir="ltr"
-          />
+        {mode === 'student' ? (
+          <TuitionSmsPanel overview={overview} onSent={loadSms} />
         ) : (
-          <p className="fb-help" style={{ marginBottom: 10 }}>
-            پیامک برای همهٔ هنرجویانِ فعالی که شمارهٔ معتبر دارند ارسال می‌شود. کسانی که حساب غیرفعال دارند پیامک نمی‌گیرند.
-          </p>
+          <>
+            {mode === 'one' ? (
+              <input
+                className="form-input"
+                style={{ display: 'block', width: '100%', marginBottom: 10 }}
+                placeholder="شمارهٔ موبایل گیرنده — مثال: ۰۹۱۲۳۴۵۶۷۸۹"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                dir="ltr"
+              />
+            ) : (
+              <p className="fb-help" style={{ marginBottom: 10 }}>
+                پیامک برای همهٔ هنرجویانِ فعالی که شمارهٔ معتبر دارند ارسال می‌شود. کسانی که حساب غیرفعال دارند پیامک نمی‌گیرند.
+              </p>
+            )}
+
+            <textarea
+              className="form-input"
+              rows={4}
+              style={{ display: 'block', width: '100%' }}
+              placeholder="متن پیامک…"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              maxLength={1000}
+            />
+            <p className="fb-help" style={{ marginTop: 6 }}>
+              {charCount.toLocaleString('fa-IR')} کاراکتر · حدود {estimatedParts.toLocaleString('fa-IR')} بخش پیامکی
+              {mode === 'students' ? ` · گیرنده: ${recipients.toLocaleString('fa-IR')} نفر` : ''}
+              {' '}· هر پیامک حدود {overview.creditPerSms} اعتبار
+            </p>
+
+            {sendError ? <p className="form-error" role="alert">{sendError}</p> : null}
+
+            <button type="button" className="btn btn--primary" disabled={busy} onClick={send}>
+              {busy ? 'در حال ارسال…' : 'ارسال پیامک'}
+            </button>
+
+            {result ? (
+              <p style={{ marginTop: 12 }}>
+                ارسال شد: <strong>{result.sent.toLocaleString('fa-IR')}</strong>
+                {result.failed ? <> · ناموفق: <strong>{result.failed.toLocaleString('fa-IR')}</strong></> : null}
+              </p>
+            ) : null}
+          </>
         )}
-
-        <textarea
-          className="form-input"
-          rows={4}
-          style={{ display: 'block', width: '100%' }}
-          placeholder="متن پیامک…"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          maxLength={1000}
-        />
-        <p className="fb-help" style={{ marginTop: 6 }}>
-          {charCount.toLocaleString('fa-IR')} کاراکتر · حدود {estimatedParts.toLocaleString('fa-IR')} بخش پیامکی
-          {mode === 'students' ? ` · گیرنده: ${recipients.toLocaleString('fa-IR')} نفر` : ''}
-          {' '}· هر پیامک حدود {overview.creditPerSms} اعتبار
-        </p>
-
-        {sendError ? <p className="form-error" role="alert">{sendError}</p> : null}
-
-        <button type="button" className="btn btn--primary" disabled={busy} onClick={send}>
-          {busy ? 'در حال ارسال…' : 'ارسال پیامک'}
-        </button>
-
-        {result ? (
-          <p style={{ marginTop: 12 }}>
-            ارسال شد: <strong>{result.sent.toLocaleString('fa-IR')}</strong>
-            {result.failed ? <> · ناموفق: <strong>{result.failed.toLocaleString('fa-IR')}</strong></> : null}
-          </p>
-        ) : null}
       </div>
 
       <h2 className="heading" style={{ fontSize: '1.15rem' }}>متن پیامک‌های خودکار</h2>
