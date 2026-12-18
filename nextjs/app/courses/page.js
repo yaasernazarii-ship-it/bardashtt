@@ -61,7 +61,9 @@ export default async function CoursesPage() {
         <div className="courses-intro-card"><div><h2 id="courses-summary-title" className="subheading">{t('courses.intro.heading')}</h2>
         <p className="body-lg">{t('courses.intro.text')}</p></div>
         <div className="courses-editorial-intro__actions">
-          <Link href="/audition" className="btn btn--gold">{t('courses.intro.register')}</Link>
+          {t('courses.intro.register') ? (
+            <Link href="/audition" className="btn btn--gold">{t('courses.intro.register')}</Link>
+          ) : null}
           {t('courses.intro.formHref') ? (
             <Link href={t('courses.intro.formHref')} className="btn btn--outline">{t('courses.intro.form')}</Link>
           ) : null}

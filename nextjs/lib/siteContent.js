@@ -148,7 +148,7 @@ export const CONTENT_GROUPS = [
       { key: 'courses.slides', label: 'اسلایدشوی بالای صفحه (افزودن/حذف/جابه‌جایی عکس؛ خالی = بدون اسلایدشو)', type: 'images', default: '' },
       { key: 'courses.intro.heading', label: 'بخش معرفی دوره‌ها — عنوان', type: 'text', default: 'دوره‌های رایگان بازیگری برای همهٔ سنین' },
       { key: 'courses.intro.text', label: 'بخش معرفی دوره‌ها — متن', type: 'textarea', default: 'دوره‌های خانواده برداشت برای نوجوانان، جوانان و بزرگسالان طراحی شده‌اند و مسیر آموزش بازیگری را از مقدماتی تا پیشرفته پوشش می‌دهند.' },
-      { key: 'courses.intro.register', label: 'بخش معرفی دوره‌ها — دکمهٔ ثبت‌نام', type: 'text', default: 'ثبت‌نام رایگان' },
+      { key: 'courses.intro.register', label: 'بخش معرفی دوره‌ها — دکمهٔ ثبت‌نام (خالی = پنهان)', type: 'text', default: '' },
       { key: 'courses.intro.path', label: 'بخش معرفی دوره‌ها — دکمهٔ مسیر رشد', type: 'text', default: 'آشنایی با مسیر رشد هنرجو' },
       { key: 'courses.intro.form', label: 'بخش معرفی دوره‌ها — دکمهٔ فرم ثبت‌نام', type: 'text', default: 'ثبت‌نام با فرم' },
       { key: 'courses.intro.formHref', label: 'بخش معرفی دوره‌ها — نشانی فرم ثبت‌نام (خالی = پنهان)', type: 'text', default: '/f/course-registration' },
