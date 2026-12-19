@@ -96,7 +96,7 @@
 - خطای تکرارشوندهٔ `Server Reference ID ... Received "x"` در لاگ **از داخل سایت نیست**: اسکنرهای بیرونی با هدر جعلی `Next-Action: x` به `/` درخواست POST می‌زنند و nginx با ۴۰۴ پاسخ می‌دهد. فقط نویز لاگ است و در کد اپ هیچ Server Action وجود ندارد.
 - **رفع‌شده** (۲۰۲۶-۱۲-۰۶): دکمهٔ «پشتیبانی آنلاین» در سایدبار پنل به `/contact` لینک بود که صفحه ندارد (۴۰۴). حالا با `OpenChatButton` رویداد `bardasht:open-chat` را می‌فرستد؛ `SupportChat` هم خودش رویداد را می‌شنود و در `app/dashboard/layout.js` سوار شده، چون پنل نوار سایت (`ClientChrome`) را ندارد.
 - **رفع‌شده**: صفحهٔ «نشست‌های فعال» (`/dashboard/admin/account-sessions`) و APIهای آن در کد بود ولی هرگز مستقر نشده بود (لینک پنل ۴۰۴)؛ همراه `app/api/admin/resume-fields/[id]` (ویرایش/حذف فیلد رزرو که ۴۰۴ می‌داد) و پاس‌دادن `isPrimaryAdmin` از `DashboardSidebar` مستقر شد. برای مدیر غیراصلی طبق طراحی ۳۰۷/۴۰۳ می‌دهد.
-- وابستگی‌های بیرونیِ ازکار: `api.gapapi.com` با `403 insufficient_user_quota` پاسخ می‌دهد (ساخت خودکار خبر/مقاله متوقف است و شارژ اعتبار لازم دارد)؛ سرویس محلی `ARTICLE_API_URL=http://127.0.0.1:8031` هم down است و worker به موتور قبلی fallback می‌کند.
+- وابستگی‌های بیرونیِ ازکار: `api.gapapi.com` با `403 insufficient_user_quota` پاسخ می‌دهد (ساخت خودکار خبر/مقاله متوقف است و شارژ اعتبار لازم دارد)؛ سرویس محلی `ARTICLE_API_URL=http://127.0.0.1:8031` از ۲۰۲۶-۱۲-۱۹ دوباره بالا است (`bardasht-content-article-api.service`، venv در `/var/www/bardasht-content-article-api/.venv`، `/healthz` = 200). تا شارژ اعتبار، API پاسخ ۵۰۲ می‌دهد و worker همان fallback قبلی را ادامه می‌دهد.
 - سرویس‌های `bardasht-nextjs`، `bardasht-content-worker`، `announce-news.timer` (۳۰ ثانیه) و `site-guard.timer` (۵ دقیقه) فعال‌اند؛ بکاپ شبانهٔ `pg_dump` هم بدون خطا اجرا می‌شود.
 
 
