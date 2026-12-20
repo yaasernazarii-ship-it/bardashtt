@@ -3,8 +3,8 @@ export const dynamic = 'force-dynamic';
 // خزنده‌ها و ربات‌های بازیابیِ موتورهای هوش مصنوعی که باید محتوای عمومی سایت را
 // ببینند تا بتوانند این آموزشگاه را در پاسخ‌هایشان پیشنهاد بدهند.
 // تفکیک عمدی از ربات‌های آموزشیِ عمومی (GPTBot/ClaudeBot/CCBot) که محتوا را
-// برای آموزش مدل می‌برند: هر دو گروه مجازند، ولی فهرستشان جدا نگه داشته می‌شود
-// تا اگر روزی تصمیم بر محدودکردن آموزش مدل بود، فقط همان گروه عوض شود.
+// برای آموزش مدل می‌برند: از ۲۰۲۶-۱۲-۲۰ گروه جست‌وجو مجاز و گروه آموزش مدل
+// به‌طور کامل مسدود است تا محتوای سایت خوراک آموزش مدل‌های رقبا نشود.
 const AI_SEARCH_BOTS = [
   'OAI-SearchBot',      // جست‌وجوی ChatGPT
   'ChatGPT-User',       // وقتی کاربر لینک را به ChatGPT می‌دهد
@@ -44,7 +44,9 @@ export default function robots() {
     rules: [
       { userAgent: '*', allow: '/', disallow: PRIVATE },
       { userAgent: AI_SEARCH_BOTS, allow: '/', disallow: PRIVATE },
-      { userAgent: AI_TRAINING_BOTS, allow: '/', disallow: PRIVATE },
+      // ربات‌های آموزش مدل اجازهٔ خزش هیچ مسیری ندارند (robots فقط راهنمای
+      // محترمانه است؛ لایهٔ اجرایی آن در nginx با مسدودکردن User-Agent است).
+      { userAgent: AI_TRAINING_BOTS, disallow: '/' },
     ],
     sitemap: [
       'https://www.bardashtt.com/sitemap.xml',
