@@ -3,24 +3,31 @@
 > Worker مستقل، محتوای RSS مجاز را به پیش‌نویس یا مطلب منتشرشدهٔ سایت تبدیل می‌کند.
 
 ## جریان‌ها
+- `CONTENT_AI_MODE` در `content-worker/app/config.py` تعیین می‌کند کدام مسیر فعال باشد: `local` (پیش‌فرض) هیچ سرویس هوش مصنوعی‌ای صدا نمی‌زند و مطلب را از خودِ متن منبع با ارجاع و پیوند منبع می‌سازد؛ `ai` مسیر بازنویسی با مدل زبانی (Graid A و fallback مستقیم GapGPT) را اجرا می‌کند. در حالت `local` کلید هوش مصنوعی اختیاری است و `USE_AI` برابر false است.
 - Pipeline خبر فقط از feedهای پیکربندی‌شدهٔ خبرگزاری‌های مجاز می‌خواند، متن را با Attribution انتهایی تولید می‌کند و در `Post.section = news` ثبت می‌کند.
+- `build_local_article` (حالت بدون هوش مصنوعی): عنوان منبع از پسوند نام خبرگزاری پاک می‌شود، پاراگراف اول lead است، بقیهٔ پاراگراف‌ها زیر `## جزئیات خبر` تا سقف ۱۲۰۰۰ کاراکتر می‌آیند و انتها جملهٔ «به گزارش خانواده برداشت، به نقل از …» و خط «پیوند منبع: …» قرار می‌گیرد. `faq=[]` و `tags=[]` می‌ماند و `validate_generated` در این حالت FAQ خالی را هم می‌پذیرد؛ صفحهٔ خبر FAQ را فقط وقتی غیرخالی باشد رندر می‌کند. اسلاگ همان `slugify(title)` به‌همراه ۸ رقم اول هش منبع است.
+- در حالت `local` خط مجله (منابع انگلیسی) در `main.py` زمان‌بندی نمی‌شود، چون ترجمه/بازنویسی بدون هوش مصنوعی ممکن نیست.
 - Worker ابتدا متن و منبع تأییدشده را به سرویس داخلی Graid A می‌فرستد. adapter خروجی مقاله را به قرارداد `Post` (body، excerpt، metaTitle، FAQ سه‌تایی و در مجله category/tags) تبدیل می‌کند؛ در دسترس‌نبودن یا نامعتبر‌بودن پاسخ سرویس، ربات را متوقف نمی‌کند و تولید مستقیم قبلی به‌عنوان fallback اجرا می‌شود.
 - Pipeline مجله از feedهای خارجی پیکربندی‌شده می‌خواند، دسته را به یکی از کلیدهای [[entities/post]] نگاشت می‌کند و در `Post.section = blog` ثبت می‌کند.
 - هر ورودی با SHA-256 نشانی منبع در `ContentAutomationItem` یکتا می‌شود؛ ورودیِ ناموفق برای تلاش بعدی آزاد است.
 - اتمام اعتبار سرویس هوش مصنوعی (پاسخ ۴۰۱/۴۰۲/۴۰۳ با نشانهٔ اعتبار) `AiQuotaError` می‌سازد: همان مقاله «ناموفق» ثبت می‌شود، کل منبع رها می‌شود و دور بعدی Pipeline زودتر از موعد اجرا نمی‌شود. هشدار بله حداکثر هر ۶ ساعت یک بار می‌رود و زمان آخرین هشدار در `/run/bardasht-content-worker.alert` می‌ماند تا ری‌استارت آن را تکرار نکند. لاگ httpx در سطح WARNING است تا توکن ربات در آدرس API بله داخل لاگ سرویس ننشیند.
 - `AUTO_PUBLISH=true` مطلب‌ها را با `publishAt` صف‌بندی‌شده و فاصلهٔ ۶۰ دقیقه‌ای منتشر می‌کند؛ تا رسیدن زمان هر مطلب، مسیر عمومی آن ۴۰۴ می‌ماند.
+- `PUBLISH_BACKLOG_HOURS` (پیش‌فرض ۲۴، صفر = بی‌سقف) سقف افق صف انتشار است: `free_publish_slots` ظرفیت خالی را حساب می‌کند و `run_pipeline` آن را به‌صورت پویا بین منابع باقی‌مانده تقسیم می‌کند؛ با پر شدن صف، `PublishBacklogFull` پردازش را بدون خطا متوقف می‌کند تا انبار مطالب بی‌حد رشد نکند. ستون `Post.publishAt` بدون منطقهٔ زمانی و UTC است؛ `as_utc`/`to_db_utc` تبدیل‌ها را یکدست می‌کنند. اگر خطای دیتابیس تراکنش را باطل کند، `record_failure` اول rollback می‌کند.
 - Promptهای خبر و مجله بازنویسی تحلیلی، خلاصهٔ سریع، نکتهٔ کاربردی خانه برداشت، H2/H3، FAQ سه‌تایی، متا title/description، اسلاگ و Alt تصویر را الزامی می‌کنند. `meta_title` حداکثر ۴۰ و `meta_description` در بازهٔ ۸۰ تا ۲۰۰ کاراکتر پذیرفته می‌شود؛ Alt خالی با متن پیش‌فرض سراسری جایگزین می‌شود. Schema صفحهٔ منتشرشده برای خبر `NewsArticle` و برای مجله `Article` به همراه `FAQPage` است.
 
 ## مرزها
-- Worker به‌صورت Docker جدا اجرا می‌شود؛ تنها اتصال آن PostgreSQL و volume پوشهٔ uploads سایت است. چون PostgreSQL فقط روی localhost سرور گوش می‌دهد، Worker با شبکهٔ میزبان اجرا می‌شود تا همان اتصال محلی را استفاده کند.
+- Worker به‌صورت سرویس systemd (`bardasht-content-worker.service`، کاربر `ubuntu`، `/var/www/bardasht-content-worker`) اجرا می‌شود؛ تنها اتصال آن PostgreSQL محلی و پوشهٔ uploads سایت است.
 - URL منبع و تصویر فقط پس از تطبیق با `allowed_hosts` هر feed دریافت می‌شود. URL مقاله نیز به مسیرهای مقالهٔ همان ناشر محدود است تا پیوندهای ناوبری یا دسته‌بندی وارد صف نشوند. تصویر به WebP در رسانهٔ سایت ذخیره می‌شود.
 - کلید GapGPT، URL دیتابیس، feedها و proxy فقط از `.env` خوانده می‌شوند و در مخزن ثبت نمی‌شوند. پارامتر Prismaِ `schema` پیش از اتصال Worker حذف می‌شود تا URL مشترک سایت با درایور PostgreSQL پایتون سازگار بماند.
 - سرویس داخلی Graid A برای اجرا به `GAPGPT_API_KEY` نیاز دارد و روی سرور با یونیت `bardasht-content-article-api.service` (کاربر `ubuntu`، `EnvironmentFile=/var/www/bardasht-nextjs/.env`، uvicorn روی `127.0.0.1:8031`، `Restart=always`، `MemoryMax=400M`) اجرا می‌شود. اگر پاسخ آن خطا یا ۵۰۲ باشد، Worker بدون توقف مسیر fallback خود را ادامه می‌دهد.
 
 ## منابع کد
 - `content-worker/app/config.py:37` — سازگارسازی URL دیتابیسِ مشترک با Worker
-- `content-worker/app/main.py:12` — زمان‌بندی Pipelineهای مستقل، توقف روی اتمام اعتبار و هشدار بله
-- `content-worker/app/worker.py:96` — واکشی محدود، فراخوانی Graid A با fallback مستقیم، تبدیل خروجی و ذخیره
+- `content-worker/app/config.py:53` — `CONTENT_AI_MODE`/`USE_AI` و `PUBLISH_BACKLOG_HOURS`
+- `content-worker/app/main.py:63` — `run_pipeline`، تقسیم پویای ظرفیت صف بین منابع و توقف روی اتمام اعتبار/پر بودن صف
+- `content-worker/app/main.py:97` — زمان‌بندی Pipelineها؛ خط مجله فقط در حالت `ai`
+- `content-worker/app/worker.py:64` — `build_local_article` (ساخت مطلب بدون هوش مصنوعی)
+- `content-worker/app/worker.py:209` — `free_publish_slots`/`queued_publish_end` (سقف صف) و `import_entry` (شاخهٔ `USE_AI`)
 - `content-article-api/app/main.py:1` — API داخلی تولید مقالهٔ ساختاریافته و اعتبارسنجی پاسخ
 - `content-worker/app/prompts.py:18` — Promptهای مستقیمِ fallback خبر و مقاله
 - `nextjs/prisma/schema.prisma:514` — مدل رهگیری اتوماسیون

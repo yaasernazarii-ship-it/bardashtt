@@ -48,8 +48,14 @@ def postgres_connection_url(url: str) -> str:
 
 
 DATABASE_URL = postgres_connection_url(os.environ['DATABASE_URL'])
+# حالت تولید محتوا: local یعنی بدون هیچ اتصالی به سرویس هوش مصنوعی و ساخت مطلب
+# از خودِ متن منبع با ذکر منبع؛ ai یعنی بازنویسی با مدل زبانی.
+CONTENT_AI_MODE = (os.getenv('CONTENT_AI_MODE') or 'local').strip().lower()
+USE_AI = CONTENT_AI_MODE in {'ai', 'on', 'true', '1'}
 GAPGPT_BASE_URL = (os.getenv('GAPGPT_BASE_URL') or os.getenv('AI_BASE_URL') or 'https://api.gapgpt.app/v1').rstrip('/')
-GAPGPT_API_KEY = os.getenv('GAPGPT_API_KEY') or os.environ['AI_API_KEY']
+GAPGPT_API_KEY = os.getenv('GAPGPT_API_KEY') or os.getenv('AI_API_KEY', '')
+if USE_AI and not GAPGPT_API_KEY:
+    raise RuntimeError('در حالت ai کلید GAPGPT_API_KEY یا AI_API_KEY لازم است.')
 GAPGPT_MODEL = os.getenv('GAPGPT_MODEL') or os.getenv('AI_CHAT_MODEL') or 'gpt-4o-mini'
 ARTICLE_API_URL = os.getenv('ARTICLE_API_URL', 'http://127.0.0.1:8031/api/v1/generate-article').rstrip('/')
 VERIFIED_BRAND_NOTES = os.getenv('VERIFIED_BRAND_NOTES', '')
@@ -57,6 +63,8 @@ AUTO_PUBLISH = os.getenv('AUTO_PUBLISH', 'false').lower() == 'true'
 NEWS_INTERVAL_HOURS = int(os.getenv('NEWS_INTERVAL_HOURS', '2'))
 BLOG_INTERVAL_HOURS = int(os.getenv('BLOG_INTERVAL_HOURS', '12'))
 PUBLISH_SPACING_MINUTES = int(os.getenv('PUBLISH_SPACING_MINUTES', '60'))
+# سقف مدت صف انتشار زمان‌بندی‌شده (ساعت). صفر یعنی بدون سقف.
+PUBLISH_BACKLOG_HOURS = float(os.getenv('PUBLISH_BACKLOG_HOURS', '24'))
 NEWS_SOURCES = sources('NEWS_FEEDS_JSON')
 BLOG_SOURCES = sources('BLOG_FEEDS_JSON')
 UPLOADS_DIR = os.getenv('UPLOADS_DIR', '/app/site-uploads')

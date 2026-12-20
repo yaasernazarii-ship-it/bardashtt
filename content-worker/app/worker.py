@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
-from urllib.parse import urljoin, urlparse
+from urllib.parse import unquote, urljoin, urlparse
 
 import feedparser
 import httpx
@@ -14,11 +14,103 @@ import psycopg
 from bs4 import BeautifulSoup
 from PIL import Image
 
-from .config import ARTICLE_API_URL, AUTO_PUBLISH, DATABASE_URL, GAPGPT_API_KEY, GAPGPT_BASE_URL, GAPGPT_MODEL, PUBLISH_SPACING_MINUTES, UPLOADS_DIR, VERIFIED_BRAND_NOTES
+from .config import ARTICLE_API_URL, AUTO_PUBLISH, DATABASE_URL, GAPGPT_API_KEY, GAPGPT_BASE_URL, GAPGPT_MODEL, PUBLISH_BACKLOG_HOURS, PUBLISH_SPACING_MINUTES, UPLOADS_DIR, USE_AI, VERIFIED_BRAND_NOTES
 from .prompts import CATEGORIES, blog_prompt, news_prompt
 
 MAX_ARTICLE_CHARS = 18000
+LOCAL_BODY_MAX_CHARS = 12000
 DEFAULT_IMAGE_ALT = 'تصویر مرتبط با خدمات آموزشی و هنری خانه برداشت'
+
+# پسوندهای نام سایت/خبرگزاری که در عنوان صفحهٔ منبع می‌آید و در عنوان مطلب لازم نیست.
+TITLE_SUFFIX = re.compile(
+    r'\s*[-–—|]\s*(?:خبرگزاری\s*)?(?:ایسنا|ایرنا|مهرنیوز|مهر|سینماپرس|ISNA|IRNA|Mehr News(?: Agency)?|CinemaPress)\s*$',
+    re.IGNORECASE,
+)
+PA_WORD = re.compile(r'\s+')
+NEWS_AGENCIES = {'ایسنا', 'ایرنا', 'مهر', 'سینماپرس'}
+
+
+def as_utc(value):
+    """ستون publishAt بدون منطقهٔ زمانی و به وقت UTC ذخیره می‌شود."""
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
+def to_db_utc(value):
+    """زمان آگاه از منطقه را برای ستون timestamp بدون منطقه به UTC تبدیل می‌کند."""
+    return as_utc(value).replace(tzinfo=None)
+
+
+def clip_text(value, limit):
+    """متن را در مرز کلمه و تا سقف کاراکتر مشخص کوتاه می‌کند."""
+    text = PA_WORD.sub(' ', value or '').strip()
+    if len(text) <= limit:
+        return text
+    cut = text[:limit - 1]
+    if ' ' in cut:
+        cut = cut.rsplit(' ', 1)[0]
+    return cut.rstrip('،,.;؛:') + '…'
+
+
+def clean_source_title(value):
+    return TITLE_SUFFIX.sub('', PA_WORD.sub(' ', value or '').strip()).strip()
+
+
+def attribution_name(source_name):
+    """نام خبرگزاری برای جملهٔ «به نقل از»؛ پسوند بخش‌های تخصصی حذف می‌شود."""
+    base = source_name.split(' - ')[0].strip()
+    return f'خبرگزاری {base}' if base in NEWS_AGENCIES else base
+
+
+def build_local_article(source, title, text, url):
+    """مطلب سایت را بدون هیچ سرویس هوش مصنوعی از خودِ متن منبع می‌سازد.
+
+    متن منبع بازنویسی نمی‌شود و همراه با ارجاع به منبع و پیوند آن منتشر
+    می‌شود؛ FAQ خالی است چون پرسش‌وپاسخ ساختگی نباید اضافه شود.
+    """
+    title = clip_text(clean_source_title(title), 200)
+    if not title:
+        raise ValueError('عنوان منبع خالی است.')
+    paragraphs = [PA_WORD.sub(' ', part).strip() for part in (text or '').split('\n')]
+    paragraphs = [part for part in paragraphs if len(part) >= 30]
+    if not paragraphs:
+        raise ValueError('متن کافی از منبع استخراج نشد.')
+    lead, rest = paragraphs[0], paragraphs[1:]
+    footer = [
+        f'به گزارش خانواده برداشت، به نقل از {attribution_name(source.name)}.',
+        f'پیوند منبع: {unquote(url)}',
+    ]
+    # سقف حجم متن: پاراگراف‌ها به ترتیب اضافه می‌شوند تا به سقف برسیم.
+    budget = LOCAL_BODY_MAX_CHARS - len(lead) - len('\n'.join(footer)) - 64
+    kept = []
+    for part in rest:
+        if len(part) + 1 > budget:
+            break
+        kept.append(part)
+        budget -= len(part) + 1
+    body_lines = [lead]
+    if kept:
+        body_lines.append('## جزئیات خبر')
+        body_lines.extend(kept)
+    body_lines.extend(footer)
+    body = '\n'.join(body_lines)
+    excerpt = clip_text(lead, 300)
+    meta_description = clip_text(lead, 200)
+    if len(meta_description) < 80:
+        meta_description = clip_text(f'{meta_description} — {title}', 200)
+    if len(meta_description) < 80:
+        meta_description = clip_text(f'{meta_description} | {source.name}', 200)
+    return {
+        'title': title,
+        'slug': title[:80],
+        'meta_title': clip_text(title, 40),
+        'meta_description': meta_description,
+        'excerpt': excerpt,
+        'image_alt': clip_text(title, 160),
+        'body': body,
+        'faq': [],
+        'tags': [],
+        'category': None,
+    }
 
 
 class AiQuotaError(RuntimeError):
@@ -31,6 +123,10 @@ class AiQuotaError(RuntimeError):
 
 
 QUOTA_HINTS = ('insufficient balance', 'insufficient_quota', 'quota', 'balance', 'credit')
+
+
+class PublishBacklogFull(RuntimeError):
+    """صف انتشار زمان‌بندی‌شده تا سقف مجاز پر است؛ مطلب جدیدی زمان‌بندی نمی‌شود."""
 
 
 def slugify(value):
@@ -62,7 +158,7 @@ class ContentWorker:
         self.client.close()
         self.db.close()
 
-    def run_source(self, source, section):
+    def run_source(self, source, section, max_items=None):
         response = self.client.get(source.url)
         response.raise_for_status()
         if not source.permits(str(response.url)):
@@ -84,11 +180,17 @@ class ContentWorker:
                     and '#' not in url
                 ):
                     entries.append((url, title))
+        imported = 0
         for url, title in entries[:20]:
+            if max_items is not None and imported >= max_items:
+                break
             if not source.permits(url) or not is_article_url(source, section, url):
                 continue
             try:
-                self.import_entry(source, section, url, title)
+                if self.import_entry(source, section, url, title):
+                    imported += 1
+            except PublishBacklogFull:
+                raise
             except AiQuotaError as error:
                 # مقاله را «ناموفق» علامت می‌زنیم تا بعد از شارژ اعتبار دوباره
                 # پردازش شود، بعد کل منبع را رها می‌کنیم.
@@ -97,13 +199,33 @@ class ContentWorker:
             except Exception as error:
                 self.record_failure(source.name, section, url, str(error))
 
+    def queued_publish_end(self):
+        """دورترین زمان انتشار صف‌شده یا None اگر صفی نباشد."""
+        with self.db.cursor() as cursor:
+            cursor.execute('SELECT MAX("publishAt") FROM "Post" WHERE "published" = true AND "publishAt" >= NOW()')
+            value = cursor.fetchone()[0]
+            return as_utc(value) if value is not None else None
+
+    def free_publish_slots(self):
+        """چند مطلب دیگر در سقف صف انتشار جا می‌شود؛ None یعنی محدودیتی نیست."""
+        if not AUTO_PUBLISH or PUBLISH_BACKLOG_HOURS <= 0:
+            return None
+        now = datetime.now(timezone.utc)
+        end = self.queued_publish_end() or now
+        free_minutes = PUBLISH_BACKLOG_HOURS * 60 - max(0.0, (end - now).total_seconds() / 60)
+        if free_minutes < PUBLISH_SPACING_MINUTES:
+            return 0
+        return int(free_minutes // PUBLISH_SPACING_MINUTES)
+
     def import_entry(self, source, section, url, fallback_title):
         digest = hashlib.sha256(url.encode()).hexdigest()
+        if self.free_publish_slots() == 0:
+            raise PublishBacklogFull('صف انتشار تا سقف مجاز پر است؛ اجرای بعدی ادامه می‌دهد.')
         with self.db.cursor() as cursor:
             cursor.execute('SELECT "status" FROM "ContentAutomationItem" WHERE "sourceHash" = %s', (digest,))
             existing = cursor.fetchone()
             if existing and existing[0] != 'failed':
-                return
+                return False
             if existing:
                 cursor.execute('UPDATE "ContentAutomationItem" SET "status" = %s, "error" = NULL, "updatedAt" = NOW() WHERE "sourceHash" = %s', ('processing', digest))
             else:
@@ -111,8 +233,13 @@ class ContentWorker:
             self.db.commit()
 
         title, article, image_url = self.fetch_article(source, url, fallback_title)
-        messages = news_prompt(source.name, article) if section == 'news' else blog_prompt(source.name, article)
-        generated = self.generate_with_article_api(section, source.name, url, title, article, messages)
+        if USE_AI:
+            messages = news_prompt(source.name, article) if section == 'news' else blog_prompt(source.name, article)
+            generated = self.generate_with_article_api(section, source.name, url, title, article, messages)
+        else:
+            if section != 'news':
+                raise ValueError('حالت بدون هوش مصنوعی فقط برای اخبار فارسی فعال است.')
+            generated = build_local_article(source, title, article, url)
         if not isinstance(generated.get('image_alt'), str) or not generated['image_alt'].strip():
             generated['image_alt'] = DEFAULT_IMAGE_ALT
         self.validate_generated(generated, section)
@@ -126,7 +253,8 @@ class ContentWorker:
             with self.db.cursor() as cursor:
                 cursor.execute('SELECT MAX("publishAt") FROM "Post" WHERE "published" = true AND "publishAt" >= NOW()')
                 last_publish_at = cursor.fetchone()[0]
-            publish_at = max(datetime.now(timezone.utc), last_publish_at or datetime.now(timezone.utc)) + timedelta(minutes=PUBLISH_SPACING_MINUTES)
+            last_publish_at = as_utc(last_publish_at) if last_publish_at is not None else None
+            publish_at = to_db_utc(max(datetime.now(timezone.utc), last_publish_at or datetime.now(timezone.utc)) + timedelta(minutes=PUBLISH_SPACING_MINUTES))
         with self.db.cursor() as cursor:
             cursor.execute(
                 'INSERT INTO "Post" ("id", "title", "slug", "section", "category", "excerpt", "metaTitle", "metaDescription", "tags", "body", "coverImage", "imageAlt", "sourceName", "sourceReferenceUrl", "faq", "published", "publishAt", "createdAt", "updatedAt") VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW())',
@@ -134,6 +262,7 @@ class ContentWorker:
             )
             cursor.execute('UPDATE "ContentAutomationItem" SET "postId" = %s, "status" = %s, "updatedAt" = NOW() WHERE "sourceHash" = %s', (post_id, 'published' if AUTO_PUBLISH else 'draft', digest))
         self.db.commit()
+        return True
 
     def fetch_article(self, source, url, fallback_title):
         response = self.client.get(url)
@@ -232,7 +361,9 @@ class ContentWorker:
             raise ValueError('خروجی meta_description معتبر نیست.')
         item['meta_description'] = meta_description.strip()
         faq = item.get('faq')
-        if not isinstance(faq, list) or len(faq) != 3 or any(not isinstance(entry, dict) or not isinstance(entry.get('q'), str) or not isinstance(entry.get('a'), str) or not entry['q'].strip() or not entry['a'].strip() for entry in faq):
+        # در حالت بدون هوش مصنوعی پرسش‌وپاسخ ساختگی ساخته نمی‌شود و فهرست خالی مجاز است.
+        allowed_faq_lengths = (3,) if USE_AI else (0, 3)
+        if not isinstance(faq, list) or len(faq) not in allowed_faq_lengths or any(not isinstance(entry, dict) or not isinstance(entry.get('q'), str) or not isinstance(entry.get('a'), str) or not entry['q'].strip() or not entry['a'].strip() for entry in faq):
             raise ValueError('خروجی faq معتبر نیست.')
         item['faq'] = [{'q': entry['q'].strip()[:240], 'a': entry['a'].strip()[:500]} for entry in faq]
         if section == 'blog' and item.get('category') not in CATEGORIES:
@@ -252,6 +383,12 @@ class ContentWorker:
         return f'/media/{name}'
 
     def record_failure(self, source_name, section, url, error):
+        # اگر خطای قبلی داخل تراکنش دیتابیس بوده، تراکنش باطل شده است؛
+        # بدون rollback هیچ دستوری روی همین اتصال اجرا نمی‌شود.
+        try:
+            self.db.rollback()
+        except Exception:
+            pass
         digest = hashlib.sha256(url.encode()).hexdigest()
         with self.db.cursor() as cursor:
             cursor.execute('INSERT INTO "ContentAutomationItem" ("id", "sourceHash", "sourceName", "sourceUrl", "section", "status", "error", "createdAt", "updatedAt") VALUES (%s, %s, %s, %s, %s, %s, %s, NOW(), NOW()) ON CONFLICT ("sourceHash") DO UPDATE SET "status" = EXCLUDED."status", "error" = EXCLUDED."error", "updatedAt" = NOW()', (self.cuid(), digest, source_name, url, section, 'failed', error[:1000]))

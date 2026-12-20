@@ -5,8 +5,8 @@ import time
 import httpx
 from apscheduler.schedulers.blocking import BlockingScheduler
 
-from .config import BLOG_INTERVAL_HOURS, BLOG_SOURCES, NEWS_INTERVAL_HOURS, NEWS_SOURCES
-from .worker import AiQuotaError, ContentWorker
+from .config import BLOG_INTERVAL_HOURS, BLOG_SOURCES, NEWS_INTERVAL_HOURS, NEWS_SOURCES, USE_AI
+from .worker import AiQuotaError, ContentWorker, PublishBacklogFull
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 
@@ -66,9 +66,22 @@ def run_pipeline(section, sources):
         return
     worker = ContentWorker()
     try:
-        for source in sources:
+        slots = worker.free_publish_slots()
+        if slots is not None and slots <= 0:
+            logging.info('صف انتشار (%s) تا سقف مجاز پر است؛ اجرای بعدی ادامه می‌دهد.', section)
+            return
+        for index, source in enumerate(sources):
+            # ظرفیت خالی صف بین منابع باقی‌مانده تقسیم می‌شود تا همهٔ خبرگزاری‌ها سهم داشته باشند.
+            slots = worker.free_publish_slots()
+            if slots is not None and slots <= 0:
+                logging.info('صف انتشار (%s) تا سقف مجاز پر است؛ اجرای بعدی ادامه می‌دهد.', section)
+                return
+            share = max(1, -(-slots // (len(sources) - index))) if slots is not None else None
             try:
-                worker.run_source(source, section)
+                worker.run_source(source, section, max_items=share)
+            except PublishBacklogFull as error:
+                logging.info('پردازش %s متوقف شد: %s', section, error)
+                return
             except AiQuotaError as error:
                 # اعتبار سرویس تمام شده؛ ادامه‌دادن فقط درخواست‌های بی‌نتیجه
                 # تولید می‌کند و چیزی منتشر نمی‌شود.
@@ -84,9 +97,14 @@ def run_pipeline(section, sources):
 def main():
     scheduler = BlockingScheduler(timezone='Asia/Tehran')
     scheduler.add_job(run_pipeline, 'interval', args=('news', NEWS_SOURCES), hours=NEWS_INTERVAL_HOURS, id='news', max_instances=1, coalesce=True)
-    scheduler.add_job(run_pipeline, 'interval', args=('blog', BLOG_SOURCES), hours=BLOG_INTERVAL_HOURS, id='blog', max_instances=1, coalesce=True)
+    if USE_AI:
+        scheduler.add_job(run_pipeline, 'interval', args=('blog', BLOG_SOURCES), hours=BLOG_INTERVAL_HOURS, id='blog', max_instances=1, coalesce=True)
+    else:
+        # منابع مجله انگلیسی‌اند و بدون بازنویسی/ترجمهٔ هوش مصنوعی برای سایت فارسی مناسب نیستند.
+        logging.info('حالت بدون هوش مصنوعی فعال است؛ خط مجله (منابع انگلیسی) اجرا نمی‌شود.')
     run_pipeline('news', NEWS_SOURCES)
-    run_pipeline('blog', BLOG_SOURCES)
+    if USE_AI:
+        run_pipeline('blog', BLOG_SOURCES)
     scheduler.start()
 
 
