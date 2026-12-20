@@ -149,3 +149,5 @@
 ## [2026-12-20] update | بازنویسی قاعده‌محور خبر در حالت محلی (rewrite.py): یکدست‌سازی نگارش، حذف پاراگراف/جملهٔ تکراری، پاک‌سازی عنوان، پاک‌سازی کادرهای حاشیه‌ای و یکتاسازی نشانی؛ ۲۴ خبر صف انتشار با نسخهٔ جدید بازسازی شد
 
 ## [2026-12-20] update | سخت‌سازی امنیتی: بستن پورت ۳۰۰۰ به loopback، فعال‌سازی ufw (فقط 22/80/443)، SSH فقط با کلید، X-Forwarded-For امن در nginx، limit_req ورود/OTP، مسدودسازی dotfile و ربات‌های آموزش مدل AI (robots + nginx 403)، حذف X-Powered-By، chmod 600 انو worker
+
+## [2026-12-20] update | دور دوم امنیت: مجاز صریح ربات‌های جست‌وجو/دستیار AI در map اول nginx (+Amazonbot/Meta-ExternalFetcher/MistralAI-User)، بستن sourcemap و فایل‌های پشتیبان در nginx و productionBrowserSourceMaps=false، توکن راز برای گفت‌وگوی پشتیبانی، حذف ذخیره/نمایش رمز متن‌ساده (PasswordPlain صفر شد)

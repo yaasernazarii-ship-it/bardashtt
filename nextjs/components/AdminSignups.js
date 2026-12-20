@@ -21,6 +21,9 @@ export default function AdminSignups() {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // رمزِ تازه‌ساخته فقط همین یک‌بار (بلافاصله بعد از تأیید) نشان داده می‌شود؛
+  // در دیتابیس و پاسخ‌های بعدی نگه داشته نمی‌شود.
+  const [issued, setIssued] = useState(null);
   const [creds, setCreds] = useState({});
   const [busyId, setBusyId] = useState('');
   const [openId, setOpenId] = useState('');
@@ -63,7 +66,7 @@ export default function AdminSignups() {
     const username = (c.username || '').trim();
     const password = c.password || '';
     if (!username || !password) { setError('نام کاربری و رمز را وارد کنید.'); return; }
-    setBusyId(id); setError('');
+    setBusyId(id); setError(''); setIssued(null);
     const res = await fetch(`/api/admin/signups/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -71,8 +74,15 @@ export default function AdminSignups() {
     });
     const data = await res.json();
     setBusyId('');
-    if (data.ok) load();
-    else setError(data.error || 'تأیید انجام نشد.');
+    if (data.ok) {
+      setIssued({ username: data.username || username, password });
+      setCreds((previous) => {
+        const next = { ...previous };
+        if (next[id]) next[id] = { ...next[id], password: '' };
+        return next;
+      });
+      load();
+    } else setError(data.error || 'تأیید انجام نشد.');
   }
 
   async function reject(id) {
@@ -104,6 +114,13 @@ export default function AdminSignups() {
   return (
     <div className="su-panel">
       {error && <div className="alert alert--error su-error">{error}</div>}
+      {issued && (
+        <div className="alert su-error" style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#065F46' }}>
+          <div><strong>حساب ساخته شد.</strong> این اطلاعات ورود را همین حالا برای کاربر بفرستید؛ رمز دیگر قابل مشاهده نیست:</div>
+          <div style={{ marginTop: 6 }}>نام کاربری: <b dir="ltr">{issued.username}</b> · رمز عبور: <b dir="ltr">{issued.password}</b></div>
+          <button type="button" className="btn btn--sm btn--ghost" style={{ marginTop: 6 }} onClick={() => setIssued(null)}>پنهان کردن</button>
+        </div>
+      )}
 
       <div className="su-stats">
         {[
@@ -201,9 +218,8 @@ export default function AdminSignups() {
                           <div className="su-creds__title">اطلاعات ورود این حساب</div>
                           <div className="su-creds__fields">
                             <span>نام کاربری <b dir="ltr">{r.username || '—'}</b></span>
-                            <span>رمز عبور <b dir="ltr">{r.password || '—'}</b></span>
                           </div>
-                          <p className="su-creds__note">این اطلاعات برای ارسال دوباره به کاربر در همین بخش باقی می‌ماند.</p>
+                          <p className="su-creds__note">رمز عبور برای امنیت ذخیره نمی‌شود؛ در صورت فراموشی از بخش «کاربران» رمز جدید تعیین کنید.</p>
                         </div>
                       )}
 

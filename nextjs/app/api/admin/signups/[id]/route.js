@@ -73,8 +73,8 @@ export async function PATCH(request, { params }) {
 
   const account = await prisma.user.upsert({
     where: { phone: accountPhone },
-    update: { displayName, username, passwordHash, passwordPlain: password, active: true, nationalId: req.nationalId, birthDate: req.birthDate, branch: req.branch, role, graduated },
-    create: { phone: accountPhone, displayName, username, passwordHash, passwordPlain: password, nationalId: req.nationalId, birthDate: req.birthDate, branch: req.branch, role, graduated },
+    update: { displayName, username, passwordHash, passwordPlain: null, active: true, nationalId: req.nationalId, birthDate: req.birthDate, branch: req.branch, role, graduated },
+    create: { phone: accountPhone, displayName, username, passwordHash, passwordPlain: null, nationalId: req.nationalId, birthDate: req.birthDate, branch: req.branch, role, graduated },
   });
 
   await prisma.signupRequest.update({
@@ -82,7 +82,9 @@ export async function PATCH(request, { params }) {
     data: { status: 'approved', adminNote: note, username, userId: account.id },
   });
 
-  return Response.json({ ok: true, status: 'approved', username });
+  // رمز فقط همین یک‌بار در پاسخ برمی‌گردد تا مدیر آن را برای کاربر بفرستد؛ در
+  // دیتابیس تنها هش نگه داشته می‌شود و بعداً از هیچ مسیری قابل خواندن نیست.
+  return Response.json({ ok: true, status: 'approved', username, password });
 }
 
 // حذفِ یک درخواستِ ثبت‌نام (برای پاک‌کردنِ درخواست‌های ردشده و شلوغ‌نشدنِ صفحه).

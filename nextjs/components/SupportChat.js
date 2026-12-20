@@ -52,6 +52,8 @@ export default function SupportChat({ isOpen, onClose }) {
   const [userName, setUserName] = useState('');
   const [userPhone, setUserPhone] = useState('');
   const [conversationId, setConversationId] = useState(null);
+  // رازِ گفت‌وگو؛ بدون آن، شناسهٔ گفت‌وگو به‌تنهایی اجازهٔ خواندن پیام‌ها را نمی‌دهد.
+  const [visitorToken, setVisitorToken] = useState('');
   const [messages, setMessages] = useState([]);
   const [inputVal, setInputVal] = useState('');
   const [sending, setSending] = useState(false);
@@ -60,8 +62,10 @@ export default function SupportChat({ isOpen, onClose }) {
   const inputRef = useRef(null);
   const lastAtRef = useRef(null);
   const convIdRef = useRef(null);
+  const tokenRef = useRef('');
 
   convIdRef.current = conversationId;
+  tokenRef.current = visitorToken;
 
   // بازیابی گفتگوی قبلی از localStorage
   useEffect(() => {
@@ -70,6 +74,7 @@ export default function SupportChat({ isOpen, onClose }) {
       setUserName(stored.name || '');
       setUserPhone(stored.phone || '');
       setConversationId(stored.conversationId);
+      setVisitorToken(stored.visitorToken || '');
       setStep('chat');
     }
   }, []);
@@ -87,7 +92,7 @@ export default function SupportChat({ isOpen, onClose }) {
     const id = convIdRef.current;
     if (!id) return;
     try {
-      const url = `/api/support-chat?conversationId=${encodeURIComponent(id)}${lastAtRef.current ? `&after=${encodeURIComponent(lastAtRef.current)}` : ''}`;
+      const url = `/api/support-chat?conversationId=${encodeURIComponent(id)}&visitorToken=${encodeURIComponent(tokenRef.current || '')}${lastAtRef.current ? `&after=${encodeURIComponent(lastAtRef.current)}` : ''}`;
       const res = await fetch(url);
       const data = await res.json();
       if (data.ok && data.messages?.length) {
@@ -131,14 +136,15 @@ export default function SupportChat({ isOpen, onClose }) {
       const res = await fetch('/api/support-chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ conversationId, name: userName, phone: userPhone, message: msg }),
+        body: JSON.stringify({ conversationId, visitorToken, name: userName, phone: userPhone, message: msg }),
       });
       const data = await res.json();
       if (data.ok && data.conversationId) {
-        if (data.conversationId !== conversationId) {
+        if (data.conversationId !== conversationId || data.visitorToken !== visitorToken) {
           setConversationId(data.conversationId);
+          setVisitorToken(data.visitorToken || '');
           try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify({ conversationId: data.conversationId, name: userName, phone: userPhone }));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ conversationId: data.conversationId, visitorToken: data.visitorToken || '', name: userName, phone: userPhone }));
           } catch { /* ignore */ }
         }
         // پاسخ خودکار همان لحظه نمایش داده می‌شود؛ polling بعدی آن را تکراری نمی‌آورد.

@@ -17,6 +17,9 @@ const AI_SEARCH_BOTS = [
   'Bingbot',            // نمایهٔ Bing که Copilot از آن می‌خواند
   'BingPreview',
   'Applebot',           // Siri و Spotlight
+  'Amazonbot',          // پاسخ‌گویی Alexa (دستیار صوتی آمازون)
+  'Meta-ExternalFetcher', // واکشی زندهٔ متا AI به‌درخواست کاربر
+  'MistralAI-User',     // واکشی زندهٔ Le Chat به‌درخواست کاربر
 ];
 
 const AI_TRAINING_BOTS = [
@@ -27,7 +30,6 @@ const AI_TRAINING_BOTS = [
   'Applebot-Extended',
   'CCBot',
   'meta-externalagent',
-  'Amazonbot',
   'cohere-ai',
   'Bytespider',
   'Diffbot',

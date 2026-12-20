@@ -11,10 +11,11 @@ export async function GET() {
     orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
   });
 
-  // نام کاربری و رمزِ صادرشده را از حسابِ ساخته‌شده می‌آوریم تا در همان بخش ماندگار بماند.
+  // نام کاربریِ حسابِ ساخته‌شده را می‌آوریم تا در همان بخش بماند. رمز عبور
+  // عمداً ذخیره یا برگردانده نمی‌شود؛ فقط یک‌بار هنگام تأیید به مدیر نشان داده می‌شود.
   const accountIds = [...new Set(rows.map((r) => r.userId).filter(Boolean))];
   const accounts = accountIds.length
-    ? await prisma.user.findMany({ where: { id: { in: accountIds } }, select: { id: true, username: true, passwordPlain: true } })
+    ? await prisma.user.findMany({ where: { id: { in: accountIds } }, select: { id: true, username: true } })
     : [];
   const byId = Object.fromEntries(accounts.map((a) => [a.id, a]));
 
@@ -33,7 +34,6 @@ export async function GET() {
       goal: r.goal,
       status: r.status,
       username: r.username || (r.userId ? byId[r.userId]?.username : null) || null,
-      password: r.userId ? (byId[r.userId]?.passwordPlain || null) : null,
       adminNote: r.adminNote,
       createdAt: r.createdAt.toISOString(),
     })),

@@ -187,7 +187,7 @@ export default function AdminUsers() {
                         <>
                           <div>موبایل: <span dir="ltr">{u.phone}</span></div>
                           <div>نام کاربری: <b dir="ltr">{u.username || '—'}</b></div>
-                          <div>رمز عبور: <b dir="ltr" style={{ fontFamily: 'monospace' }}>{u.passwordPlain || '—'}</b></div>
+                          <div>رمز عبور: به‌دلیل امنیت ذخیره نمی‌شود؛ در صورت فراموشی رمز جدید تعیین کنید.</div>
                           <div>تاریخ عضویت: {dateFmt.format(new Date(u.createdAt))}</div>
                           {u.nationalId && <div>کد ملی: <b dir="ltr">{u.nationalId}</b></div>}
                           {u.birthDate && <div>تاریخ تولد: <b dir="ltr">{u.birthDate}</b></div>}
@@ -301,7 +301,6 @@ function UserPanel({ userId, onClose }) {
               <div style={{ fontSize: '.88rem', color: 'var(--muted)' }}>
                 موبایل: <span dir="ltr">{u.phone}</span>
                 {u.username && <> · نام کاربری: <b dir="ltr">{u.username}</b></>}
-                {u.passwordPlain && <> · رمز: <b dir="ltr">{u.passwordPlain}</b></>}
               </div>
               {u.branch && <div style={{ fontSize: '.88rem', color: 'var(--muted)' }}>شعبه: {u.branch}{u.courseTitle ? ` · دوره: ${u.courseTitle}` : ''}</div>}
               {u.nationalId && <div style={{ fontSize: '.88rem', color: 'var(--muted)' }}>کد ملی: <span dir="ltr">{u.nationalId}</span></div>}

@@ -22,7 +22,7 @@ model User {
   photoUrl     String? // عکس پرسنلی ۳×۴ که خود کاربر در پروفایلش آپلود می‌کند
   username     String?      @unique
   passwordHash String?
-  passwordPlain String? // رمز عبورِ صادرشده توسط مدیر، برای ارسال مجدد در صورت فراموشی
+  passwordPlain String? // منسوخ؛ فقط برای سازگاری اسکیما مانده و همیشه null نگه داشته می‌شود
   active       Boolean      @default(true) // غیرفعال‌سازی حساب توسط ادمین/ادیتور
   isPrimaryAdmin Boolean    @default(false) // مدیر اصلی یکتا؛ نقش و دسترسی او قابل کاهش نیست
   staffAccessEnabled Boolean @default(false) // دسترسی پنل برای همکار محدود فعال است؟
@@ -477,6 +477,9 @@ model AiKnowledgeChunk {
 
 model SupportConversation {
   id            String           @id @default(cuid())
+  // رازِ بازدیدکننده: بدون آن، دانستن شناسهٔ گفت‌وگو برای خواندن پیام‌ها کافی نبود.
+  // فقط مرورگر خودِ بازدیدکننده آن را دارد؛ در نشانی‌های عمومی یا robots نیست.
+  visitorToken  String?
   visitorName   String
   visitorPhone  String?
   status        String           @default("open") // open | closed

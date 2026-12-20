@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { sendMessage, isBaleConfigured } from '@/lib/bale';
 import { isLocked, recordFailure } from '@/lib/rateLimit';
@@ -11,11 +12,24 @@ function serializeMessage(m) {
   return { id: m.id, role: m.role, body: m.body, createdAt: m.createdAt.toISOString() };
 }
 
+function visitorIp(request) {
+  return String(request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || '')
+    .split(',')[0].trim().slice(0, 64) || 'unknown';
+}
+
+// فقط صاحب گفت‌وگو (دارندهٔ توکن تصادفی) می‌تواند آن را بخواند یا به آن پیام بدهد.
+// مقایسه با زمان ثابت انجام می‌شود تا طول/محتوای توکن از راه زمان پاسخ لو نرود.
+function visitorTokenMatches(conversation, supplied) {
+  const a = Buffer.from(String(conversation?.visitorToken || ''), 'utf8');
+  const b = Buffer.from(String(supplied || ''), 'utf8');
+  return a.length > 0 && a.length === b.length && timingSafeEqual(a, b);
+}
+
 // بازدیدکننده: ایجاد گفتگو یا افزودن پیام جدید.
 export async function POST(request) {
   try {
     // محدودسازی نرخ: هر IP حداکثر ۲۰ پیام در ۱۰ دقیقه
-    const ip = String(request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || '').split(',')[0].trim().slice(0, 64) || 'unknown';
+    const ip = visitorIp(request);
     const rateKey = `support:${ip}`;
     if (await isLocked(rateKey, { max: 20 })) {
       return Response.json({ ok: false, error: 'پیام‌های زیادی ارسال شده. کمی بعد دوباره تلاش کنید.' }, { status: 429 });
@@ -26,6 +40,7 @@ export async function POST(request) {
     const phone = String(data.phone || '').trim().slice(0, 30);
     const message = String(data.message || '').trim().slice(0, 2000);
     const conversationId = String(data.conversationId || '').trim();
+    const visitorToken = String(data.visitorToken || '').trim().slice(0, 128);
 
     if (!message) {
       return Response.json({ ok: false, error: 'پیام خالی است.' }, { status: 400 });
@@ -33,13 +48,20 @@ export async function POST(request) {
 
     let conversation = null;
     if (conversationId) {
-      conversation = await prisma.supportConversation.findUnique({ where: { id: conversationId } });
+      const existing = await prisma.supportConversation.findUnique({ where: { id: conversationId } });
+      // اگر توکن بازدیدکننده با گفت‌وگو نخواند، آن را نمی‌پذیریم و گفت‌وگوی تازه‌ای
+      // ساخته می‌شود؛ پس کسی نمی‌تواند با حدس شناسه در گفت‌وگوی دیگری پیام بگذارد.
+      if (existing && visitorTokenMatches(existing, visitorToken)) conversation = existing;
     }
 
     if (!conversation) {
       if (!name) return Response.json({ ok: false, error: 'نام الزامی است.' }, { status: 400 });
       conversation = await prisma.supportConversation.create({
-        data: { visitorName: name, visitorPhone: phone || null },
+        data: {
+          visitorName: name,
+          visitorPhone: phone || null,
+          visitorToken: randomBytes(24).toString('hex'),
+        },
       });
     }
 
@@ -102,7 +124,7 @@ export async function POST(request) {
       sendMessage(ping).catch(() => {});
     }
 
-    return Response.json({ ok: true, conversationId: conversation.id, autoReply });
+    return Response.json({ ok: true, conversationId: conversation.id, visitorToken: conversation.visitorToken, autoReply });
   } catch {
     return Response.json({ ok: false, error: 'درخواست نامعتبر است.' }, { status: 400 });
   }
@@ -111,13 +133,25 @@ export async function POST(request) {
 // بازدیدکننده: دریافت پیام‌های جدید (polling) بر اساس زمان.
 export async function GET(request) {
   try {
+    // محدودسازی نرخ خواندن: جلوگیری از پیمایش انبوهِ شناسه‌ها برای یافتن گفت‌وگوی دیگران.
+    const ip = visitorIp(request);
+    const rateKey = `support-read:${ip}`;
+    if (await isLocked(rateKey, { max: 600 })) {
+      return Response.json({ ok: false, error: 'تعداد درخواست‌ها زیاد بود. کمی بعد دوباره تلاش کنید.' }, { status: 429 });
+    }
+    await recordFailure(rateKey, { windowMs: 10 * 60 * 1000 });
+
     const { searchParams } = new URL(request.url);
     const conversationId = String(searchParams.get('conversationId') || '').trim();
+    const visitorToken = String(searchParams.get('visitorToken') || '').trim().slice(0, 128);
     const after = searchParams.get('after');
     if (!conversationId) return Response.json({ ok: false, error: 'گفتگو مشخص نیست.' }, { status: 400 });
 
     const conversation = await prisma.supportConversation.findUnique({ where: { id: conversationId } });
-    if (!conversation) return Response.json({ ok: false, error: 'گفتگو یافت نشد.' }, { status: 404 });
+    // پاسخ «یافت نشد» برای شناسهٔ ناموجود و توکن نادرست یکسان است تا وجود گفت‌وگو لو نرود.
+    if (!conversation || !visitorTokenMatches(conversation, visitorToken)) {
+      return Response.json({ ok: false, error: 'گفتگو یافت نشد.' }, { status: 404 });
+    }
 
     const where = { conversationId };
     if (after) {

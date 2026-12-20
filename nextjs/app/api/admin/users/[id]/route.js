@@ -26,7 +26,7 @@ export async function GET(request, { params }) {
     where: { id },
     select: {
       id: true, phone: true, displayName: true, city: true, role: true, username: true,
-      passwordPlain: true, active: true, deletedAt: true, branch: true, graduated: true, courseTitle: true, nationalId: true, birthDate: true, createdAt: true,
+      active: true, deletedAt: true, branch: true, graduated: true, courseTitle: true, nationalId: true, birthDate: true, createdAt: true,
       photoUrl: true,
       progressOverride: true,
       enrollments: { orderBy: { createdAt: 'desc' } },
@@ -116,7 +116,8 @@ export async function PATCH(request, { params }) {
       const password = String(body.password || '');
       if (password.length < 6) return Response.json({ ok: false, error: 'رمز عبور حداقل ۶ کاراکتر باشد.' }, { status: 400 });
       data.passwordHash = hashPassword(password);
-      data.passwordPlain = password;
+      // رمز به‌صورت متن ساده ذخیره نمی‌شود؛ مقدار قدیمی هم همین‌جا پاک می‌شود.
+      data.passwordPlain = null;
     }
 
     if (Object.keys(data).length === 0) {
@@ -126,7 +127,7 @@ export async function PATCH(request, { params }) {
     const updated = await prisma.user.update({
       where: { id },
       data,
-      select: { id: true, phone: true, displayName: true, city: true, role: true, username: true, passwordPlain: true, active: true, branch: true, graduated: true, progressOverride: true },
+      select: { id: true, phone: true, displayName: true, city: true, role: true, username: true, active: true, branch: true, graduated: true, progressOverride: true },
     });
 
     const who = updated.displayName || updated.username || updated.phone;
