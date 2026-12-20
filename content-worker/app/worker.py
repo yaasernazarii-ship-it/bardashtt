@@ -14,12 +14,22 @@ import psycopg
 from bs4 import BeautifulSoup
 from PIL import Image
 
+from . import rewrite
 from .config import ARTICLE_API_URL, AUTO_PUBLISH, DATABASE_URL, GAPGPT_API_KEY, GAPGPT_BASE_URL, GAPGPT_MODEL, PUBLISH_BACKLOG_HOURS, PUBLISH_SPACING_MINUTES, UPLOADS_DIR, USE_AI, VERIFIED_BRAND_NOTES
 from .prompts import CATEGORIES, blog_prompt, news_prompt
 
 MAX_ARTICLE_CHARS = 18000
 LOCAL_BODY_MAX_CHARS = 12000
 DEFAULT_IMAGE_ALT = 'تصویر مرتبط با خدمات آموزشی و هنری خانه برداشت'
+
+# کادرهای حاشیه‌ای داخل صفحهٔ خبر (اخبار مرتبط، برچسب، اشتراک‌گذاری، نظر)
+# که نباید وارد متن مطلب شوند.
+NOISE_SELECTORS = (
+    '.related-items', '.related-news', '.news-related', '.item-boxes2',
+    '.item-boxes', '.tags', '.tag-list', '.item-tags', '.breadcrumb',
+    '.comment-form', '.comments', '.item-sharing', '.item-footer',
+    '.item-code', '.item-nav', '.item-path',
+)
 
 # پسوندهای نام سایت/خبرگزاری که در عنوان صفحهٔ منبع می‌آید و در عنوان مطلب لازم نیست.
 TITLE_SUFFIX = re.compile(
@@ -61,56 +71,36 @@ def attribution_name(source_name):
     return f'خبرگزاری {base}' if base in NEWS_AGENCIES else base
 
 
-def build_local_article(source, title, text, url):
-    """مطلب سایت را بدون هیچ سرویس هوش مصنوعی از خودِ متن منبع می‌سازد.
+def url_digests(url):
+    """هش‌های یکتا‌سازی نشانی خبر؛ درصدگذاری متفاوتِ یک نشانی را یکی می‌کند.
 
-    متن منبع بازنویسی نمی‌شود و همراه با ارجاع به منبع و پیوند آن منتشر
-    می‌شود؛ FAQ خالی است چون پرسش‌وپاسخ ساختگی نباید اضافه شود.
+    هش قدیمی (نشانی خام) هم برگردانده می‌شود تا ردیف‌های قبلی پایگاه داده
+    همچنان شناسایی شوند و خبرِ منتشرشده دوباره ثبت نشود.
     """
-    title = clip_text(clean_source_title(title), 200)
-    if not title:
-        raise ValueError('عنوان منبع خالی است.')
-    paragraphs = [PA_WORD.sub(' ', part).strip() for part in (text or '').split('\n')]
-    paragraphs = [part for part in paragraphs if len(part) >= 30]
-    if not paragraphs:
-        raise ValueError('متن کافی از منبع استخراج نشد.')
-    lead, rest = paragraphs[0], paragraphs[1:]
-    footer = [
-        f'به گزارش خانواده برداشت، به نقل از {attribution_name(source.name)}.',
-        f'پیوند منبع: {unquote(url)}',
-    ]
-    # سقف حجم متن: پاراگراف‌ها به ترتیب اضافه می‌شوند تا به سقف برسیم.
-    budget = LOCAL_BODY_MAX_CHARS - len(lead) - len('\n'.join(footer)) - 64
-    kept = []
-    for part in rest:
-        if len(part) + 1 > budget:
-            break
-        kept.append(part)
-        budget -= len(part) + 1
-    body_lines = [lead]
-    if kept:
-        body_lines.append('## جزئیات خبر')
-        body_lines.extend(kept)
-    body_lines.extend(footer)
-    body = '\n'.join(body_lines)
-    excerpt = clip_text(lead, 300)
-    meta_description = clip_text(lead, 200)
-    if len(meta_description) < 80:
-        meta_description = clip_text(f'{meta_description} — {title}', 200)
-    if len(meta_description) < 80:
-        meta_description = clip_text(f'{meta_description} | {source.name}', 200)
-    return {
-        'title': title,
-        'slug': title[:80],
-        'meta_title': clip_text(title, 40),
-        'meta_description': meta_description,
-        'excerpt': excerpt,
-        'image_alt': clip_text(title, 160),
-        'body': body,
-        'faq': [],
-        'tags': [],
-        'category': None,
-    }
+    raw = url or ''
+    digests = [hashlib.sha256(unquote(raw).strip().encode()).hexdigest()]
+    legacy = hashlib.sha256(raw.encode()).hexdigest()
+    if legacy not in digests:
+        digests.append(legacy)
+    return digests
+
+
+def build_local_article(source, title, text, url):
+    """مطلب سایت را بدون سرویس هوش مصنوعی و با بازنویسی قاعده‌محور می‌سازد.
+
+    ماژول rewrite نویسه‌ها و فاصله‌گذاری را یکسان می‌کند، عبارت‌های خبرگزاری و
+    بخش‌های تکراری را کنار می‌گذارد و فقط در بخش روایت به فعل‌ها و پیوندواژه‌ها
+    تنوع می‌دهد؛ نقل‌قول‌ها دست‌نخورده می‌مانند. ارجاع و پیوند منبع در پایان
+    بدنه می‌آید و FAQ خالی است چون پرسش‌وپاسخ ساختگی نباید اضافه شود.
+    """
+    return rewrite.build_local_article(
+        source.name,
+        attribution_name(source.name),
+        clean_source_title(title),
+        text,
+        url,
+        LOCAL_BODY_MAX_CHARS,
+    )
 
 
 class AiQuotaError(RuntimeError):
@@ -218,16 +208,20 @@ class ContentWorker:
         return int(free_minutes // PUBLISH_SPACING_MINUTES)
 
     def import_entry(self, source, section, url, fallback_title):
-        digest = hashlib.sha256(url.encode()).hexdigest()
+        digests = url_digests(url)
+        digest = digests[0]
+        item_hash = digest
         if self.free_publish_slots() == 0:
             raise PublishBacklogFull('صف انتشار تا سقف مجاز پر است؛ اجرای بعدی ادامه می‌دهد.')
         with self.db.cursor() as cursor:
-            cursor.execute('SELECT "status" FROM "ContentAutomationItem" WHERE "sourceHash" = %s', (digest,))
-            existing = cursor.fetchone()
-            if existing and existing[0] != 'failed':
+            placeholders = ', '.join(['%s'] * len(digests))
+            cursor.execute(f'SELECT "status", "sourceHash" FROM "ContentAutomationItem" WHERE "sourceHash" IN ({placeholders})', tuple(digests))
+            rows = cursor.fetchall()
+            if any(row[0] != 'failed' for row in rows):
                 return False
-            if existing:
-                cursor.execute('UPDATE "ContentAutomationItem" SET "status" = %s, "error" = NULL, "updatedAt" = NOW() WHERE "sourceHash" = %s', ('processing', digest))
+            if rows:
+                item_hash = next((row[1] for row in rows if row[1] == digest), rows[0][1])
+                cursor.execute('UPDATE "ContentAutomationItem" SET "status" = %s, "error" = NULL, "updatedAt" = NOW() WHERE "sourceHash" = %s', ('processing', item_hash))
             else:
                 cursor.execute('INSERT INTO "ContentAutomationItem" ("id", "sourceHash", "sourceName", "sourceUrl", "section", "status", "createdAt", "updatedAt") VALUES (%s, %s, %s, %s, %s, %s, NOW(), NOW())', (self.cuid(), digest, source.name, url, section, 'processing'))
             self.db.commit()
@@ -260,7 +254,7 @@ class ContentWorker:
                 'INSERT INTO "Post" ("id", "title", "slug", "section", "category", "excerpt", "metaTitle", "metaDescription", "tags", "body", "coverImage", "imageAlt", "sourceName", "sourceReferenceUrl", "faq", "published", "publishAt", "createdAt", "updatedAt") VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW())',
                 (post_id, generated['title'], slug, section, generated.get('category') if section == 'blog' else None, generated['excerpt'], generated['meta_title'], generated['meta_description'], tags or None, generated['body'], cover, generated['image_alt'], source.name, url, json.dumps(generated['faq'], ensure_ascii=False), AUTO_PUBLISH, publish_at),
             )
-            cursor.execute('UPDATE "ContentAutomationItem" SET "postId" = %s, "status" = %s, "updatedAt" = NOW() WHERE "sourceHash" = %s', (post_id, 'published' if AUTO_PUBLISH else 'draft', digest))
+            cursor.execute('UPDATE "ContentAutomationItem" SET "postId" = %s, "status" = %s, "updatedAt" = NOW() WHERE "sourceHash" = %s', (post_id, 'published' if AUTO_PUBLISH else 'draft', item_hash))
         self.db.commit()
         return True
 
@@ -275,6 +269,9 @@ class ContentWorker:
         title = (soup.find('meta', property='og:title') or {}).get('content') or soup.title.string if soup.title else fallback_title
         image = (soup.find('meta', property='og:image') or {}).get('content')
         body = soup.find('article') or soup.find('main') or soup.body
+        for selector in NOISE_SELECTORS:
+            for element in body.select(selector):
+                element.decompose()
         paragraphs = [node.get_text(' ', strip=True) for node in body.find_all(['p', 'h2', 'h3', 'li'])]
         text = '\n'.join(part for part in paragraphs if len(part) > 30)[:MAX_ARTICLE_CHARS]
         if len(text) < 300:
@@ -389,9 +386,12 @@ class ContentWorker:
             self.db.rollback()
         except Exception:
             pass
-        digest = hashlib.sha256(url.encode()).hexdigest()
+        digests = url_digests(url)
+        placeholders = ', '.join(['%s'] * len(digests))
         with self.db.cursor() as cursor:
-            cursor.execute('INSERT INTO "ContentAutomationItem" ("id", "sourceHash", "sourceName", "sourceUrl", "section", "status", "error", "createdAt", "updatedAt") VALUES (%s, %s, %s, %s, %s, %s, %s, NOW(), NOW()) ON CONFLICT ("sourceHash") DO UPDATE SET "status" = EXCLUDED."status", "error" = EXCLUDED."error", "updatedAt" = NOW()', (self.cuid(), digest, source_name, url, section, 'failed', error[:1000]))
+            cursor.execute(f'UPDATE "ContentAutomationItem" SET "status" = %s, "error" = %s, "updatedAt" = NOW() WHERE "sourceHash" IN ({placeholders})', ('failed', error[:1000], *digests))
+            if cursor.rowcount == 0:
+                cursor.execute('INSERT INTO "ContentAutomationItem" ("id", "sourceHash", "sourceName", "sourceUrl", "section", "status", "error", "createdAt", "updatedAt") VALUES (%s, %s, %s, %s, %s, %s, %s, NOW(), NOW())', (self.cuid(), digests[0], source_name, url, section, 'failed', error[:1000]))
         self.db.commit()
 
     @staticmethod
