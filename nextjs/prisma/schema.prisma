@@ -1424,9 +1424,33 @@ model FormResponse {
   reminderSmsClaimedAt DateTime?
   reminderSmsSentAt    DateTime?
 
+  // گزارش تماس و پیگیری کارشناسان برای همین ثبت‌نام (خط زمانی، جدیدترین اول).
+  calls FormResponseCall[]
+
   @@index([formId, createdAt])
   @@index([gatewayTrackId])
   @@index([paymentStatus])
+}
+
+// هر تماس یا پیگیریِ کارشناس روی یک ثبت‌نام، یک ردیف است تا سابقه به‌صورت
+// خط زمانی و بدون بازنویسی گزارش‌های قبلی نگه داشته شود.
+// nextFollowUpOn تاریخ پیگیری بعدی به وقت تهران است (YYYY-MM-DD)؛ خالی یعنی
+// پیگیری بعدی تعیین نشده (پرونده بسته یا منتظر تصمیم بعدی).
+model FormResponseCall {
+  id             String       @id @default(cuid())
+  responseId     String
+  response       FormResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  kind           String       @default("call") // call | followup
+  result         String       @default("answered") // answered | no_answer | registered | not_interested
+  note           String       @default("")
+  nextFollowUpOn String? // YYYY-MM-DD به وقت تهران
+  authorId       String?
+  authorName     String       @default("")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([responseId, createdAt])
+  @@index([nextFollowUpOn])
 }
 
 // هر قسط یک ردیف است تا هر کدام جدا در درگاه پرداخت و تأیید شود.

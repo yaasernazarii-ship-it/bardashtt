@@ -151,3 +151,5 @@
 ## [2026-12-20] update | سخت‌سازی امنیتی: بستن پورت ۳۰۰۰ به loopback، فعال‌سازی ufw (فقط 22/80/443)، SSH فقط با کلید، X-Forwarded-For امن در nginx، limit_req ورود/OTP، مسدودسازی dotfile و ربات‌های آموزش مدل AI (robots + nginx 403)، حذف X-Powered-By، chmod 600 انو worker
 
 ## [2026-12-20] update | دور دوم امنیت: مجاز صریح ربات‌های جست‌وجو/دستیار AI در map اول nginx (+Amazonbot/Meta-ExternalFetcher/MistralAI-User)، بستن sourcemap و فایل‌های پشتیبان در nginx و productionBrowserSourceMaps=false، توکن راز برای گفت‌وگوی پشتیبانی، حذف ذخیره/نمایش رمز متن‌ساده (PasswordPlain صفر شد)
+
+## [2026-12-21] update | رفع تکرار /cafe در ریدایرکت cafebardashtt.ir (مسیرهای /cafe/* دیگر به /cafe/cafe/* نمی‌روند) و استقرار روی nginx سرور

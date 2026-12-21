@@ -252,20 +252,25 @@ export function responseMobile(fields, data) {
   return null;
 }
 
-export function responsesCsv(fields, responses, { site } = {}) {
+export function responsesCsv(fields, responses, { site, calls } = {}) {
   const cell = (value) => {
     const text = Array.isArray(value) ? value.join('، ') : String(value ?? '');
     return `"${(/^[=+\-@\t\r]/.test(text) ? "'" : '') + text.replace(/"/g, '""')}"`;
   };
   const PAY = { pending: 'در انتظار پرداخت', paid: 'پرداخت شد', canceled: 'لغو شد', failed: 'ناموفق' };
+  const RESULT = { answered: 'صحبت شد', no_answer: 'پاسخ نداد', registered: 'ثبت‌نام نهایی', not_interested: 'منصرف شد' };
   const withPayment = responses.some((r) => r.paymentStatus && r.paymentStatus !== 'none');
+  const callOf = (r) => (calls && calls.get ? calls.get(r.id) : null) || null;
+  const withCalls = !!calls && responses.some((r) => callOf(r));
   const header = [
     'تاریخ ثبت',
     ...fields.map((f) => f.label),
     ...(withPayment ? ['وضعیت پرداخت', 'مبلغ (تومان)', 'شمارهٔ پیگیری'] : []),
+    ...(withCalls ? ['آخرین نتیجهٔ تماس', 'تاریخ پیگیری بعدی'] : []),
   ];
   const rows = responses.map((r) => {
     const data = r.data && typeof r.data === 'object' ? r.data : {};
+    const call = callOf(r);
     return [
       new Date(r.createdAt).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }),
       ...fields.map((f) => {
@@ -275,6 +280,9 @@ export function responsesCsv(fields, responses, { site } = {}) {
       }),
       ...(withPayment
         ? [PAY[r.paymentStatus] || r.paymentStatus || '', r.paymentAmount ?? '', r.gatewayRefId || '']
+        : []),
+      ...(withCalls
+        ? [call ? (RESULT[call.result] || call.result || '') : '', call && call.nextFollowUpOn ? call.nextFollowUpOn : '']
         : []),
     ];
   });

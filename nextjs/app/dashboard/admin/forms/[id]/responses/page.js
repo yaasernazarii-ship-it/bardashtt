@@ -5,15 +5,17 @@ import { prisma } from '@/lib/prisma';
 import DashboardSidebar from '@/components/DashboardSidebar';
 import FormResponses from '@/components/FormResponses';
 import { formViewStats, formViewDaily } from '@/lib/formViews';
+import { callSummary } from '@/lib/formCalls';
 
 export const metadata = { title: 'پاسخ‌های فرم' };
 export const dynamic = 'force-dynamic';
 
 // صفحهٔ پاسخ‌ها عمداً سروری است: داده مستقیم از دیتابیس خوانده و رندر می‌شود،
 // پس حتی اگر جاوااسکریپت کلاینت لود نشود، مدیر پاسخ‌ها را می‌بیند.
-export default async function FormResponsesPage({ params }) {
+export default async function FormResponsesPage({ params, searchParams }) {
   const user = await getSessionUser();
   const { id } = await params;
+  const sp = await searchParams;
   if (!user) redirect(`/auth?next=/dashboard/admin/forms/${id}/responses`);
   if (!isManager(user)) redirect('/dashboard');
 
@@ -27,6 +29,13 @@ export default async function FormResponsesPage({ params }) {
     where: { formId: id },
     orderBy: { createdAt: 'desc' },
     take: 2000,
+    include: {
+      calls: {
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { kind: true, result: true, nextFollowUpOn: true, createdAt: true },
+      },
+    },
   });
 
   // آمار بازدید صفحهٔ عمومی این فرم (کل/یکتا/امروز) و روند ۱۴ روز اخیر.
@@ -42,7 +51,9 @@ export default async function FormResponsesPage({ params }) {
     paymentStatus: r.paymentStatus,
     paymentAmount: r.paymentAmount,
     createdAt: r.createdAt.toISOString(),
+    call: callSummary(r.calls?.[0] || null),
   }));
+  const initialSelectedId = typeof sp?.r === 'string' ? sp.r : '';
 
   return (
     <div className="dash-layout" style={{ background: 'var(--surface)' }}>
@@ -104,7 +115,12 @@ export default async function FormResponsesPage({ params }) {
           </p>
         </section>
 
-        <FormResponses formId={form.id} fields={fields} responses={responses} />
+        <FormResponses
+          formId={form.id}
+          fields={fields}
+          responses={responses}
+          initialSelectedId={initialSelectedId}
+        />
       </main>
     </div>
   );

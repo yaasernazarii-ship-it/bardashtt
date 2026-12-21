@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { getSessionUser, isManager } from '@/lib/auth';
 import { responsesCsv } from '@/lib/forms';
 import { siteUrl } from '@/lib/siteUrl';
+import { callSummary } from '@/lib/formCalls';
 
 async function guard() {
   const user = await getSessionUser();
@@ -9,6 +10,13 @@ async function guard() {
   if (!isManager(user)) return { error: Response.json({ ok: false, error: 'دسترسی لازم را ندارید.' }, { status: 403 }) };
   return { user };
 }
+
+// آخرین گزارش تماس هر ثبت‌نام؛ برای وضعیت «در انتظار پیگیری» در فهرست و خروجی اکسل.
+const latestCallSelect = {
+  orderBy: { createdAt: 'desc' },
+  take: 1,
+  select: { kind: true, result: true, nextFollowUpOn: true, createdAt: true },
+};
 
 // فهرست پاسخ‌ها؛ با ?format=csv خروجی اکسل.
 export async function GET(request, { params }) {
@@ -23,10 +31,12 @@ export async function GET(request, { params }) {
     where: { formId: id },
     orderBy: { createdAt: 'desc' },
     take: 2000,
+    include: { calls: latestCallSelect },
   });
 
   if (new URL(request.url).searchParams.get('format') === 'csv') {
-    const csv = responsesCsv(Array.isArray(form.fields) ? form.fields : [], rows, { site: await siteUrl() });
+    const calls = new Map(rows.map((r) => [r.id, r.calls?.[0] || null]));
+    const csv = responsesCsv(Array.isArray(form.fields) ? form.fields : [], rows, { site: await siteUrl(), calls });
     const filename = `form-${form.id}.csv`;
     return new Response(csv, {
       headers: {
@@ -46,17 +56,26 @@ export async function GET(request, { params }) {
       paymentStatus: r.paymentStatus,
       paymentAmount: r.paymentAmount,
       createdAt: r.createdAt.toISOString(),
+      call: callSummary(r.calls?.[0] || null),
     })),
   });
 }
 
-// علامت‌گذاری همهٔ پاسخ‌ها به‌عنوان خوانده‌شده.
-export async function PATCH(_request, { params }) {
+// علامت‌گذاری پاسخ‌ها به‌عنوان خوانده‌شده.
+// بدون بدنه: همهٔ پاسخ‌های این فرم. با { responseId }: فقط همان پاسخ.
+export async function PATCH(request, { params }) {
   const { error } = await guard();
   if (error) return error;
   const { id } = await params;
 
-  await prisma.formResponse.updateMany({ where: { formId: id, isRead: false }, data: { isRead: true } });
+  const body = await request.json().catch(() => null);
+  const responseId = body && body.responseId ? String(body.responseId) : '';
+
+  if (responseId) {
+    await prisma.formResponse.updateMany({ where: { formId: id, id: responseId, isRead: false }, data: { isRead: true } });
+  } else {
+    await prisma.formResponse.updateMany({ where: { formId: id, isRead: false }, data: { isRead: true } });
+  }
   return Response.json({ ok: true });
 }
 
