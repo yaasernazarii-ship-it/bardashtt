@@ -153,3 +153,5 @@
 ## [2026-12-20] update | دور دوم امنیت: مجاز صریح ربات‌های جست‌وجو/دستیار AI در map اول nginx (+Amazonbot/Meta-ExternalFetcher/MistralAI-User)، بستن sourcemap و فایل‌های پشتیبان در nginx و productionBrowserSourceMaps=false، توکن راز برای گفت‌وگوی پشتیبانی، حذف ذخیره/نمایش رمز متن‌ساده (PasswordPlain صفر شد)
 
 ## [2026-12-21] update | رفع تکرار /cafe در ریدایرکت cafebardashtt.ir (مسیرهای /cafe/* دیگر به /cafe/cafe/* نمی‌روند) و استقرار روی nginx سرور
+
+## [2026-12-21] update | گزارش تماس و پیگیری برای هر ثبت‌نام در صفحهٔ پاسخ‌های فرم: مدل FormResponseCall، APIهای call-logs، وضعیت مشتق و تاریخ پیگیری شمسی، چیدمان دوپنلی فهرست/جزئیات و ستون‌های تازهٔ خروجی اکسل
