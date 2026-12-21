@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Icon from './Icon';
+import ShamsiDateField from './ShamsiDateField';
 import {
   CALL_RESULTS,
   CALL_RESULT_MAP,
@@ -521,16 +522,15 @@ export default function FormResponses({ formId, fields, responses, initialSelect
                         <small>پرونده بسته</small>
                       </button>
                     </div>
-                    <label className="fc-customdate">
+                    <div className="fc-customdate">
                       <span>یا تاریخ دلخواه</span>
-                      <input
-                        type="date"
+                      <ShamsiDateField
                         value={next || ''}
+                        onChange={(iso) => setNext(iso || null)}
+                        label="انتخاب تاریخ پیگیری"
                         min={todayKey}
-                        onChange={(e) => setNext(e.target.value || null)}
-                        aria-label="تاریخ دلخواه پیگیری"
                       />
-                    </label>
+                    </div>
                   </div>
 
                   {composerError ? <p className="fb-alert" role="alert">{composerError}</p> : null}

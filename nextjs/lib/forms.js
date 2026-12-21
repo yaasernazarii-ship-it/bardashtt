@@ -259,6 +259,13 @@ export function responsesCsv(fields, responses, { site, calls } = {}) {
   };
   const PAY = { pending: 'در انتظار پرداخت', paid: 'پرداخت شد', canceled: 'لغو شد', failed: 'ناموفق' };
   const RESULT = { answered: 'صحبت شد', no_answer: 'پاسخ نداد', registered: 'ثبت‌نام نهایی', not_interested: 'منصرف شد' };
+  // تاریخ پیگیری در دیتابیس میلادی (YYYY-MM-DD) است؛ در خروجی اکسل شمسی نوشته شود.
+  const jDay = (dayKey) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dayKey || ''))) return dayKey || '';
+    return new Date(`${dayKey}T12:00:00Z`).toLocaleDateString('fa-IR', {
+      timeZone: 'Asia/Tehran', year: 'numeric', month: 'long', day: 'numeric',
+    });
+  };
   const withPayment = responses.some((r) => r.paymentStatus && r.paymentStatus !== 'none');
   const callOf = (r) => (calls && calls.get ? calls.get(r.id) : null) || null;
   const withCalls = !!calls && responses.some((r) => callOf(r));
@@ -282,7 +289,7 @@ export function responsesCsv(fields, responses, { site, calls } = {}) {
         ? [PAY[r.paymentStatus] || r.paymentStatus || '', r.paymentAmount ?? '', r.gatewayRefId || '']
         : []),
       ...(withCalls
-        ? [call ? (RESULT[call.result] || call.result || '') : '', call && call.nextFollowUpOn ? call.nextFollowUpOn : '']
+        ? [call ? (RESULT[call.result] || call.result || '') : '', call && call.nextFollowUpOn ? jDay(call.nextFollowUpOn) : '']
         : []),
     ];
   });

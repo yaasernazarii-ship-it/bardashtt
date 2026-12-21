@@ -4488,7 +4488,10 @@ div.admin-stat { cursor: default; }
 .fc-pill--date small { font-size: .64rem; opacity: .7; font-weight: 600; }
 .fc-pill--date.is-active small { opacity: .85; }
 .fc-customdate { display: flex; align-items: center; gap: 8px; font-size: .7rem; color: var(--muted); }
-.fc-customdate input { padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: .74rem; background: #fff; color: var(--body); }
+.fc-customdate .shamsi-field { min-width: 168px; }
+.fc-customdate .shamsi-field__button { padding: 6px 10px; border-radius: 8px; font-size: .76rem; }
+.fc-customdate .shamsi-pop { inset-inline-start: auto; inset-inline-end: 0; }
+.shamsi-pop__day.is-disabled, .shamsi-pop__foot button:disabled { opacity: .35; cursor: not-allowed; }
 .fc-compose__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: 1px dashed var(--border); }
 .fc-nextsum { font-size: .74rem; font-weight: 700; color: var(--dark); }
 .fc-nextsum.is-off { color: var(--muted); font-weight: 600; }
@@ -4524,7 +4527,7 @@ div.admin-stat { cursor: default; }
   .fc-side { position: static; max-height: 46vh; }
 }
 @media (max-width: 767px) {
-  .fc-search, .fc-compose textarea, .fc-customdate input { font-size: 16px; }
+  .fc-search, .fc-compose textarea, .fc-customdate .shamsi-field__button { font-size: 16px; }
   .fc-detail { padding: 12px; }
   .fc-info { grid-template-columns: 1fr 1fr; }
 }

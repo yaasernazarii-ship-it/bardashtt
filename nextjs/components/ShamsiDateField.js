@@ -35,7 +35,7 @@ function buildMonth(viewDate) {
   return { days, startCol: (first.getDay() + 1) % 7, firstDate: first };
 }
 
-export default function ShamsiDateField({ value, onChange, label = 'تاریخ' }) {
+export default function ShamsiDateField({ value, onChange, label = 'تاریخ', min = '' }) {
   const selected = value ? noon(new Date(`${String(value).slice(0, 10)}T12:00:00`)) : null;
   const [open, setOpen] = useState(false);
   const [viewDate, setViewDate] = useState(() => selected || noon(new Date()));
@@ -81,19 +81,23 @@ export default function ShamsiDateField({ value, onChange, label = 'تاریخ' 
           <div className="shamsi-pop__grid">
             {WEEKDAYS.map((w) => <span key={w} className="shamsi-pop__wd">{w}</span>)}
             {Array.from({ length: month.startCol }, (_, i) => <span key={`pad-${i}`} />)}
-            {month.days.map((day) => (
-              <button
-                key={day.iso}
-                type="button"
-                onClick={() => pick(day.iso)}
-                className={`shamsi-pop__day${day.iso === todayIso ? ' is-today' : ''}${day.iso === selectedIso ? ' is-selected' : ''}`}
-              >
-                {faNum(day.jd)}
-              </button>
-            ))}
+            {month.days.map((day) => {
+              const before = !!min && day.iso < min;
+              return (
+                <button
+                  key={day.iso}
+                  type="button"
+                  onClick={() => pick(day.iso)}
+                  disabled={before}
+                  className={`shamsi-pop__day${day.iso === todayIso ? ' is-today' : ''}${day.iso === selectedIso ? ' is-selected' : ''}${before ? ' is-disabled' : ''}`}
+                >
+                  {faNum(day.jd)}
+                </button>
+              );
+            })}
           </div>
           <div className="shamsi-pop__foot">
-            <button type="button" onClick={() => pick(todayIso)}>امروز</button>
+            <button type="button" onClick={() => pick(todayIso)} disabled={!!min && todayIso < min}>امروز</button>
             {selected && <button type="button" onClick={() => pick('')}>پاک کردن</button>}
           </div>
         </div>
