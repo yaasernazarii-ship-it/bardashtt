@@ -96,9 +96,9 @@ export async function POST(request) {
       // مطلبی که از سایت دیگری برداشته شده، اعلانش هم مستقیم به همان سایت می‌برد.
       const href = post.sourceUrl || (meta ? (meta.kind === 'article' ? `${meta.path}/${post.slug}` : meta.path) : null);
       await notifyAll({ title: `مطلب جدید در ${label}`, body: post.title, href, kind: 'content' });
-      // انتشار خبر در کانال‌های پیام‌رسان بی‌درنگ و بدون انتظار برای تایمر؛
+      // انتشار خبر یا مقالهٔ مجله در کانال‌های پیام‌رسان بی‌درنگ و بدون انتظار برای تایمر؛
       // خطای انتشار نباید ذخیرهٔ مطلب را خراب کند.
-      if (post.section === 'news') {
+      if (post.section === 'news' || post.section === 'blog') {
         announcePost(post.id).catch(() => {});
       }
     }

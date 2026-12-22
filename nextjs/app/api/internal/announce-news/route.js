@@ -16,8 +16,8 @@ export async function POST(request) {
     return Response.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
 
-  // ?post=<id> یک خبر مشخص را (با force=1 حتی اگر قبلاً رفته) بی‌درنگ می‌فرستد؛
-  // بدون آن، همهٔ خبرهای در انتظار طبق روال بررسی می‌شوند.
+  // ?post=<id> یک مطلب مشخص (خبر یا مقالهٔ مجله) را (با force=1 حتی اگر قبلاً رفته) بی‌درنگ می‌فرستد؛
+  // بدون آن، همهٔ مطالب در انتظار طبق روال بررسی می‌شوند.
   const url = new URL(request.url);
   const postId = url.searchParams.get('post');
   if (postId) {

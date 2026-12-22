@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import PageLayout from '@/components/PageLayout';
+import PostCta from '@/components/PostCta';
 import { livePostBySlug } from '@/lib/content';
 import { aparatEmbedUrl } from '@/lib/aparat';
+import { blogCategoryLabel } from '@/lib/blogCategories';
 import { articleJsonLd, breadcrumbJsonLd, faqJsonLd, jsonLdScript, seoDescription, seoImageAlt, seoTitle } from '@/lib/seo';
 import { siteUrl } from '@/lib/siteUrl';
 
@@ -50,19 +52,27 @@ export default async function BlogPostPage({ params }) {
   const url = `${site}/blog/${post.slug}`;
   const image = post.coverImage ? `${site}${post.coverImage}` : `${site}/imgg.png`;
 
-  const articleLd = articleJsonLd({
-    title: post.title,
-    description: post.metaDescription || post.excerpt,
-    url,
-    image,
-    site,
-    isBasedOn: post.sourceReferenceUrl,
-    datePublished: post.publishAt || post.createdAt,
-    dateModified: post.updatedAt,
-  });
+  const categoryLabel = post.category ? blogCategoryLabel(post.category) : null;
+  const articleLd = {
+    ...articleJsonLd({
+      title: post.title,
+      description: post.metaDescription || post.excerpt,
+      url,
+      image,
+      site,
+      isBasedOn: post.sourceReferenceUrl,
+      datePublished: post.publishAt || post.createdAt,
+      dateModified: post.updatedAt,
+    }),
+    inLanguage: 'fa-IR',
+    isPartOf: { '@type': 'Blog', name: 'مجله برداشت', url: `${site}/blog` },
+    articleSection: categoryLabel || 'مجله برداشت',
+    keywords: post.tags || undefined,
+  };
   const breadcrumbLd = breadcrumbJsonLd([
     { name: 'خانه', url: site },
     { name: 'مجله برداشت', url: `${site}/blog` },
+    ...(categoryLabel ? [{ name: categoryLabel, url: `${site}/blog/category/${post.category}` }] : []),
     { name: post.title },
   ]);
 
@@ -78,7 +88,11 @@ export default async function BlogPostPage({ params }) {
           <div className="page-header__tag">مجله برداشت</div>
           <h1>{post.title}</h1>
           <p>{dateFmt.format(new Date(post.publishAt || post.createdAt))}</p>
-          <div className="breadcrumb"><Link href="/">خانه</Link> › <Link href="/blog">مجله برداشت</Link> › {post.title}</div>
+          <div className="breadcrumb">
+            <Link href="/">خانه</Link> › <Link href="/blog">مجله برداشت</Link>
+            {categoryLabel && <> › <Link href={`/blog/category/${post.category}`}>{categoryLabel}</Link></>}
+            {' '}› {post.title}
+          </div>
         </div>
       </div>
       <section style={{ background: 'var(--bg)' }}>
@@ -112,6 +126,7 @@ export default async function BlogPostPage({ params }) {
             {Array.isArray(post.faq) && post.faq.length > 0 && (
               <section><h2>پرسش‌های متداول</h2>{post.faq.map((item) => <div key={item.q}><h3>{item.q}</h3><p className="post-article__p">{item.a}</p></div>)}</section>
             )}
+            <PostCta />
           </article>
           <div style={{ textAlign: 'center', marginTop: 28 }}>
             <Link href="/blog" className="btn btn--ghost">← بازگشت به مجله برداشت</Link>

@@ -60,6 +60,13 @@
 - `nextjs/app/robots.js:1` — دو گروه ربات هوش مصنوعی
 - `nextjs/app/layout.js:76` — سازمان با `hasOfferCatalog` و `foundingDate`
 
+## هدایت مقاله‌های مجله به دوره‌ها و ثبت‌نام (۲۰۲۶-۱۲-۲۲)
+
+- **CTA پایان مقاله:** `components/PostCta.js` کارت `.cta-card.post-cta` را با دو لینک داخلی `/courses` («مشاهدهٔ دوره‌های بازیگری») و `/register` («ثبت‌نام رایگان») رندر می‌کند. این کامپوننت در پایان `app/blog/[slug]/page.js` (پس از FAQ) و در مقالهٔ ثابت `/blog/amoozesh-bazigari-raygan-shoroe` قرار دارد؛ چون در صفحه رندر می‌شود نه در `body` ذخیره‌شده، همهٔ مقاله‌های مجله (قدیمی و تازه) را یک‌جا پوشش می‌دهد.
+- **Schema و بردکرامب مقالهٔ مجله:** در `app/blog/[slug]/page.js` به JSON-LD مقاله `inLanguage: 'fa-IR'`، `isPartOf` (Blog «مجله برداشت» با نشانی `/blog`)، `articleSection` (برچسب دسته یا «مجله برداشت») و `keywords` (همان `tags`) اضافه شد. بردکرامب JSON-LD و بردکرامب قابل‌دیدن هر دو لینک دسته `/blog/category/<category>` را دارند (وقتی `Post.category` پر باشد).
+- **ai.json و llms:** هر عضو `articles` در `app/ai.json/route.js` حالا `related` با دو پیوند `/courses` و `/register` دارد؛ یک خط `citation` در `ai.json` و یک خط توضیحی در بخش مقالات `llms.txt` و `llms-full.txt` (`lib/llms.js`) این هدایت را برای مدل‌ها روشن می‌کند.
+- اعتبارسنجی روی سرور (۲۰۲۶-۱۲-۲۲): صفحهٔ مقالهٔ مجله هر دو لینک `/courses` و `/register` را در HTML دارد، JSON-LD شامل `articleSection`/`isPartOf` است، `/ai.json` برای هر ۱۰ مقالهٔ `related` را برمی‌گرداند.
+
 ## دور دوم GEO (۲۰۲۶-۱۲-۱۱)
 - **مقالات مجله به راهنماها اضافه شد:** `blogRows()` در `lib/llms.js` و بلوک `articles` در `app/ai.json/route.js` فهرست ۴۰ مقالهٔ منتشرشده را با عنوان و خلاصه می‌دهند. این مهم‌ترین قطعه بود: بدون آن، دستیاری که «چطور بازیگر شوم؟» را می‌پرسید نمی‌دانست مقاله‌ای با همین عنوان روی سایت هست.
 - **پاک‌سازی عنوان:** `cleanTitle()` پسوند «| برداشت» را که از پنل آمده بود حذف می‌کند؛ و آدرس‌ها با `postUrl()` خوانا ساخته می‌شوند (بدون `encodeURIComponent`) چون همهٔ اسلاگ‌ها فقط حرف و خط تیره دارند و مسیر بدون کدگذاری هم ۲۰۰ می‌دهد.

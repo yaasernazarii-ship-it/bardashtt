@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import PageLayout from '@/components/PageLayout';
+import PostCta from '@/components/PostCta';
 import { articleJsonLd, breadcrumbJsonLd, jsonLdScript } from '@/lib/seo';
 import { siteUrl } from '@/lib/siteUrl';
 
@@ -138,6 +139,7 @@ export default async function BlogPostPage() {
               برای شروع، می‌توانید به بخش <Link href="/courses">دوره‌ها</Link> در خانواده برداشت سر بزنید
               و اولین قدم حرفه‌ای خود را بردارید.
             </p>
+            <PostCta />
           </article>
           <div style={{ textAlign: 'center', marginTop: 28 }}>
             <Link href="/blog" className="btn btn--ghost">← بازگشت به مجله برداشت</Link>

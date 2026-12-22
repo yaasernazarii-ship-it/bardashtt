@@ -69,9 +69,9 @@ export async function PATCH(request, { params }) {
       action: 'post.update', targetType: 'post', targetId: post.id, summary: `ویرایش مطلب «${post.title}»`,
     });
 
-    // خبری که همین حالا منتشر شد یا متن/کاورش عوض شد، بی‌درنگ در کانال‌ها می‌رود.
-    // (خبر قبلاً ارسال‌شده دوباره نمی‌رود؛ برای ارسال دوباره دکمهٔ پنل هست.)
-    if (post.section === 'news') {
+    // خبر یا مقالهٔ مجله‌ای که همین حالا منتشر شد یا متن/کاورش عوض شد، بی‌درنگ در کانال‌ها می‌رود.
+    // (مطلب قبلاً ارسال‌شده دوباره نمی‌رود؛ برای ارسال دوباره دکمهٔ پنل هست.)
+    if (post.section === 'news' || post.section === 'blog') {
       announcePost(post.id).catch(() => {});
     }
 

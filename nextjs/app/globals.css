@@ -1898,6 +1898,9 @@ summary:focus-visible {
 .post-article__h3 { color: var(--dark); font-size: 1.1rem; margin: 20px 0 10px; }
 .post-article__ul { color: var(--text); line-height: 2; margin: 0 0 16px; padding-inline-start: 22px; }
 .post-article__ul li { margin-bottom: 6px; }
+.post-cta { margin: 32px 0 8px; }
+.post-cta .post-cta__secondary { color: #fff; border-color: rgba(255,255,255,.45); }
+.post-cta .post-cta__secondary:hover { background: #fff; color: var(--dark); border-color: #fff; }
 .post-video { position: relative; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 22px; border-radius: 12px; overflow: hidden; background: #000; }
 .post-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 

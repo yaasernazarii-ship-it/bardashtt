@@ -15,6 +15,11 @@ const MAX_PER_RUN = 5;
 // محدودیت متن پیام پیام‌رسان‌ها (بله ۴۰۹۶ و روبیکا/ایتا نزدیک همین). متن بلندتر
 // با پیوند «متن کامل» کوتاه می‌شود تا ارسال رد نشود.
 const TEXT_LIMIT = 3800;
+// بخش‌هایی که مطالبشان در کانال‌ها منتشر می‌شود: خبرها و مقاله‌های مجله.
+const ANNOUNCE_SECTIONS = ['news', 'blog'];
+// خلاصهٔ مقاله در کانال کوتاه است تا همراه لینک مقاله و لینک دوره/ثبت‌نام در
+// کپشن کوتاه ایتا و روبیکا (۱۰۰۰ کاراکتر) هم جا شود و پیام دوم لازم نشود.
+const BLOG_SUMMARY_CHARS = 350;
 
 const CHANNELS = [
   {
@@ -72,8 +77,37 @@ function bodyText(body) {
   return blocks.join('\n\n');
 }
 
+function isBlog(post) {
+  return post?.section === 'blog';
+}
+
+function postPath(post) {
+  return isBlog(post) ? `/blog/${post.slug}` : `/news/${post.slug}`;
+}
+
+function postIcon(post) {
+  return isBlog(post) ? '📝' : '📰';
+}
+
+// پایان پیام مقاله: خواننده را به دوره‌های بازیگری و ثبت‌نام رایگان می‌رساند.
+function blogCta(site) {
+  return `🎓 دوره‌های بازیگری برداشت:\n${site}/courses\n\n✍️ ثبت‌نام رایگان:\n${site}/register`;
+}
+
 function postText(post, site) {
-  const link = post.sourceUrl || `${site}/news/${post.slug}`;
+  const link = post.sourceUrl || `${site}${postPath(post)}`;
+
+  if (isBlog(post)) {
+    const head = `${postIcon(post)} ${post.title}`;
+    const summary = bodyText(post.excerpt || post.body).slice(0, BLOG_SUMMARY_CHARS).trim();
+    const tail = `ادامهٔ مقاله:\n${link}\n\n${blogCta(site)}`;
+    const full = [head, summary, tail].filter(Boolean).join('\n\n');
+    if (full.length <= TEXT_LIMIT) return full;
+
+    const room = TEXT_LIMIT - (head.length + tail.length + 40);
+    return `${head}\n\n${summary.slice(0, Math.max(room, 120)).trimEnd()}…\n\n${tail}`;
+  }
+
   const body = bodyText(post.body);
   const head = `📰 ${post.title}`;
   const full = [head, body, link].filter(Boolean).join('\n\n');
@@ -94,7 +128,7 @@ async function pendingFor(channel, since) {
   const now = new Date();
   return prisma.post.findMany({
     where: {
-      section: 'news',
+      section: { in: ANNOUNCE_SECTIONS },
       published: true,
       [channel.field]: null,
       createdAt: { gte: since },
@@ -102,7 +136,7 @@ async function pendingFor(channel, since) {
     },
     orderBy: { createdAt: 'asc' },
     take: MAX_PER_RUN,
-    select: { id: true, title: true, slug: true, excerpt: true, body: true, coverImage: true, sourceUrl: true },
+    select: { id: true, title: true, slug: true, section: true, excerpt: true, body: true, coverImage: true, sourceUrl: true },
   });
 }
 
@@ -119,12 +153,12 @@ async function alertAdmin(message) {
 // تا فقط خبرهای تازه پس از اتصال منتشر شوند.
 async function backfillIfNew(channel) {
   const announced = await prisma.post.count({
-    where: { section: 'news', [channel.field]: { not: null } },
+    where: { section: { in: ANNOUNCE_SECTIONS }, [channel.field]: { not: null } },
   });
   if (announced > 0) return false;
 
   await prisma.post.updateMany({
-    where: { section: 'news', [channel.field]: null },
+    where: { section: { in: ANNOUNCE_SECTIONS }, [channel.field]: null },
     data: { [channel.field]: new Date() },
   });
   return true;
@@ -146,7 +180,7 @@ async function deliver(channel, post, site) {
   }
 
   const fits = text.length <= (channel.captionLimit || 1000);
-  const caption = fits ? text : `📰 ${post.title}`;
+  const caption = fits ? text : `${postIcon(post)} ${post.title}`;
   const photo = await channel.sendPhoto(caption, image);
   if (!photo?.ok) {
     // ارسال عکس نشد؛ خبر بدون کاور می‌رود تا انتشار از دست نرود.
@@ -184,8 +218,8 @@ export async function announcePendingNews() {
     if (await backfillIfNew(channel)) {
       report[channel.key] = { sent: 0, failed: 0, backfilled: true };
       await alertAdmin(
-        `✅ کانال ${channel.label} به انتشار خودکار خبر وصل شد.\n`
-        + 'خبرهای قدیمی دوباره ارسال نمی‌شوند؛ از این پس هر خبر تازه خودکار منتشر می‌شود.',
+        `✅ کانال ${channel.label} به انتشار خودکار مطلب وصل شد.\n`
+        + 'مطالب قدیمی دوباره ارسال نمی‌شوند؛ از این پس هر خبر و مقالهٔ تازه خودکار منتشر می‌شود.',
       );
       continue;
     }
@@ -212,7 +246,7 @@ export async function announcePendingNews() {
     report[channel.key] = { sent, failed };
     if (failed > 0) {
       await alertAdmin(
-        `⚠️ ارسال خودکار خبر به کانال ${channel.label} انجام نشد.\n${lastError || ''}\n`
+        `⚠️ ارسال خودکار مطلب به کانال ${channel.label} انجام نشد.\n${lastError || ''}\n`
         + 'بررسی کنید ربات هنوز ادمین کانال است و اعتبار/توکن آن معتبر است.',
       );
     }
@@ -223,13 +257,13 @@ export async function announcePendingNews() {
   return { sent, failed, channels: report };
 }
 
-// ارسال آزمایشی یک خبر مشخص یا آخرین خبر، برای بررسی اتصال کانال‌ها.
+// ارسال آزمایشی یک مطلب مشخص یا آخرین مطلب، برای بررسی اتصال کانال‌ها.
 export async function announceOne(channelKeys, postId) {
   const site = await siteUrl();
   const post = postId
     ? await prisma.post.findUnique({ where: { id: postId } })
-    : await prisma.post.findFirst({ where: { section: 'news', published: true }, orderBy: { createdAt: 'desc' } });
-  if (!post) return { ok: false, error: 'خبری برای ارسال پیدا نشد' };
+    : await prisma.post.findFirst({ where: { section: { in: ANNOUNCE_SECTIONS }, published: true }, orderBy: { createdAt: 'desc' } });
+  if (!post) return { ok: false, error: 'مطلبی برای ارسال پیدا نشد' };
 
   const results = {};
 
@@ -258,8 +292,8 @@ export async function announceOne(channelKeys, postId) {
 export async function announcePost(postId, { force = false } = {}) {
   const now = new Date();
   const post = await prisma.post.findUnique({ where: { id: postId } });
-  if (!post) return { ok: false, error: 'خبر پیدا نشد' };
-  if (post.section !== 'news') return { ok: false, skipped: 'not-news' };
+  if (!post) return { ok: false, error: 'مطلب پیدا نشد' };
+  if (!ANNOUNCE_SECTIONS.includes(post.section)) return { ok: false, skipped: 'not-announceable' };
   if (!post.published) return { ok: false, skipped: 'draft' };
   if (post.publishAt && post.publishAt > now) return { ok: false, skipped: 'scheduled' };
 
@@ -283,7 +317,7 @@ export async function announcePost(postId, { force = false } = {}) {
     } else {
       results[channel.key] = res;
       await alertAdmin(
-        `⚠️ ارسال خودکار خبر «${post.title}» به کانال ${channel.label} انجام نشد.\n${res.error || ''}`,
+        `⚠️ ارسال خودکار مطلب «${post.title}» به کانال ${channel.label} انجام نشد.\n${res.error || ''}`,
       );
     }
   }

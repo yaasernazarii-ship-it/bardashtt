@@ -189,11 +189,11 @@ export default function AdminPosts() {
     if (data.ok) { setPosts((prev) => prev.filter((p) => p.id !== id)); if (editingId === id) resetForm(); }
   }
 
-  // ارسال دستی خبر به کانال‌های پیام‌رسان (بله/ایتا/روبیکا). اگر خبر قبلاً رفته
-  // باشد، با تأیید مدیر دوباره هم می‌رود.
+  // ارسال دستی مطلب (خبر یا مقالهٔ مجله) به کانال‌های پیام‌رسان (بله/ایتا/روبیکا).
+  // اگر مطلب قبلاً رفته باشد، با تأیید مدیر دوباره هم می‌رود.
   async function announce(p) {
     const force = window.confirm(
-      'ارسال این خبر به کانال‌ها؟\nاگر قبلاً هم ارسال شده باشد، دوباره یک نسخهٔ تازه منتشر می‌شود.',
+      'ارسال این مطلب به کانال‌ها؟\nاگر قبلاً هم ارسال شده باشد، دوباره یک نسخهٔ تازه منتشر می‌شود.',
     );
     if (!force) return;
     setAnnouncing(p.id);
@@ -410,7 +410,7 @@ export default function AdminPosts() {
               <div className="enroll-actions" style={{ marginTop: 10, gap: 8 }}>
                 <button className="btn btn--dark" onClick={() => editPost(p)}>ویرایش</button>
                 <button className="btn btn--ghost" onClick={() => togglePublish(p)}>{p.published ? 'پنهان کردن' : 'انتشار'}</button>
-                {p.section === 'news' && (
+                {(p.section === 'news' || p.section === 'blog') && (
                   <button className="btn btn--ghost" disabled={announcing === p.id} onClick={() => announce(p)}>
                     {announcing === p.id ? 'در حال ارسال…' : 'ارسال در کانال‌ها'}
                   </button>
