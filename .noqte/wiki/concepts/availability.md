@@ -73,6 +73,7 @@
 - **تنها شکاف باقی‌مانده:** هر سه لایه روی همان سرور/همان ارائه‌دهنده‌اند. اگر خود سرور از بین برود، هر سه با هم می‌روند. اسکریپت `tools/offsite-backup.sh` (restic) آماده است ولی مقصد (`/home/ubuntu/.config/bardasht/offsite-backup.env`) تنظیم نشده و در کران نیست؛ سرور دوم در دست تهیه است.
 
 ## مقاوم‌سازی سرور
+- **DNS چندگانه (۲۰۲۶-۱۲-۲۲):** DNS از DHCP فقط سرورهای اپراتور (`217.218.127.127` و `217.218.155.155`) بود و در ۱۵، ۲۰ و ۲۱ دسامبر برای چند دقیقه جواب نمی‌داد؛ ورکر خبر در پردازش ایسنا/ایرنا/مهر خطای `Temporary failure in name resolution` گرفت (اجرا بعدی موفق بود و هیچ ۵xx در سایت ثبت نشد). در `/etc/netplan/50-cloud-init.yaml` با `dhcp4-overrides.use-dns: false` همان دو سرور به‌همراه `1.1.1.1` و `8.8.8.8` تعریف شد؛ پشتیبان در `/root/security-20261222/50-cloud-init.yaml.bak`.
 - `error_page 502 503 504 =200 /maintenance.html` در هر دو server block: هنگام بیلد یا ری‌استارت اپ، صفحهٔ فارسی «چند لحظه صبر کنید» با کد ۲۰۰ نمایش داده می‌شود، نه خطای nginx.
 - `ssl_protocols TLSv1.2 TLSv1.3` در سطح سراسری؛ TLS 1.0/1.1 بسته است. HTTP/2 روی هر دو server block.
 - `mss-clamp.service`: قاعدهٔ `TCPMSS --set-mss 1360` روی OUTPUT برای مسیرهای VPN/PPPoE با MTU کوچک.
