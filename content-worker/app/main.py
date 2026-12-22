@@ -1,12 +1,17 @@
 import logging
 import os
 import time
+from datetime import datetime, timezone
 
 import httpx
 from apscheduler.schedulers.blocking import BlockingScheduler
 
-from .config import BLOG_INTERVAL_HOURS, BLOG_MAX_ITEMS_PER_RUN, BLOG_QUEUE_RESERVE_SLOTS, BLOG_SOURCES, NEWS_INTERVAL_HOURS, NEWS_SOURCES, USE_AI
+from .config import BLOG_EVERGREEN_ENABLED, BLOG_INTERVAL_HOURS, BLOG_MAX_ITEMS_PER_RUN, BLOG_QUEUE_RESERVE_SLOTS, BLOG_SOURCES, NEWS_INTERVAL_HOURS, NEWS_SOURCES, USE_AI
 from .worker import AiQuotaError, ContentWorker, PublishBacklogFull
+
+# قدیمی‌ترین مقدار ممکن برای دسته یا منبعی که هنوز چیزی منتشر نکرده است؛
+# چنین موردی همیشه جلوتر از بقیه در نوبت می‌ایستد.
+NEVER_PUBLISHED = datetime.min.replace(tzinfo=timezone.utc)
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 
@@ -66,7 +71,7 @@ def run_pipeline(section, sources):
         return
     # چند جای خالی صف برای مجله کنار گذاشته می‌شود تا خط خبر (که هر دو ساعت
     # اجرا می‌شود) همهٔ ظرفیت ۲۴ساعتهٔ صف را پر نکند و مقالهٔ مجله بی‌سهم نماند.
-    reserve = BLOG_QUEUE_RESERVE_SLOTS if (section == 'news' and BLOG_SOURCES) else 0
+    reserve = BLOG_QUEUE_RESERVE_SLOTS if (section == 'news' and (BLOG_SOURCES or BLOG_EVERGREEN_ENABLED)) else 0
 
     def section_slots(worker):
         slots = worker.free_publish_slots()
@@ -107,20 +112,116 @@ def run_pipeline(section, sources):
         worker.close()
 
 
+def run_blog_pipeline():
+    """خط مجله: مقاله‌های آمادهٔ موضوعی و منابع فید را به نوبت و بر اساس کهنگی می‌نویسد.
+
+    هر بار فقط یک مورد (مقالهٔ آماده یا یک منبع فید) پردازش می‌شود و موردی که
+    دیرتر از همه در دسته یا منبعش مطلبی منتشر شده، اول نوبت می‌گیرد؛ این‌طور
+    همهٔ موضوع‌ها و منابع به چرخش می‌رسند و یک دسته یا منبع برای مدت طولانی
+    بی‌مطلب نمی‌ماند.
+    """
+    if not BLOG_SOURCES and not BLOG_EVERGREEN_ENABLED:
+        logging.info('منبعی برای مجله تنظیم نشده و مقالهٔ آماده‌ای فعال نیست؛ خط مجله اجرا نمی‌شود.')
+        return
+    worker = ContentWorker()
+    try:
+        slots = worker.free_publish_slots()
+        if slots is not None:
+            slots = min(slots, BLOG_MAX_ITEMS_PER_RUN)
+            if slots <= 0:
+                logging.info('صف انتشار (blog) تا سقف مجاز پر است؛ اجرای بعدی ادامه می‌دهد.')
+                return
+            budget = slots
+        else:
+            budget = BLOG_MAX_ITEMS_PER_RUN
+
+        categories, source_times = worker.blog_coverage()
+        evergreens = worker.blog_evergreen_candidates()
+        sources = list(BLOG_SOURCES)
+        failed_evergreen = set()
+        failed_sources = set()
+        made = 0
+
+        def latest_evergreen():
+            best, best_time = None, None
+            for index, article in enumerate(evergreens):
+                if index in failed_evergreen:
+                    continue
+                when = categories.get(article.get('category')) or NEVER_PUBLISHED
+                if best is None or when < best_time:
+                    best, best_time = (index, article), when
+            return best, best_time
+
+        def latest_source():
+            best, best_time = None, None
+            for source in sources:
+                if source.name in failed_sources:
+                    continue
+                when = source_times.get(source.name) or NEVER_PUBLISHED
+                if best is None or when < best_time:
+                    best, best_time = source, when
+            return best, best_time
+
+        while made < budget:
+            evergreen, evergreen_time = latest_evergreen()
+            source, source_time = latest_source()
+            if evergreen is None and source is None:
+                break
+            if evergreen is not None and (source is None or evergreen_time <= source_time):
+                index, article = evergreen
+                try:
+                    if worker.import_evergreen(article):
+                        made += 1
+                        categories[article['category']] = datetime.now(timezone.utc)
+                    else:
+                        failed_evergreen.add(index)
+                except PublishBacklogFull as error:
+                    logging.info('پردازش مجله متوقف شد: %s', error)
+                    break
+                except AiQuotaError as error:
+                    logging.error('پردازش مجله متوقف شد: %s', error)
+                    alert_quota(error)
+                    break
+                except Exception:
+                    failed_evergreen.add(index)
+                    logging.exception('انتشار مقالهٔ آمادهٔ مجله ناموفق بود: %s', article.get('slug'))
+            else:
+                try:
+                    imported = worker.run_source(source, 'blog', max_items=budget - made)
+                except PublishBacklogFull as error:
+                    logging.info('پردازش مجله متوقف شد: %s', error)
+                    break
+                except AiQuotaError as error:
+                    logging.error('پردازش مجله متوقف شد: %s', error)
+                    alert_quota(error)
+                    break
+                except Exception:
+                    failed_sources.add(source.name)
+                    logging.exception('پردازش منبع مجله %s ناموفق بود.', source.name)
+                    continue
+                made += imported
+                if imported:
+                    source_times[source.name] = datetime.now(timezone.utc)
+                else:
+                    failed_sources.add(source.name)
+    finally:
+        worker.close()
+
+
 def main():
     # یک کارگر برای اجرای زمان‌بند کافی است تا خط خبر و مجله هم‌زمان روی یک
     # ظرفیت خالی صف حساب نکنند و مجموع مطلب‌ها از سقف صف بیشتر نشود.
     scheduler = BlockingScheduler(timezone='Asia/Tehran', executors={'default': {'type': 'threadpool', 'max_workers': 1}})
     scheduler.add_job(run_pipeline, 'interval', args=('news', NEWS_SOURCES), hours=NEWS_INTERVAL_HOURS, id='news', max_instances=1, coalesce=True)
-    if BLOG_SOURCES:
-        scheduler.add_job(run_pipeline, 'interval', args=('blog', BLOG_SOURCES), hours=BLOG_INTERVAL_HOURS, id='blog', max_instances=1, coalesce=True)
+    if BLOG_SOURCES or BLOG_EVERGREEN_ENABLED:
+        scheduler.add_job(run_blog_pipeline, 'interval', hours=BLOG_INTERVAL_HOURS, id='blog', max_instances=1, coalesce=True)
     else:
-        logging.info('منبعی برای مجله تنظیم نشده است؛ خط مجله اجرا نمی‌شود.')
+        logging.info('منبعی برای مجله تنظیم نشده و مقالهٔ آماده‌ای فعال نیست؛ خط مجله اجرا نمی‌شود.')
     if not USE_AI:
         # در حالت محلی، خبر و مقالهٔ مجله هر دو از متن منبع فارسی بازنویسی می‌شوند.
         logging.info('حالت بدون هوش مصنوعی فعال است؛ اخبار و مقاله‌های مجله از متن منبع فارسی بازنویسی می‌شوند.')
     run_pipeline('news', NEWS_SOURCES)
-    run_pipeline('blog', BLOG_SOURCES)
+    run_blog_pipeline()
     scheduler.start()
 
 

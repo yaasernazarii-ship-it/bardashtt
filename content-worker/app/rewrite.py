@@ -806,7 +806,7 @@ def looks_persian(text):
     return persian / len(letters) >= _LOCAL_PERSIAN_RATIO_MIN
 
 
-def detect_category(title, headings, body_text, source_categories=()):
+def detect_category(title, headings, body_text, source_categories=(), category_hint=None):
     """دستهٔ مقاله را از کلیدواژه‌های تیتر و سرتیترها تشخیص می‌دهد."""
     title_flat = _flat_text(title)
     heading_flat = _flat_text(' '.join(headings))
@@ -827,6 +827,8 @@ def detect_category(title, headings, body_text, source_categories=()):
         mapped = CATEGORY_FROM_SOURCE.get(slug)
         if mapped in CATEGORIES:
             return mapped
+    if category_hint in CATEGORIES:
+        return category_hint
     return CATEGORY_FALLBACK
 
 
@@ -970,7 +972,7 @@ def _blog_slug(title):
 
 
 def build_local_blog_article(source_name, title, blocks, url,
-                             max_body_chars=12000, source_categories=()):
+                             max_body_chars=12000, source_categories=(), category_hint=None):
     """مقالهٔ مجله را بدون هوش مصنوعی از بلوک‌های ساخت‌یافتهٔ صفحهٔ منبع می‌سازد.
 
     `blocks` فهرستی از (نوع، متن) است: h2، h3، p یا li. ساختار مقاله
@@ -1021,7 +1023,7 @@ def build_local_blog_article(source_name, title, blocks, url,
         lead = clip_sentences(first_paragraph, EXCERPT_MAX_CHARS)
 
     headings = [text for kind, text in items if kind in ('h2', 'h3')]
-    category = detect_category(title, headings, full_text, source_categories)
+    category = detect_category(title, headings, full_text, source_categories, category_hint)
     tags = detect_tags(title, category)
 
     footer = [f'منبع: {source_name}', f'پیوند منبع: {unquote(url)}']

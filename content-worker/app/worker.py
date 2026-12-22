@@ -15,7 +15,8 @@ from bs4 import BeautifulSoup
 from PIL import Image
 
 from . import rewrite
-from .config import ARTICLE_API_URL, AUTO_PUBLISH, DATABASE_URL, GAPGPT_API_KEY, GAPGPT_BASE_URL, GAPGPT_MODEL, PUBLISH_BACKLOG_HOURS, PUBLISH_SPACING_MINUTES, UPLOADS_DIR, USE_AI, VERIFIED_BRAND_NOTES
+from .blog_seed import EVERGREEN_ARTICLES
+from .config import ARTICLE_API_URL, AUTO_PUBLISH, BLOG_EVERGREEN_ENABLED, DATABASE_URL, GAPGPT_API_KEY, GAPGPT_BASE_URL, GAPGPT_MODEL, PUBLISH_BACKLOG_HOURS, PUBLISH_SPACING_MINUTES, UPLOADS_DIR, USE_AI, VERIFIED_BRAND_NOTES
 from .prompts import CATEGORIES, blog_prompt, news_prompt
 
 MAX_ARTICLE_CHARS = 18000
@@ -120,7 +121,8 @@ def build_local_blog_article(source, title, blocks, url, source_categories=()):
 
     سرتیترها، فهرست‌ها و پرسش‌های رایج منبع حفظ می‌شوند و دسته و برچسب‌ها از
     کلیدواژه‌های تیتر و سرتیترها تعیین می‌شوند؛ ارجاع و پیوند منبع در پایان
-    بدنه می‌آید.
+    بدنه می‌آید. اگر هیچ کلیدواژه‌ای دسته را مشخص نکند، دستهٔ پیشنهادی منبع
+    (در صورت تنظیم) به‌کار می‌رود.
     """
     return rewrite.build_local_blog_article(
         source.name,
@@ -129,7 +131,34 @@ def build_local_blog_article(source, title, blocks, url, source_categories=()):
         url,
         BLOG_BODY_MAX_CHARS,
         source_categories=source_categories,
+        category_hint=getattr(source, 'category', None),
     )
+
+
+EVERGREEN_SOURCE_NAME = 'مجله برداشت'
+EVERGREEN_URL_BASE = 'https://bardashtt.ir/blog/category/'
+
+
+def evergreen_digest(slug):
+    """هش یکتای مقالهٔ آمادهٔ مجله برای جلوگیری از انتشار دوباره."""
+    return hashlib.sha256(f'evergreen:{slug}'.encode()).hexdigest()
+
+
+def build_evergreen_blog_article(article):
+    """قرارداد Post را از مقالهٔ آمادهٔ موضوعی مجله می‌سازد."""
+    title = (article.get('title') or '').strip()
+    return {
+        'title': title,
+        'slug': (article.get('slug') or '').strip(),
+        'meta_title': (article.get('meta_title') or title).strip(),
+        'meta_description': (article.get('meta_description') or '').strip(),
+        'excerpt': (article.get('excerpt') or '').strip(),
+        'image_alt': (article.get('image_alt') or title).strip(),
+        'body': (article.get('body') or '').strip(),
+        'faq': [{'q': str(entry.get('q', '')), 'a': str(entry.get('a', ''))} for entry in (article.get('faq') or []) if isinstance(entry, dict)],
+        'tags': [tag for tag in (article.get('tags') or []) if isinstance(tag, str)],
+        'category': article.get('category'),
+    }
 
 
 class AiQuotaError(RuntimeError):
@@ -165,14 +194,23 @@ def is_article_url(source, section, url):
         return path.startswith('/magazine/article/')
     if host.endswith('studiobinder.com'):
         return path.startswith('/blog/')
+    if section != 'blog' or parsed.query or (path + '/').startswith(BLOG_NON_ARTICLE_PREFIXES):
+        return False
+    # سایت‌هایی که مسیر مقاله‌شان چندبخشی است (مثل /cinema/film-introduction/slug/)
+    # فقط زیر پیشوندهای تعیین‌شدهٔ همان منبع پذیرفته می‌شوند؛ مسیر خودِ دسته
+    # (یک بخش کمتر) مقاله حساب نمی‌شود.
+    prefixes = getattr(source, 'path_prefixes', ()) or ()
+    if prefixes:
+        for prefix in prefixes:
+            base = prefix.rstrip('/')
+            if not path.startswith(f'{base}/'):
+                continue
+            if '/' in path[len(base) + 1:]:
+                return True
+        return False
     # سایت‌های مجلهٔ فارسی (وردپرس با پیوند یک‌بخشی مثل /emotional-dependency/)
     segments = [part for part in path.split('/') if part]
-    return (
-        section == 'blog'
-        and len(segments) == 1
-        and not parsed.query
-        and not (path + '/').startswith(BLOG_NON_ARTICLE_PREFIXES)
-    )
+    return len(segments) == 1
 
 
 class ContentWorker:
@@ -224,6 +262,7 @@ class ContentWorker:
                 raise
             except Exception as error:
                 self.record_failure(source.name, section, url, str(error))
+        return imported
 
     def queued_publish_end(self):
         """دورترین زمان انتشار صف‌شده یا None اگر صفی نباشد."""
@@ -276,6 +315,80 @@ class ContentWorker:
             generated['image_alt'] = DEFAULT_IMAGE_ALT
         self.validate_generated(generated, section)
         cover = self.download_image(source, image_url, digest) if image_url else None
+        self.store_post(generated, section, source.name, url, digest, item_hash, cover)
+        return True
+
+    def blog_coverage(self):
+        """آخرین زمان انتشار هر دسته و هر منبع مجله برای چرخش عادلانهٔ موضوع‌ها."""
+        with self.db.cursor() as cursor:
+            cursor.execute(
+                'SELECT category, MAX(COALESCE("publishAt", "createdAt")) FROM "Post" '
+                'WHERE section = %s AND published = true AND category IS NOT NULL GROUP BY category',
+                ('blog',),
+            )
+            categories = {key: as_utc(value) for key, value in cursor.fetchall() if value is not None}
+            cursor.execute(
+                'SELECT "sourceName", MAX(COALESCE("publishAt", "createdAt")) FROM "Post" '
+                'WHERE section = %s AND "sourceName" IS NOT NULL GROUP BY "sourceName"',
+                ('blog',),
+            )
+            sources = {key: as_utc(value) for key, value in cursor.fetchall() if value is not None}
+        return categories, sources
+
+    def blog_evergreen_candidates(self):
+        """مقاله‌های آمادهٔ موضوعی مجله که هنوز در سایت منتشر نشده‌اند."""
+        if not BLOG_EVERGREEN_ENABLED:
+            return []
+        articles = []
+        for article in EVERGREEN_ARTICLES:
+            if not isinstance(article, dict) or article.get('category') not in CATEGORIES or not article.get('slug') or not article.get('title'):
+                logging.warning('مقالهٔ آمادهٔ مجله نامعتبر کنار گذاشته شد.')
+                continue
+            articles.append(article)
+        if not articles:
+            return []
+        digests = [evergreen_digest(article['slug']) for article in articles]
+        with self.db.cursor() as cursor:
+            cursor.execute(
+                'SELECT "sourceHash" FROM "ContentAutomationItem" WHERE "sourceHash" = ANY(%s) AND "status" <> %s',
+                (digests, 'failed'),
+            )
+            used = {row[0] for row in cursor.fetchall()}
+        return [article for article, digest in zip(articles, digests) if digest not in used]
+
+    def import_evergreen(self, article):
+        """مقالهٔ آمادهٔ موضوعی مجله را (بدون منبع بیرونی) در صف انتشار می‌گذارد."""
+        digest = evergreen_digest(article['slug'])
+        url = f"{EVERGREEN_URL_BASE}{article['category']}"
+        if self.free_publish_slots() == 0:
+            raise PublishBacklogFull('صف انتشار تا سقف مجاز پر است؛ اجرای بعدی ادامه می‌دهد.')
+        with self.db.cursor() as cursor:
+            cursor.execute('SELECT "status" FROM "ContentAutomationItem" WHERE "sourceHash" = %s', (digest,))
+            row = cursor.fetchone()
+            if row and row[0] != 'failed':
+                return False
+            if row:
+                cursor.execute('UPDATE "ContentAutomationItem" SET "status" = %s, "error" = NULL, "updatedAt" = NOW() WHERE "sourceHash" = %s', ('processing', digest))
+            else:
+                cursor.execute(
+                    'INSERT INTO "ContentAutomationItem" ("id", "sourceHash", "sourceName", "sourceUrl", "section", "status", "createdAt", "updatedAt") VALUES (%s, %s, %s, %s, %s, %s, NOW(), NOW())',
+                    (self.cuid(), digest, EVERGREEN_SOURCE_NAME, url, 'blog', 'processing'),
+                )
+            self.db.commit()
+        try:
+            generated = build_evergreen_blog_article(article)
+            self.validate_generated(generated, 'blog')
+        except Exception as error:
+            with self.db.cursor() as cursor:
+                cursor.execute('UPDATE "ContentAutomationItem" SET "status" = %s, "error" = %s, "updatedAt" = NOW() WHERE "sourceHash" = %s', ('failed', str(error)[:1000], digest))
+            self.db.commit()
+            raise
+        # مقالهٔ آماده از خودِ مجله است؛ ارجاع بیرونی (sourceReferenceUrl) ندارد.
+        self.store_post(generated, 'blog', EVERGREEN_SOURCE_NAME, None, digest, digest, None)
+        return True
+
+    def store_post(self, generated, section, source_name, source_reference_url, digest, item_hash, cover):
+        """ردیف Post را می‌سازد و ورودی رهگیری را به آن وصل می‌کند."""
         post_id = self.cuid()
         slug = f"{slugify(generated['slug'])}-{digest[:8]}"
         tags = generated.get('tags', []) if section == 'blog' else []
@@ -290,11 +403,10 @@ class ContentWorker:
         with self.db.cursor() as cursor:
             cursor.execute(
                 'INSERT INTO "Post" ("id", "title", "slug", "section", "category", "excerpt", "metaTitle", "metaDescription", "tags", "body", "coverImage", "imageAlt", "sourceName", "sourceReferenceUrl", "faq", "published", "publishAt", "createdAt", "updatedAt") VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW())',
-                (post_id, generated['title'], slug, section, generated.get('category') if section == 'blog' else None, generated['excerpt'], generated['meta_title'], generated['meta_description'], tags or None, generated['body'], cover, generated['image_alt'], source.name, url, json.dumps(generated['faq'], ensure_ascii=False), AUTO_PUBLISH, publish_at),
+                (post_id, generated['title'], slug, section, generated.get('category') if section == 'blog' else None, generated['excerpt'], generated['meta_title'], generated['meta_description'], tags or None, generated['body'], cover, generated['image_alt'], source_name, source_reference_url, json.dumps(generated['faq'], ensure_ascii=False), AUTO_PUBLISH, publish_at),
             )
             cursor.execute('UPDATE "ContentAutomationItem" SET "postId" = %s, "status" = %s, "updatedAt" = NOW() WHERE "sourceHash" = %s', (post_id, 'published' if AUTO_PUBLISH else 'draft', item_hash))
         self.db.commit()
-        return True
 
     def _fetch_html(self, source, url):
         """صفحهٔ مطلب را می‌گیرد و بخش‌های تکراری/پیمایشی آن را حذف می‌کند."""

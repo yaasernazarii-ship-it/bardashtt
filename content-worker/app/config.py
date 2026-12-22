@@ -13,6 +13,12 @@ class Source:
     name: str
     url: str
     allowed_hosts: tuple[str, ...]
+    # دستهٔ پیشنهادی مجله وقتی هیچ کلیدواژه‌ای در متن دسته را تشخیص ندهد
+    # (یکی از کلیدهای prompts.CATEGORIES).
+    category: str | None = None
+    # پیشوند مسیر مقاله‌ها برای سایت‌هایی که نشانی مقاله‌شان چندبخشی است
+    # (مثلاً teater.ir/cinema/slug/ یا teater.ir/theater/.../slug).
+    path_prefixes: tuple[str, ...] = ()
 
     def permits(self, url: str) -> bool:
         host = (urlparse(url).hostname or '').lower()
@@ -27,7 +33,18 @@ def sources(name: str) -> tuple[Source, ...]:
         raise RuntimeError(f'{name} باید JSON معتبر باشد.') from error
     result = []
     for item in entries:
-        source = Source(item['name'], item['url'], tuple(host.lower() for host in item['allowed_hosts']))
+        prefixes = tuple(
+            prefix if prefix.startswith('/') else f'/{prefix}'
+            for prefix in (item.get('path_prefixes') or ())
+            if isinstance(prefix, str) and prefix.strip('/')
+        )
+        source = Source(
+            item['name'],
+            item['url'],
+            tuple(host.lower() for host in item['allowed_hosts']),
+            (item.get('category') or '').strip() or None,
+            prefixes,
+        )
         if not source.url.startswith(('https://', 'http://')) or not source.allowed_hosts:
             raise RuntimeError(f'تنظیم منبع {source.name} معتبر نیست.')
         result.append(source)
@@ -71,6 +88,9 @@ BLOG_QUEUE_RESERVE_SLOTS = int(os.getenv('BLOG_QUEUE_RESERVE_SLOTS', '2'))
 # سقف مقالهٔ مجله در هر اجرا؛ مقاله‌های مجله بلند و زمان‌برند و فاصلهٔ اجرای
 # خط مجله (BLOG_INTERVAL_HOURS) بیشتر است، پس هر بار فقط چند مقاله اضافه می‌شود.
 BLOG_MAX_ITEMS_PER_RUN = max(1, int(os.getenv('BLOG_MAX_ITEMS_PER_RUN', '1')))
+# مقاله‌های آمادهٔ موضوعی مجله (بستهٔ blog_seed) برای موضوع‌هایی که فید منبع
+# مناسب ندارند؛ با false خاموش می‌شوند و فقط فیدهای مجله خوانده می‌شوند.
+BLOG_EVERGREEN_ENABLED = os.getenv('BLOG_EVERGREEN_ENABLED', 'true').strip().lower() not in {'false', '0', 'off', 'no'}
 NEWS_SOURCES = sources('NEWS_FEEDS_JSON')
 BLOG_SOURCES = sources('BLOG_FEEDS_JSON')
 UPLOADS_DIR = os.getenv('UPLOADS_DIR', '/app/site-uploads')
