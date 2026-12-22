@@ -65,6 +65,12 @@ BLOG_INTERVAL_HOURS = int(os.getenv('BLOG_INTERVAL_HOURS', '12'))
 PUBLISH_SPACING_MINUTES = int(os.getenv('PUBLISH_SPACING_MINUTES', '60'))
 # سقف مدت صف انتشار زمان‌بندی‌شده (ساعت). صفر یعنی بدون سقف.
 PUBLISH_BACKLOG_HOURS = float(os.getenv('PUBLISH_BACKLOG_HOURS', '24'))
+# چند جای خالی صف انتشار برای خط مجله کنار گذاشته شود تا خبر همیشه کل صف را پر
+# نکند و مقالهٔ مجله هم (که فاصلهٔ اجرایش بیشتر است) شانس انتشار داشته باشد.
+BLOG_QUEUE_RESERVE_SLOTS = int(os.getenv('BLOG_QUEUE_RESERVE_SLOTS', '2'))
+# سقف مقالهٔ مجله در هر اجرا؛ مقاله‌های مجله بلند و زمان‌برند و فاصلهٔ اجرای
+# خط مجله (BLOG_INTERVAL_HOURS) بیشتر است، پس هر بار فقط چند مقاله اضافه می‌شود.
+BLOG_MAX_ITEMS_PER_RUN = max(1, int(os.getenv('BLOG_MAX_ITEMS_PER_RUN', '1')))
 NEWS_SOURCES = sources('NEWS_FEEDS_JSON')
 BLOG_SOURCES = sources('BLOG_FEEDS_JSON')
 UPLOADS_DIR = os.getenv('UPLOADS_DIR', '/app/site-uploads')

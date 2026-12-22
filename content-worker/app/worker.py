@@ -20,6 +20,9 @@ from .prompts import CATEGORIES, blog_prompt, news_prompt
 
 MAX_ARTICLE_CHARS = 18000
 LOCAL_BODY_MAX_CHARS = 12000
+# مقاله‌های مجله ساختار سرتیتر و پانویس دارند و کامل‌تر از خبرند؛ سقف بدنه
+# بزرگ‌تر است ولی هنوز زیر سقف validate_generated (۲۰۰۰۰) می‌ماند.
+BLOG_BODY_MAX_CHARS = 15000
 DEFAULT_IMAGE_ALT = 'تصویر مرتبط با خدمات آموزشی و هنری خانه برداشت'
 
 # کادرهای حاشیه‌ای داخل صفحهٔ خبر (اخبار مرتبط، برچسب، اشتراک‌گذاری، نظر)
@@ -29,6 +32,15 @@ NOISE_SELECTORS = (
     '.item-boxes', '.tags', '.tag-list', '.item-tags', '.breadcrumb',
     '.comment-form', '.comments', '.item-sharing', '.item-footer',
     '.item-code', '.item-nav', '.item-path',
+    '.related-posts', '.related-articles', '.yarpp-related', '.jp-relatedposts',
+    '.post-navigation', '.sharedaddy',
+)
+
+# پیشوندهای نشانی سایت‌های مجله که صفحهٔ مقاله نیستند (دسته، برچسب، صفحه‌بندی…)
+BLOG_NON_ARTICLE_PREFIXES = (
+    '/category/', '/tag/', '/author/', '/page/', '/feed/', '/wp-', '/shop/',
+    '/cart/', '/my-account/', '/contact/', '/about/', '/privacy/', '/terms/',
+    '/search/', '/newsletter', '/sitemap',
 )
 
 # پسوندهای نام سایت/خبرگزاری که در عنوان صفحهٔ منبع می‌آید و در عنوان مطلب لازم نیست.
@@ -103,6 +115,23 @@ def build_local_article(source, title, text, url):
     )
 
 
+def build_local_blog_article(source, title, blocks, url, source_categories=()):
+    """مقالهٔ مجله را بدون سرویس هوش مصنوعی از ساختار صفحهٔ منبع فارسی می‌سازد.
+
+    سرتیترها، فهرست‌ها و پرسش‌های رایج منبع حفظ می‌شوند و دسته و برچسب‌ها از
+    کلیدواژه‌های تیتر و سرتیترها تعیین می‌شوند؛ ارجاع و پیوند منبع در پایان
+    بدنه می‌آید.
+    """
+    return rewrite.build_local_blog_article(
+        source.name,
+        clean_source_title(title),
+        blocks,
+        url,
+        BLOG_BODY_MAX_CHARS,
+        source_categories=source_categories,
+    )
+
+
 class AiQuotaError(RuntimeError):
     """اعتبار یا دسترسی سرویس هوش مصنوعی تمام شده است.
 
@@ -136,7 +165,14 @@ def is_article_url(source, section, url):
         return path.startswith('/magazine/article/')
     if host.endswith('studiobinder.com'):
         return path.startswith('/blog/')
-    return False
+    # سایت‌های مجلهٔ فارسی (وردپرس با پیوند یک‌بخشی مثل /emotional-dependency/)
+    segments = [part for part in path.split('/') if part]
+    return (
+        section == 'blog'
+        and len(segments) == 1
+        and not parsed.query
+        and not (path + '/').startswith(BLOG_NON_ARTICLE_PREFIXES)
+    )
 
 
 class ContentWorker:
@@ -226,13 +262,15 @@ class ContentWorker:
                 cursor.execute('INSERT INTO "ContentAutomationItem" ("id", "sourceHash", "sourceName", "sourceUrl", "section", "status", "createdAt", "updatedAt") VALUES (%s, %s, %s, %s, %s, %s, NOW(), NOW())', (self.cuid(), digest, source.name, url, section, 'processing'))
             self.db.commit()
 
-        title, article, image_url = self.fetch_article(source, url, fallback_title)
         if USE_AI:
+            title, article, image_url = self.fetch_article(source, url, fallback_title)
             messages = news_prompt(source.name, article) if section == 'news' else blog_prompt(source.name, article)
             generated = self.generate_with_article_api(section, source.name, url, title, article, messages)
+        elif section == 'blog':
+            title, blocks, image_url, source_categories = self.fetch_article_blocks(source, url, fallback_title)
+            generated = build_local_blog_article(source, title, blocks, url, source_categories)
         else:
-            if section != 'news':
-                raise ValueError('حالت بدون هوش مصنوعی فقط برای اخبار فارسی فعال است.')
+            title, article, image_url = self.fetch_article(source, url, fallback_title)
             generated = build_local_article(source, title, article, url)
         if not isinstance(generated.get('image_alt'), str) or not generated['image_alt'].strip():
             generated['image_alt'] = DEFAULT_IMAGE_ALT
@@ -258,7 +296,8 @@ class ContentWorker:
         self.db.commit()
         return True
 
-    def fetch_article(self, source, url, fallback_title):
+    def _fetch_html(self, source, url):
+        """صفحهٔ مطلب را می‌گیرد و بخش‌های تکراری/پیمایشی آن را حذف می‌کند."""
         response = self.client.get(url)
         response.raise_for_status()
         if not source.permits(str(response.url)):
@@ -266,17 +305,46 @@ class ContentWorker:
         soup = BeautifulSoup(response.text, 'html.parser')
         for element in soup(['script', 'style', 'nav', 'footer', 'aside', 'form']):
             element.decompose()
-        title = (soup.find('meta', property='og:title') or {}).get('content') or soup.title.string if soup.title else fallback_title
+        og_title = soup.find('meta', property='og:title')
+        title = (
+            (og_title.get('content') if og_title else None)
+            or (soup.title.string if soup.title else None)
+            or ''
+        ).strip()
         image = (soup.find('meta', property='og:image') or {}).get('content')
-        body = soup.find('article') or soup.find('main') or soup.body
+        main = soup.find('main')
+        categories = []
+        if main is not None:
+            categories = [name[len('category-'):] for name in (main.get('class') or []) if name.startswith('category-')]
+        body = soup.find('article') or main or soup.body
         for selector in NOISE_SELECTORS:
             for element in body.select(selector):
                 element.decompose()
+        return title, image, body, categories
+
+    def fetch_article(self, source, url, fallback_title):
+        title, image, body, _ = self._fetch_html(source, url)
+        title = title or fallback_title
         paragraphs = [node.get_text(' ', strip=True) for node in body.find_all(['p', 'h2', 'h3', 'li'])]
         text = '\n'.join(part for part in paragraphs if len(part) > 30)[:MAX_ARTICLE_CHARS]
         if len(text) < 300:
             raise ValueError('متن کافی از منبع استخراج نشد.')
-        return title.strip(), text, urljoin(url, image) if image else None
+        return title, text, urljoin(url, image) if image else None
+
+    def fetch_article_blocks(self, source, url, fallback_title):
+        """متن مطلب را با حفظ نوع بلوک‌ها (سرتیتر، پاراگراف، مورد فهرست) برمی‌گرداند."""
+        title, image, body, categories = self._fetch_html(source, url)
+        title = title or fallback_title
+        for element in body.select('details'):
+            element.decompose()
+        blocks = []
+        for node in body.find_all(['h2', 'h3', 'p', 'li']):
+            if node.find_parent(['li', 'p', 'h2', 'h3']):
+                continue
+            blocks.append((node.name, node.get_text(' ', strip=True)))
+        if len(' '.join(text for _, text in blocks)) < 300:
+            raise ValueError('متن کافی از منبع استخراج نشد.')
+        return title, blocks, urljoin(url, image) if image else None, categories
 
     def generate_with_article_api(self, section, source_name, source_url, title, article, fallback_messages):
         payload = {
@@ -358,8 +426,9 @@ class ContentWorker:
             raise ValueError('خروجی meta_description معتبر نیست.')
         item['meta_description'] = meta_description.strip()
         faq = item.get('faq')
-        # در حالت بدون هوش مصنوعی پرسش‌وپاسخ ساختگی ساخته نمی‌شود و فهرست خالی مجاز است.
-        allowed_faq_lengths = (3,) if USE_AI else (0, 3)
+        # در حالت بدون هوش مصنوعی پرسش‌وپاسخ فقط از خود منبع برداشته می‌شود؛
+        # ممکن است صفر تا چند پرسش باشد (سقف در rewrite.BLOG_FAQ_MAX_ITEMS).
+        allowed_faq_lengths = (3,) if USE_AI else tuple(range(0, rewrite.BLOG_FAQ_MAX_ITEMS + 1))
         if not isinstance(faq, list) or len(faq) not in allowed_faq_lengths or any(not isinstance(entry, dict) or not isinstance(entry.get('q'), str) or not isinstance(entry.get('a'), str) or not entry['q'].strip() or not entry['a'].strip() for entry in faq):
             raise ValueError('خروجی faq معتبر نیست.')
         item['faq'] = [{'q': entry['q'].strip()[:240], 'a': entry['a'].strip()[:500]} for entry in faq]

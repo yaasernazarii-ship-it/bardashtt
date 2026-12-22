@@ -1,15 +1,18 @@
-"""بازنویسی قاعده‌محور خبر فارسی، بدون هیچ سرویس هوش مصنوعی.
+"""بازنویسی قاعده‌محور خبر و مقالهٔ مجله، بدون هیچ سرویس هوش مصنوعی.
 
-متن خبر از خودِ منبع گرفته می‌شود و بدون ساختن اطلاعات تازه یا تغییر مفاهیم،
+متن منبع از خودِ سایت گرفته می‌شود و بدون ساختن اطلاعات تازه یا تغییر مفاهیم،
 برای انتشار در سایت آماده می‌شود:
 
 - نرمال‌سازی نویسه‌ها، نیم‌فاصله و فاصله‌گذاری فارسی؛
 - حذف عبارت‌های خبرگزاری («سینماپرس:»، «به گزارش خبرگزاری مهر،» و…)؛
 - حذف پاراگراف‌ها و جمله‌های تقریباً تکراری؛
 - تنوع‌بخشی به فعل‌های نقل‌قول، ضمیر «وی» و پیوندواژه‌ها فقط در بخش
-  روایت (بیرون از «…» و بیرون از گفتارِ بعد از دو‌نقطهٔ نقل‌قول)؛
+  روایت خبر (بیرون از «…» و بیرون از گفتارِ بعد از دو‌نقطهٔ نقل‌قول)؛
 - ساخت عنوان تمیز (شکستن تیترهای چندبخشیِ «…/…»)، لید، خلاصه،
-  متا‌دیتا و Alt تصویر.
+  متا‌دیتا و Alt تصویر؛
+- برای مجله (`build_local_blog_article`) ساختار مقاله (سرتیترهای H2/H3،
+  فهرست‌ها و پرسش‌های رایج) از صفحهٔ منبع حفظ می‌شود و دسته و برچسب‌ها
+  از کلیدواژه‌ها تعیین می‌شوند.
 
 خروجی این ماژول همان قرارداد `build_local_article` در worker.py است؛
 متن منبع هرگز «ساخته» نمی‌شود و ارجاع و پیوند منبع در پایان بدنه می‌ماند.
@@ -17,6 +20,8 @@
 
 import re
 from urllib.parse import unquote
+
+from .prompts import CATEGORIES, CATEGORY_FALLBACK, CATEGORY_FROM_SOURCE, CATEGORY_KEYWORDS
 
 ZWNJ = '\u200c'
 SPACE_RE = re.compile(r'\s+')
@@ -243,12 +248,14 @@ _SENTENCE_SPLIT = re.compile(r'(?<=[.!؟…])\s+')
 _PROTECTED_SENTENCE = re.compile(r'[«»":؛]')
 
 
-def _dedupe_sentences(paragraphs, threshold=0.9):
+def _dedupe_sentences(paragraphs, threshold=0.9, keep_empty=False):
     """جمله‌های تقریباً یکسانِ متن روایی (بدون نقل‌قول) را حذف می‌کند.
 
     فقط جمله‌های سادهٔ روایی مقایسه می‌شوند؛ جمله‌ای که گیومه یا دو‌نقطه دارد
     (یعنی نقل‌قول یا گفتار است) هرگز دست نمی‌خورد. جملهٔ کوتاه‌تر که محتوایش
-    در جملهٔ بلندتر آمده حذف می‌شود تا اطلاعاتی از بین نرود.
+    در جملهٔ بلندتر آمده حذف می‌شود تا اطلاعاتی از بین نرود. با keep_empty
+    برای هر پاراگراف (حتی اگر خالی شود) یک جایگاه در خروجی می‌ماند تا
+    فراخوان‌کننده بتواند خروجی را با بلوک‌های اصلی هم‌تراز کند.
     """
     kept_sources = []  # (tokens set, sentence id)
     drops = set()
@@ -305,6 +312,8 @@ def _dedupe_sentences(paragraphs, threshold=0.9):
         rebuilt = ' '.join(kept_parts).strip()
         if rebuilt:
             result.append(rebuilt)
+        elif keep_empty:
+            result.append('')
     return result
 
 
@@ -768,4 +777,286 @@ def build_local_article(source_name, attribution, title, text, url,
         'faq': [],
         'tags': [],
         'category': None,
+    }
+
+
+# ---------------------------------------------------------------------------
+# مقالهٔ مجله (حالت بدون هوش مصنوعی)
+# ---------------------------------------------------------------------------
+
+BLOG_FAQ_MAX_ITEMS = 8
+BLOG_FAQ_ANSWER_MAX_CHARS = 480
+BLOG_RELATED_HEADINGS = ('مقالات مرتبط', 'مطالب مرتبط', 'بیشتر بخوانید', 'خواندنی‌های مرتبط')
+BLOG_FAQ_HEADINGS = ('پرسش‌های رایج', 'پرسش‌های متداول', 'سوالات متداول', 'سؤالات متداول', 'پرسش و پاسخ')
+_PERSIAN_LETTER_RE = re.compile(r'[A-Za-z\u0600-\u06FF]')
+_LOCAL_PERSIAN_RATIO_MIN = 0.35
+
+
+def _flat_text(value):
+    """متن بدون فاصله و نیم‌فاصله برای تطبیق کلیدواژه‌ها."""
+    return re.sub(r'[\s' + ZWNJ + r']+', '', value or '')
+
+
+def looks_persian(text):
+    """آیا بخش عمدهٔ حروف متن فارسی است؟ (منبع انگلیسی نباید مقالهٔ فارسی بسازد)"""
+    letters = _PERSIAN_LETTER_RE.findall(text or '')
+    if not letters:
+        return False
+    persian = sum(1 for ch in letters if '\u0600' <= ch <= '\u06FF')
+    return persian / len(letters) >= _LOCAL_PERSIAN_RATIO_MIN
+
+
+def detect_category(title, headings, body_text, source_categories=()):
+    """دستهٔ مقاله را از کلیدواژه‌های تیتر و سرتیترها تشخیص می‌دهد."""
+    title_flat = _flat_text(title)
+    heading_flat = _flat_text(' '.join(headings))
+    body_flat = _flat_text(body_text)
+    best_key, best_score = None, 0
+    for key, keywords in CATEGORY_KEYWORDS.items():
+        score = 0
+        for keyword in keywords:
+            word = _flat_text(keyword)
+            if not word:
+                continue
+            score += 5 * title_flat.count(word) + 2 * heading_flat.count(word) + min(body_flat.count(word), 3)
+        if score > best_score:
+            best_key, best_score = key, score
+    if best_key is not None:
+        return best_key
+    for slug in source_categories or ():
+        mapped = CATEGORY_FROM_SOURCE.get(slug)
+        if mapped in CATEGORIES:
+            return mapped
+    return CATEGORY_FALLBACK
+
+
+def detect_tags(title, category):
+    """برچسب‌های کوتاه از دسته و کلیدواژه‌های آمده در تیتر."""
+    title_flat = _flat_text(title)
+    tags = []
+    seen = set()
+    if category in CATEGORIES:
+        tags.append(CATEGORIES[category])
+        seen.add(_flat_text(CATEGORIES[category]))
+    candidates = []
+    for keywords in CATEGORY_KEYWORDS.values():
+        for keyword in keywords:
+            word = _flat_text(keyword)
+            if word and word in title_flat:
+                candidates.append((len(keyword), keyword))
+    candidates.sort(reverse=True)
+    for _, keyword in candidates:
+        word = _flat_text(keyword)
+        if not word or any(word in existing or existing in word for existing in seen):
+            continue
+        seen.add(word)
+        tags.append(keyword)
+        if len(tags) >= 5:
+            break
+    return tags
+
+
+def strip_site_suffix(title, source_name):
+    """پسوند نام سایت منبع را از تیتر برمی‌دارد («… – هنر زندگی»)."""
+    value = (title or '').strip()
+    names = [source_name, (source_name or '').split(' - ')[0]]
+    for name in names:
+        name = (name or '').strip()
+        if not name:
+            continue
+        value = re.sub(rf'\s*[–—\-|:]\s*{re.escape(name)}\s*$', '', value).strip()
+    return value
+
+
+def _is_related_heading(text):
+    return any(hint in text for hint in BLOG_RELATED_HEADINGS)
+
+
+def _is_faq_heading(text):
+    return any(hint in text for hint in BLOG_FAQ_HEADINGS)
+
+
+def _is_blog_boilerplate(kind, text, source_name):
+    """خط‌های توضیح تصویر یا دعوت به تماس سایت منبع که در مقالهٔ ما جایی ندارند."""
+    if kind in ('h2', 'h3'):
+        return False
+    if text.startswith(('تصاویر این مقاله', 'تصویر این مقاله')):
+        return True
+    if len(text) <= 220 and 'تماس بگیرید' in text:
+        base = (source_name or '').split(' - ')[0].strip()
+        if base and base in text:
+            return True
+    if re.search(r'^(?:کپی‌رایت|تمامی حقوق|©)', text):
+        return True
+    return False
+
+
+def _extract_blog_faq(items):
+    """بخش «پرسش‌های رایج» را به آرایهٔ faq تبدیل و از بدنه جدا می‌کند."""
+    faq = []
+    body = []
+    index = 0
+    while index < len(items):
+        kind, text = items[index]
+        if not (kind == 'h2' and _is_faq_heading(text)):
+            body.append((kind, text))
+            index += 1
+            continue
+        index += 1
+        question = None
+        answers = []
+
+        def flush():
+            nonlocal question, answers
+            if question and answers:
+                answer = clip_sentences(' '.join(answers), BLOG_FAQ_ANSWER_MAX_CHARS)
+                if len(answer) >= 20:
+                    faq.append({'q': clip_text(question, 200), 'a': answer})
+            question, answers = None, []
+
+        while index < len(items) and items[index][0] != 'h2':
+            block_kind, block_text = items[index]
+            index += 1
+            if block_kind == 'h3':
+                flush()
+                question = block_text
+            elif block_kind in ('p', 'li'):
+                if question is None and block_text.endswith(('؟', '?')):
+                    question = block_text
+                elif question is None:
+                    body.append((block_kind, block_text))
+                else:
+                    answers.append(block_text)
+        flush()
+    if len(faq) > BLOG_FAQ_MAX_ITEMS:
+        for entry in faq[BLOG_FAQ_MAX_ITEMS:]:
+            body.append(('h3', entry['q']))
+            body.append(('p', entry['a']))
+        faq = faq[:BLOG_FAQ_MAX_ITEMS]
+    return faq, body
+
+
+def _dedupe_blog_items(items):
+    """حذف پاراگراف‌ها و جمله‌های تقریباً تکراری با حفظ ترتیب و نوع بلوک‌ها."""
+    kept = []
+    kept_shingles = []
+    for kind, text in items:
+        if kind in ('p', 'li'):
+            grams = _shingles(_tokens(text))
+            if any(_containment(grams, other) >= 0.78 for other in kept_shingles):
+                continue
+            kept_shingles.append(grams)
+        kept.append((kind, text))
+    content = [text for kind, text in kept if kind in ('p', 'li')]
+    rebuilt = iter(_dedupe_sentences(content, keep_empty=True))
+    result = []
+    for kind, text in kept:
+        if kind in ('p', 'li'):
+            updated = next(rebuilt, '')
+            if updated:
+                result.append((kind, updated))
+        else:
+            result.append((kind, text))
+    return result
+
+
+def _blog_slug(title):
+    """اسلاگ تمیز فارسی: برخلاف خبر، نیم‌فاصله به خط تیره تبدیل نمی‌شود."""
+    plain = _plain_head((title or '').replace(ZWNJ, '').replace('\u0654', ''), SLUG_MAX_CHARS)
+    words = plain.split()
+    while words and words[-1] in DANGLING_WORDS:
+        words.pop()
+    return ' '.join(words)
+
+
+def build_local_blog_article(source_name, title, blocks, url,
+                             max_body_chars=12000, source_categories=()):
+    """مقالهٔ مجله را بدون هوش مصنوعی از بلوک‌های ساخت‌یافتهٔ صفحهٔ منبع می‌سازد.
+
+    `blocks` فهرستی از (نوع، متن) است: h2، h3، p یا li. ساختار مقاله
+    (سرتیترها، فهرست‌ها و پرسش‌های رایج) حفظ می‌شود؛ بخش «مقالات مرتبط»،
+    توضیح تصویر و دعوت به تماس سایت منبع کنار می‌رود. برخلاف خبر، متن
+    آموزشی بازنویسی سبکی نمی‌شود چون خودِ منبع روان است؛ فقط نویسه‌ها
+    یکسان‌سازی و تکرارها حذف می‌شوند.
+    """
+    title = strip_site_suffix(clean_title(title), source_name)
+    if not title:
+        raise ValueError('عنوان منبع خالی است.')
+
+    items = []
+    for kind, raw in blocks or ():
+        value = normalize_persian(raw)
+        value = strip_agency_prefix(value)
+        value = SPACE_RE.sub(' ', value).strip()
+        if kind == 'h1' or not value:
+            continue
+        if kind in ('h2', 'h3'):
+            if _is_related_heading(value):
+                break
+            if len(value) < 3:
+                continue
+        elif len(value) < MIN_PARAGRAPH_CHARS:
+            continue
+        if _is_blog_boilerplate(kind, value, source_name):
+            continue
+        items.append((kind, value))
+    if not items:
+        raise ValueError('متن کافی از منبع استخراج نشد.')
+
+    full_text = ' '.join(text for _, text in items)
+    if not looks_persian(f'{title} {full_text}'):
+        raise ValueError('متن منبع فارسی نیست؛ در حالت بدون هوش مصنوعی مقاله ساخته نمی‌شود.')
+
+    faq, body_items = _extract_blog_faq(items)
+    body_items = _dedupe_blog_items(body_items)
+    if not body_items:
+        raise ValueError('متن کافی از منبع استخراج نشد.')
+
+    lead = ''
+    if body_items[0][0] == 'p':
+        lead = body_items[0][1]
+        body_items = body_items[1:]
+    if not lead:
+        first_paragraph = next((text for kind, text in body_items if kind == 'p'), '')
+        lead = clip_sentences(first_paragraph, EXCERPT_MAX_CHARS)
+
+    headings = [text for kind, text in items if kind in ('h2', 'h3')]
+    category = detect_category(title, headings, full_text, source_categories)
+    tags = detect_tags(title, category)
+
+    footer = [f'منبع: {source_name}', f'پیوند منبع: {unquote(url)}']
+    lead_lines = [lead] if lead else []
+    budget = max_body_chars - sum(len(line) + 1 for line in lead_lines) - sum(len(line) + 1 for line in footer) - 32
+    kept = []
+    for kind, text in body_items:
+        if kind == 'h2':
+            line = f'## {text}'
+        elif kind == 'h3':
+            line = f'### {text}'
+        elif kind == 'li':
+            line = f'• {text}'
+        else:
+            line = text
+        if len(line) + 1 > budget:
+            break
+        kept.append(line)
+        budget -= len(line) + 1
+    while kept and kept[-1].startswith('#'):
+        kept.pop()
+    body = '\n'.join(lead_lines + kept + footer)
+
+    extra = next((text for kind, text in body_items if kind == 'p'), '')
+    excerpt = clip_sentences(lead, EXCERPT_MAX_CHARS)
+    meta_description = _make_meta_description(lead, extra, title, source_name)
+    return {
+        'title': title,
+        'slug': _blog_slug(title),
+        'meta_title': _make_meta_title(title),
+        'meta_description': meta_description,
+        'excerpt': excerpt,
+        'image_alt': clip_text(title, IMAGE_ALT_MAX_CHARS),
+        'body': body,
+        'faq': faq,
+        'tags': tags,
+        'category': category,
     }

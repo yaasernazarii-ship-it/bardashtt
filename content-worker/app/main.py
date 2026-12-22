@@ -5,7 +5,7 @@ import time
 import httpx
 from apscheduler.schedulers.blocking import BlockingScheduler
 
-from .config import BLOG_INTERVAL_HOURS, BLOG_SOURCES, NEWS_INTERVAL_HOURS, NEWS_SOURCES, USE_AI
+from .config import BLOG_INTERVAL_HOURS, BLOG_MAX_ITEMS_PER_RUN, BLOG_QUEUE_RESERVE_SLOTS, BLOG_SOURCES, NEWS_INTERVAL_HOURS, NEWS_SOURCES, USE_AI
 from .worker import AiQuotaError, ContentWorker, PublishBacklogFull
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
@@ -64,15 +64,28 @@ def run_pipeline(section, sources):
     if not sources:
         logging.info('%s source is not configured; skipped.', section)
         return
+    # چند جای خالی صف برای مجله کنار گذاشته می‌شود تا خط خبر (که هر دو ساعت
+    # اجرا می‌شود) همهٔ ظرفیت ۲۴ساعتهٔ صف را پر نکند و مقالهٔ مجله بی‌سهم نماند.
+    reserve = BLOG_QUEUE_RESERVE_SLOTS if (section == 'news' and BLOG_SOURCES) else 0
+
+    def section_slots(worker):
+        slots = worker.free_publish_slots()
+        if slots is None:
+            return None
+        slots = max(0, slots - reserve)
+        if section == 'blog':
+            slots = min(slots, BLOG_MAX_ITEMS_PER_RUN)
+        return slots
+
     worker = ContentWorker()
     try:
-        slots = worker.free_publish_slots()
+        slots = section_slots(worker)
         if slots is not None and slots <= 0:
             logging.info('صف انتشار (%s) تا سقف مجاز پر است؛ اجرای بعدی ادامه می‌دهد.', section)
             return
         for index, source in enumerate(sources):
             # ظرفیت خالی صف بین منابع باقی‌مانده تقسیم می‌شود تا همهٔ خبرگزاری‌ها سهم داشته باشند.
-            slots = worker.free_publish_slots()
+            slots = section_slots(worker)
             if slots is not None and slots <= 0:
                 logging.info('صف انتشار (%s) تا سقف مجاز پر است؛ اجرای بعدی ادامه می‌دهد.', section)
                 return
@@ -95,16 +108,19 @@ def run_pipeline(section, sources):
 
 
 def main():
-    scheduler = BlockingScheduler(timezone='Asia/Tehran')
+    # یک کارگر برای اجرای زمان‌بند کافی است تا خط خبر و مجله هم‌زمان روی یک
+    # ظرفیت خالی صف حساب نکنند و مجموع مطلب‌ها از سقف صف بیشتر نشود.
+    scheduler = BlockingScheduler(timezone='Asia/Tehran', executors={'default': {'type': 'threadpool', 'max_workers': 1}})
     scheduler.add_job(run_pipeline, 'interval', args=('news', NEWS_SOURCES), hours=NEWS_INTERVAL_HOURS, id='news', max_instances=1, coalesce=True)
-    if USE_AI:
+    if BLOG_SOURCES:
         scheduler.add_job(run_pipeline, 'interval', args=('blog', BLOG_SOURCES), hours=BLOG_INTERVAL_HOURS, id='blog', max_instances=1, coalesce=True)
     else:
-        # منابع مجله انگلیسی‌اند و بدون بازنویسی/ترجمهٔ هوش مصنوعی برای سایت فارسی مناسب نیستند.
-        logging.info('حالت بدون هوش مصنوعی فعال است؛ خط مجله (منابع انگلیسی) اجرا نمی‌شود.')
+        logging.info('منبعی برای مجله تنظیم نشده است؛ خط مجله اجرا نمی‌شود.')
+    if not USE_AI:
+        # در حالت محلی، خبر و مقالهٔ مجله هر دو از متن منبع فارسی بازنویسی می‌شوند.
+        logging.info('حالت بدون هوش مصنوعی فعال است؛ اخبار و مقاله‌های مجله از متن منبع فارسی بازنویسی می‌شوند.')
     run_pipeline('news', NEWS_SOURCES)
-    if USE_AI:
-        run_pipeline('blog', BLOG_SOURCES)
+    run_pipeline('blog', BLOG_SOURCES)
     scheduler.start()
 
 
