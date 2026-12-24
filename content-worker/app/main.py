@@ -1,7 +1,8 @@
 import logging
 import os
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import httpx
 from apscheduler.schedulers.blocking import BlockingScheduler
@@ -212,9 +213,19 @@ def main():
     # یک کارگر برای اجرای زمان‌بند کافی است تا خط خبر و مجله هم‌زمان روی یک
     # ظرفیت خالی صف حساب نکنند و مجموع مطلب‌ها از سقف صف بیشتر نشود.
     scheduler = BlockingScheduler(timezone='Asia/Tehran', executors={'default': {'type': 'threadpool', 'max_workers': 1}})
-    scheduler.add_job(run_pipeline, 'interval', args=('news', NEWS_SOURCES), hours=NEWS_INTERVAL_HOURS, id='news', max_instances=1, coalesce=True)
+    # خط خبر چند ثانیه طول می‌کشد و اگر خط مجله هم‌لحظه با آن بیاید، مهلت
+    # پیش‌فرض APScheduler (یک ثانیه) رد می‌شود و اجرای مجله بی‌صدا می‌افتد.
+    # مهلت سخاوتمندانه + شروع با فاصلهٔ چند دقیقه‌ای تضمین می‌کند هر دو خط اجرا شوند.
+    scheduler.add_job(
+        run_pipeline, 'interval', args=('news', NEWS_SOURCES), hours=NEWS_INTERVAL_HOURS,
+        id='news', max_instances=1, coalesce=True, misfire_grace_time=15 * 60,
+    )
     if BLOG_SOURCES or BLOG_EVERGREEN_ENABLED:
-        scheduler.add_job(run_blog_pipeline, 'interval', hours=BLOG_INTERVAL_HOURS, id='blog', max_instances=1, coalesce=True)
+        scheduler.add_job(
+            run_blog_pipeline, 'interval', hours=BLOG_INTERVAL_HOURS,
+            id='blog', max_instances=1, coalesce=True, misfire_grace_time=6 * 60 * 60,
+            next_run_time=datetime.now(ZoneInfo('Asia/Tehran')) + timedelta(minutes=5),
+        )
     else:
         logging.info('منبعی برای مجله تنظیم نشده و مقالهٔ آماده‌ای فعال نیست؛ خط مجله اجرا نمی‌شود.')
     if not USE_AI:

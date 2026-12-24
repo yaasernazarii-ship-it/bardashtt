@@ -30,7 +30,7 @@
 - `content-worker/app/config.py:53` — `CONTENT_AI_MODE`/`USE_AI` و `PUBLISH_BACKLOG_HOURS`
 - `content-worker/app/main.py:63` — `run_pipeline`، تقسیم پویای ظرفیت صف بین منابع و توقف روی اتمام اعتبار/پر بودن صف
 - `content-worker/app/main.py:115` — `run_blog_pipeline` (نوبت‌دهی مقاله‌های آماده و منابع بر اساس کهنگی دسته/منبع)
-- `content-worker/app/main.py:215` — زمان‌بندی Pipelineها؛ خط مجله در هر دو حالت `local`/`ai`، با یک کارگر ترتیبی و سهم صف رزروشده
+- `content-worker/app/main.py:219` — زمان‌بندی Pipelineها؛ خط مجله در هر دو حالت `local`/`ai`، با یک کارگر ترتیبی و سهم صف رزروشده. هر دو کار `misfire_grace_time` دارند (خبر ۱۵ دقیقه، مجله ۶ ساعت) و اجرای مجله ۵ دقیقه بعد از استارت شروع می‌شود تا با اجرای هم‌زمان خط خبر برخورد نکند؛ بدون این، APScheduler با مهلت پیش‌فرض یک‌ثانیه‌ای اجرای مجله را «missed» و بی‌صدا حذف می‌کرد
 - `content-worker/app/worker.py:138` — `EVERGREEN_SOURCE_NAME`/`evergreen_digest`/`build_evergreen_blog_article` (مقاله‌های آمادهٔ مجله)
 - `content-worker/app/worker.py:321` — `blog_coverage`/`blog_evergreen_candidates`/`import_evergreen`/`store_post`
 - `content-worker/app/blog_seed/` — ۲۰ مقالهٔ آماده، یکی برای هر دستهٔ مجله
