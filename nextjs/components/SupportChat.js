@@ -70,12 +70,17 @@ export default function SupportChat({ isOpen, onClose }) {
   // بازیابی گفتگوی قبلی از localStorage
   useEffect(() => {
     const stored = loadStored();
-    if (stored?.conversationId) {
+    // گفت‌وگوهای ذخیره‌شده از نسخهٔ قدیمی (قبل از افزودن visitorToken) دیگر
+    // قابل خواندن نیستند و هر بار ۴۰۴ می‌گیرند؛ پاک‌شان می‌کنیم تا کاربر از
+    // فرم نام شروع کند.
+    if (stored?.conversationId && stored.visitorToken) {
       setUserName(stored.name || '');
       setUserPhone(stored.phone || '');
       setConversationId(stored.conversationId);
-      setVisitorToken(stored.visitorToken || '');
+      setVisitorToken(stored.visitorToken);
       setStep('chat');
+    } else if (stored) {
+      try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
     }
   }, []);
 
@@ -94,6 +99,17 @@ export default function SupportChat({ isOpen, onClose }) {
     try {
       const url = `/api/support-chat?conversationId=${encodeURIComponent(id)}&visitorToken=${encodeURIComponent(tokenRef.current || '')}${lastAtRef.current ? `&after=${encodeURIComponent(lastAtRef.current)}` : ''}`;
       const res = await fetch(url);
+      if (res.status === 404) {
+        // گفت‌وگوی ذخیره‌شده دیگر معتبر نیست (حذف شده یا توکنش نمی‌خواند)؛
+        // به‌جای درخواست‌های بی‌پایان ۴۰۴، چت را به شروع تازه برمی‌گردانیم.
+        try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+        lastAtRef.current = null;
+        setMessages([]);
+        setConversationId(null);
+        setVisitorToken('');
+        setStep('name');
+        return;
+      }
       const data = await res.json();
       if (data.ok && data.messages?.length) {
         setMessages((prev) => {
