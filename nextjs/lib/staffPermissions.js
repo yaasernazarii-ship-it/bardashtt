@@ -34,6 +34,7 @@ export const STAFF_PERMISSION_GROUPS = [
       { key: 'reports', label: 'گزارش و گفت‌وگوی تیم', description: 'گزارش‌های کاری و گفت‌وگوی داخلی' },
       { key: 'social', label: 'برداشتگرام', description: 'انتشار رسمی و نظارت بر محتوا' },
       { key: 'sms', label: 'پیامک‌ها', description: 'مشاهدهٔ اعتبار، ویرایش متن پیامک‌ها و ارسال پیامک' },
+      { key: 'calls', label: 'تماس‌ها (تلفن گویا)', description: 'اتصال تلفنچی، مشاهدهٔ تماس‌ها و تماس سریع' },
     ],
   },
   {
@@ -117,6 +118,7 @@ const ADMIN_SEGMENTS = {
   links: 'links',
   analytics: 'analytics',
   sms: 'sms',
+  calls: 'calls',
   play: 'play-games',
 };
 

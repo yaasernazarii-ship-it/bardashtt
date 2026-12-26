@@ -1474,6 +1474,65 @@ model FormInstallment {
   @@index([status, dueDate])
 }
 
+// ─────────────────────────── تماس تلفنچی ───────────────────────────
+// وب‌هوک رویداد تماس تلفنچی (ringing/hangup) هر تماس را با cuid یکتا نگه
+// می‌دارد و همهٔ رویدادهای خام همان تماس در TelefonchyCallEvent می‌مانند.
+model TelefonchyCall {
+  id            String   @id @default(cuid())
+  cuid          String   @unique
+  serviceId     String   @default("")
+  direction     String   @default("incoming") // incoming | outgoing
+  src           String   @default("")
+  dest          String   @default("")
+  customerPhone String? // شمارهٔ طرف مشتری (ورودی: src، خروجی: dest) به شکل 09...
+  trunkNumber   String   @default("")
+  trunkName     String   @default("")
+  status        String   @default("ringing") // ringing | hangup
+  occurredAt    DateTime? // زمان وقوع آخرین رویداد (UTC)
+  firstEventAt  DateTime @default(now())
+  lastEventAt   DateTime @default(now())
+  hangupAt      DateTime?
+  eventsCount   Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  events        TelefonchyCallEvent[]
+
+  @@index([customerPhone, createdAt])
+  @@index([createdAt])
+  @@index([status, lastEventAt])
+}
+
+// هر رویداد دریافتی از وب‌هوک (بدون توکن) به‌صورت خام نگه داشته می‌شود تا
+// خط زمانی هر تماس و عیب‌یابی بدون از دست رفتن داده ممکن باشد.
+model TelefonchyCallEvent {
+  id          String         @id @default(cuid())
+  callId      String
+  call        TelefonchyCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  event       String         @default("ringing") // ringing | hangup
+  type        String         @default("incoming") // incoming | outgoing
+  src         String         @default("")
+  dest        String         @default("")
+  occurredAt  DateTime?
+  payload     Json           @default("{}")
+  receivedAt  DateTime       @default(now())
+
+  @@index([callId, receivedAt])
+  @@index([receivedAt])
+}
+
+// تنظیمات اتصال تلفنچی: توکن وب‌سرویس (اگر در متغیر محیطی نباشد)، سرویس و
+// داخلیِ پیش‌فرض تماس سریع و فهرست کش‌شدهٔ سرویس‌ها/داخلی‌ها.
+model TelefonchyConfig {
+  id            String   @id @default("default")
+  token         String   @default("")
+  serviceId     String   @default("")
+  exten         String   @default("")
+  services      Json     @default("[]")
+  updatedById   String?
+  updatedByName String   @default("")
+  updatedAt     DateTime @updatedAt
+}
+
 // ─────────────────────────── BARDASHT PLAY ───────────────────────────
 // شبیه‌ساز تصمیم در صحنه. محتوای در حال ویرایش در PlayGame است و هر تلاش
 // به یک نسخهٔ تغییرناپذیر (PlayGameVersion) قفل می‌شود تا ویرایش بعدی پنل،
