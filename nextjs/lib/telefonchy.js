@@ -34,7 +34,8 @@ const TEHRAN_OFFSET = '+03:30';
 export function parseTelefonchyDate(value) {
   const text = String(value ?? '').trim();
   if (!text) return null;
-  const m = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  // ثانیه‌ها ممکن است اعشاری باشند: «2026-12-28 16:26:26.786975»
+  const m = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/);
   if (m) {
     const dt = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6] || '00'}${TEHRAN_OFFSET}`);
     return Number.isNaN(dt.getTime()) ? null : dt;
@@ -108,8 +109,14 @@ export function extractWebhookCall(payload) {
   const type = cleanText(payload.type, 20).toLowerCase();
   const direction = type === 'outgoing' ? 'outgoing' : 'incoming';
   const src = cleanText(payload.src, 64);
-  const dest = cleanText(payload.dest, 64);
-  const customerRaw = direction === 'incoming' ? src : dest;
+  // تماس خروجی: تلفنچی شمارهٔ مقصد را در «dst» (یا «dest») می‌فرستد و «src» داخلیِ
+  // سازمان است؛ «dest» خالی باشد به «dst» برمی‌گردیم.
+  const dest = cleanText(payload.dest ?? payload.dst, 64);
+  // اگر در تماس خروجی هنوز مقصدی نیست ولی src شمارهٔ موبایل مشتری است (ردیف‌های قدیمی)
+  // همان را به‌عنوان شمارهٔ مشتری برمی‌داریم تا تماس در فهرست شماره‌دار بماند.
+  const customerRaw = direction === 'incoming'
+    ? src
+    : (dest || (/^09\d{9}$/.test(normalizeCallPhone(src)) ? src : ''));
   const customerPhone = normalizeCallPhone(customerRaw);
   const occurredAt = parseTelefonchyDate(payload.datetime || payload.date);
 
@@ -221,12 +228,54 @@ export async function recordCallEvent(payload) {
 // ───────────────────── تطبیق تماس با مشتری‌ها (CRM و فرم‌ها) ─────────────────────
 
 function emptyMatch() {
-  return { user: null, responses: [], enrollment: null };
+  return { users: [], enrollments: [], responses: [] };
 }
 
-// برای فهرست شماره‌ها (به شکل 09...) کاربر، ثبت‌نام دوره و پاسخ‌های فرمِ
-// دارای همان شماره را پیدا می‌کند. پاسخ‌های فرم به‌صورت JSON ذخیره می‌شوند
-// و جست‌وجو با LIKE روی متنِ JSON انجام می‌شود (شماره فقط رقم است).
+// تبدیل مقدار یک فیلد فرم به متن قابل نمایش (آرایه، عکس و عدد را هم پوشش می‌دهد).
+function formValueText(value, type) {
+  if (value === undefined || value === null || value === '') return '';
+  if (Array.isArray(value)) {
+    return value.map((v) => formValueText(v, type)).filter(Boolean).join('، ');
+  }
+  if (typeof value === 'object') {
+    try { return JSON.stringify(value).slice(0, 300); } catch { return ''; }
+  }
+  const text = String(value).trim();
+  if (!text) return '';
+  return text.slice(0, 500);
+}
+
+// فهرست مقادیر فیلدهای یک پاسخ فرم به همراه برچسب فیلد از تعریف فرم.
+// فقط فیلدهایی که مقدار دارند برمی‌گردند؛ عکس و لینک هم با نوعشان مشخص‌اند.
+function formResponseFields(formFields, data) {
+  const defs = Array.isArray(formFields) ? formFields : [];
+  const source = data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  const out = [];
+  for (const def of defs) {
+    if (!def || typeof def !== 'object' || !def.id) continue;
+    const text = formValueText(source[def.id], def.type);
+    if (!text) continue;
+    out.push({ label: cleanText(def.label, 120) || 'فیلد', value: text, type: cleanText(def.type, 20) || 'text' });
+  }
+  // اگر تعریف فرم در دسترس نبود، خودِ کلیدهای پاسخ را نشان می‌دهیم.
+  if (out.length === 0) {
+    for (const [key, value] of Object.entries(source)) {
+      const text = formValueText(value);
+      if (text) out.push({ label: cleanText(key, 120), value: text, type: 'text' });
+    }
+  }
+  return out.slice(0, 16);
+}
+
+function parseJsonSafe(value) {
+  if (typeof value !== 'string') return value;
+  try { return JSON.parse(value); } catch { return []; }
+}
+
+// برای فهرست شماره‌ها (به شکل 09...) همهٔ کاربران، ثبت‌نام‌های دوره و پاسخ‌های
+// فرمِ دارای همان شماره (یا شمارهٔ مشابه هم‌موبایل) را پیدا می‌کند. پاسخ‌های فرم
+// به‌صورت JSON ذخیره می‌شوند و جست‌وجو با LIKE روی متنِ JSON انجام می‌شود.
+// خروجی: Map<phone, { users: [], enrollments: [], responses: [] }>
 export async function findPhoneMatches(phones) {
   const list = [...new Set(
     (Array.isArray(phones) ? phones : [])
@@ -242,6 +291,7 @@ export async function findPhoneMatches(phones) {
   for (const phone of list) {
     const tail = phone.slice(1); // 912...
     userOr.push({ phone });
+    userOr.push({ phone: { endsWith: tail } });
     userOr.push({ contactPhone: { endsWith: tail } });
     enrollmentOr.push({ phone });
     enrollmentOr.push({ phone: { endsWith: tail } });
@@ -253,83 +303,119 @@ export async function findPhoneMatches(phones) {
     prisma.user.findMany({
       where: { OR: userOr },
       orderBy: { createdAt: 'asc' },
-      select: { id: true, phone: true, contactPhone: true, displayName: true, username: true, role: true, deletedAt: true },
+      select: {
+        id: true, phone: true, contactPhone: true, displayName: true, username: true, role: true,
+        city: true, company: true, activityField: true, photoUrl: true, nationalId: true,
+        birthDate: true, gender: true, active: true, deletedAt: true, createdAt: true,
+      },
       take: 200,
     }).catch(() => []),
     prisma.enrollment.findMany({
       where: { OR: enrollmentOr },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, phone: true, fullName: true, courseTitle: true, status: true, createdAt: true },
+      select: {
+        id: true, phone: true, courseKey: true, fullName: true, courseTitle: true, status: true,
+        actorType: true, createdAt: true,
+      },
       take: 200,
     }).catch(() => []),
     prisma.$queryRaw`
       SELECT r."id" AS "id", r."formId" AS "formId", r."data"::text AS "dataText",
-             r."createdAt" AS "createdAt", f."title" AS "formTitle", f."slug" AS "formSlug"
+             r."createdAt" AS "createdAt", r."paymentStatus" AS "paymentStatus",
+             f."title" AS "formTitle", f."slug" AS "formSlug", f."fields"::text AS "formFields"
       FROM "FormResponse" r
       JOIN "Form" f ON f."id" = r."formId"
       WHERE r."data"::text LIKE ANY(ARRAY[${Prisma.join(patterns)}]::text[])
       ORDER BY r."createdAt" DESC
-      LIMIT 300
+      LIMIT 400
     `.catch(() => []),
   ]);
 
+  const phonesOfUser = (row) => {
+    const set = new Set();
+    const a = normalizeCallPhone(row.phone);
+    const b = normalizeCallPhone(row.contactPhone);
+    if (a) set.add(a);
+    if (b) set.add(b);
+    return set;
+  };
+
+  const userMatches = (row, phone) => {
+    const tail = phone.slice(1);
+    const exact = normalizeCallPhone(row.phone) === phone || normalizeCallPhone(row.contactPhone) === phone;
+    if (exact) return true;
+    const digits = String(row.phone || '').replace(/\D/g, '');
+    const contactDigits = String(row.contactPhone || '').replace(/\D/g, '');
+    return digits.endsWith(tail) || contactDigits.endsWith(tail);
+  };
+
   for (const user of users) {
-    const phone = normalizeCallPhone(user.phone);
-    if (phone && byPhone.has(phone) && !byPhone.get(phone).user) {
-      byPhone.get(phone).user = {
-        id: user.id,
-        name: user.displayName || user.username || '',
-        username: user.username || '',
-        role: user.role,
-        deleted: !!user.deletedAt,
-      };
-      continue;
-    }
-    const digits = String(user.phone || '').replace(/\D/g, '');
-    const contactDigits = String(user.contactPhone || '').replace(/\D/g, '');
-    for (const candidate of list) {
-      const tail = candidate.slice(1);
-      if (!byPhone.get(candidate).user && (digits.endsWith(tail) || contactDigits.endsWith(tail))) {
-        byPhone.get(candidate).user = {
-          id: user.id,
-          name: user.displayName || user.username || '',
-          username: user.username || '',
-          role: user.role,
-          deleted: !!user.deletedAt,
-        };
-      }
+    const item = {
+      id: user.id,
+      name: user.displayName || user.username || '',
+      username: user.username || '',
+      role: user.role,
+      phone: normalizeCallPhone(user.phone) || String(user.phone || ''),
+      contactPhone: normalizeCallPhone(user.contactPhone) || String(user.contactPhone || ''),
+      city: user.city || '',
+      company: user.company || '',
+      activityField: user.activityField || '',
+      photoUrl: user.photoUrl || '',
+      nationalId: user.nationalId || '',
+      birthDate: user.birthDate || '',
+      gender: user.gender || '',
+      active: user.active !== false,
+      deleted: !!user.deletedAt,
+      createdAt: user.createdAt instanceof Date ? user.createdAt.toISOString() : null,
+    };
+    for (const phone of list) {
+      if (!userMatches(user, phone)) continue;
+      const bucket = byPhone.get(phone).users;
+      if (!bucket.some((u) => u.id === user.id)) bucket.push(item);
     }
   }
 
   for (const enrollment of enrollments) {
     const digits = String(enrollment.phone || '').replace(/\D/g, '');
-    for (const candidate of list) {
-      const tail = candidate.slice(1);
-      if (!byPhone.get(candidate).enrollment && digits.endsWith(tail)) {
-        byPhone.get(candidate).enrollment = {
-          id: enrollment.id,
-          name: enrollment.fullName || '',
-          courseTitle: enrollment.courseTitle || '',
-          status: enrollment.status,
-          createdAt: enrollment.createdAt instanceof Date ? enrollment.createdAt.toISOString() : null,
-        };
-      }
+    const exactPhone = normalizeCallPhone(enrollment.phone);
+    const item = {
+      id: enrollment.id,
+      name: enrollment.fullName || '',
+      phone: exactPhone || String(enrollment.phone || ''),
+      courseKey: enrollment.courseKey || '',
+      courseTitle: enrollment.courseTitle || '',
+      status: enrollment.status,
+      actorType: enrollment.actorType || '',
+      createdAt: enrollment.createdAt instanceof Date ? enrollment.createdAt.toISOString() : null,
+    };
+    for (const phone of list) {
+      const tail = phone.slice(1);
+      if (exactPhone !== phone && !digits.endsWith(tail)) continue;
+      const bucket = byPhone.get(phone).enrollments;
+      if (!bucket.some((e) => e.id === enrollment.id)) bucket.push(item);
     }
   }
 
   for (const row of responseRows) {
     const dataText = String(row.dataText || '');
-    for (const candidate of list) {
-      if (!dataText.includes(candidate)) continue;
+    const matchedPhones = list.filter((candidate) => dataText.includes(candidate));
+    if (!matchedPhones.length) continue;
+    let data = {};
+    try { data = JSON.parse(dataText); } catch { data = {}; }
+    const fields = formResponseFields(parseJsonSafe(row.formFields), data);
+    const item = {
+      id: row.id,
+      formId: row.formId,
+      formTitle: row.formTitle || 'فرم',
+      formSlug: row.formSlug || '',
+      createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : null,
+      paymentStatus: row.paymentStatus && row.paymentStatus !== 'none' ? row.paymentStatus : '',
+      fields,
+    };
+    for (const candidate of matchedPhones) {
       const bucket = byPhone.get(candidate).responses;
-      if (bucket.length >= 4) continue;
-      bucket.push({
-        id: row.id,
-        formId: row.formId,
-        formTitle: row.formTitle || 'فرم',
-        formSlug: row.formSlug || '',
-        createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : null,
-      });
+      if (bucket.length >= 8) continue;
+      if (!bucket.some((r) => r.id === row.id)) bucket.push(item);
     }
   }
 

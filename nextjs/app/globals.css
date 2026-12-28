@@ -4560,3 +4560,50 @@ div.admin-stat { cursor: default; }
 .calls-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 .calls-filters .form-input { min-width: 150px; }
 .calls-filters .calls-filters__search { flex: 1; min-width: 200px; }
+
+/* تماس بدون گزارش / گزارش الزامی */
+.calls-item--unreported { border-color: #e7c26a; background: #fffdf7; }
+.calls-required-badge { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; background: #fdecec; color: #b02a2a; font-size: .68rem; font-weight: 800; white-space: nowrap; }
+.calls-unrep-btn { border: 0; background: transparent; padding: 0; font-family: inherit; font-size: inherit; font-weight: 800; color: #b02a2a; text-decoration: underline; cursor: pointer; }
+.calls-follow { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: .68rem; font-weight: 700; white-space: nowrap; background: #f3f4f6; color: #4b5563; }
+.calls-follow--today { background: #fff6e0; color: #8a6400; }
+.calls-follow--overdue { background: #fdecec; color: #b02a2a; }
+.calls-follow--scheduled { background: #eef4ff; color: #1e40af; }
+.calls-follow--done { background: #e8f7ee; color: #1c7a44; }
+
+/* جزئیات کاربر/ثبت‌نام/پاسخ فرمِ تطبیق‌یافته */
+.calls-item__nomatch { font-size: .78rem; color: var(--muted); }
+.calls-match { display: grid; gap: 8px; }
+.calls-match__card { border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; background: var(--surface); display: grid; gap: 7px; }
+.calls-match__card--user { border-inline-start: 3px solid #16a34a; }
+.calls-match__card--enrollment { border-inline-start: 3px solid #c79a2e; }
+.calls-match__card--response { border-inline-start: 3px solid #64748b; }
+.calls-match__head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.calls-match__titles { display: grid; gap: 1px; min-width: 0; }
+.calls-match__kind { font-size: .66rem; font-weight: 700; color: var(--muted); }
+.calls-match__title { font-size: .88rem; font-weight: 800; color: var(--dark); }
+.calls-match__meta { font-size: .72rem; color: var(--muted); }
+.calls-match__link { margin-inline-start: auto; font-size: .72rem; font-weight: 700; color: #2F6BD8; text-decoration: none; }
+.calls-match__link:hover { text-decoration: underline; }
+.calls-user__photo { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex: none; }
+.calls-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 5px 12px; margin: 0; }
+.calls-kv > div { display: grid; gap: 0; min-width: 0; }
+.calls-kv dt { font-size: .66rem; color: var(--muted); }
+.calls-kv dd { margin: 0; font-size: .78rem; font-weight: 600; color: var(--body); overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* گزارش و پیگیری هر تماس */
+.calls-report { display: grid; gap: 8px; padding-top: 9px; border-top: 1px dashed var(--border); }
+.calls-report__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.calls-report__head h3 { margin: 0; font-size: .86rem; font-weight: 800; color: var(--dark); }
+.calls-report__hint { font-size: .7rem; color: var(--muted); }
+.calls-report__head .btn { margin-inline-start: auto; }
+.calls-report .fc-compose { padding: 10px; }
+.calls-report .fc-compose textarea { min-height: 52px; }
+
+@media (max-width: 767px) {
+  .calls-kv { grid-template-columns: 1fr 1fr; }
+  .calls-report .fc-compose textarea { font-size: 16px; }
+}
+@media (max-width: 480px) {
+  .calls-kv { grid-template-columns: 1fr; }
+}

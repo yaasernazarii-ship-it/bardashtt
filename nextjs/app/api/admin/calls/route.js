@@ -14,6 +14,21 @@ async function guard() {
 
 const DIRECTIONS = new Set(['incoming', 'outgoing']);
 const STATUSES = new Set(['ringing', 'hangup']);
+const REPORT_STATES = new Set(['none', 'reported']);
+
+function mapReport(r) {
+  return {
+    id: r.id,
+    callId: r.callId,
+    kind: r.kind,
+    result: r.result,
+    note: r.note,
+    nextFollowUpOn: r.nextFollowUpOn || null,
+    authorName: r.authorName || '',
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
+  };
+}
 
 export async function GET(request) {
   const { error } = await guard();
@@ -23,12 +38,15 @@ export async function GET(request) {
   const q = String(searchParams.get('q') || '').trim().slice(0, 60);
   const direction = DIRECTIONS.has(searchParams.get('direction')) ? searchParams.get('direction') : '';
   const status = STATUSES.has(searchParams.get('status')) ? searchParams.get('status') : '';
+  const reportState = REPORT_STATES.has(searchParams.get('reportState')) ? searchParams.get('reportState') : '';
   const page = Math.min(Math.max(parseInt(searchParams.get('page') || '1', 10) || 1, 1), 500);
   const pageSize = 40;
 
   const where = {};
   if (direction) where.direction = direction;
   if (status) where.status = status;
+  if (reportState === 'none') where.reports = { none: {} };
+  if (reportState === 'reported') where.reports = { some: {} };
   if (q) {
     const digits = q.replace(/[^\d]/g, '');
     const or = [{ cuid: { contains: q, mode: 'insensitive' } }];
@@ -43,8 +61,9 @@ export async function GET(request) {
     where.OR = or;
   }
 
-  const [total, rows] = await Promise.all([
+  const [total, unreportedTotal, rows] = await Promise.all([
     prisma.telefonchyCall.count({ where }),
+    prisma.telefonchyCall.count({ where: { reports: { none: {} } } }),
     prisma.telefonchyCall.findMany({
       where,
       orderBy: [{ lastEventAt: 'desc' }, { createdAt: 'desc' }],
@@ -55,34 +74,50 @@ export async function GET(request) {
         customerPhone: true, trunkNumber: true, trunkName: true, status: true,
         occurredAt: true, firstEventAt: true, lastEventAt: true, hangupAt: true,
         eventsCount: true, createdAt: true,
+        reports: {
+          orderBy: { createdAt: 'desc' },
+          take: 30,
+        },
       },
     }),
   ]);
 
   const matches = await findPhoneMatches(rows.map((row) => row.customerPhone).filter(Boolean)).catch(() => new Map());
 
-  const calls = rows.map((row) => ({
-    id: row.id,
-    cuid: row.cuid,
-    direction: row.direction,
-    src: row.src,
-    dest: row.dest,
-    customerPhone: row.customerPhone || '',
-    trunkNumber: row.trunkNumber,
-    trunkName: row.trunkName,
-    status: row.status,
-    occurredAt: row.occurredAt ? row.occurredAt.toISOString() : null,
-    firstEventAt: row.firstEventAt.toISOString(),
-    lastEventAt: row.lastEventAt.toISOString(),
-    hangupAt: row.hangupAt ? row.hangupAt.toISOString() : null,
-    eventsCount: row.eventsCount,
-    match: (row.customerPhone && matches.get(row.customerPhone)) || null,
-  }));
+  const calls = rows.map((row) => {
+    const reports = row.reports || [];
+    const latest = reports[0] || null;
+    return {
+      id: row.id,
+      cuid: row.cuid,
+      direction: row.direction,
+      src: row.src,
+      dest: row.dest,
+      customerPhone: row.customerPhone || '',
+      trunkNumber: row.trunkNumber,
+      trunkName: row.trunkName,
+      status: row.status,
+      occurredAt: row.occurredAt ? row.occurredAt.toISOString() : null,
+      firstEventAt: row.firstEventAt.toISOString(),
+      lastEventAt: row.lastEventAt.toISOString(),
+      hangupAt: row.hangupAt ? row.hangupAt.toISOString() : null,
+      eventsCount: row.eventsCount,
+      reports: reports.map(mapReport),
+      reportSummary: latest ? {
+        kind: latest.kind,
+        result: latest.result,
+        nextFollowUpOn: latest.nextFollowUpOn || null,
+        createdAt: latest.createdAt.toISOString(),
+      } : null,
+      match: (row.customerPhone && matches.get(row.customerPhone)) || null,
+    };
+  });
 
   return Response.json({
     ok: true,
     calls,
     total,
+    unreportedTotal,
     page,
     pageSize,
     hasMore: page * pageSize < total,

@@ -1496,6 +1496,7 @@ model TelefonchyCall {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   events        TelefonchyCallEvent[]
+  reports       TelefonchyCallReport[]
 
   @@index([customerPhone, createdAt])
   @@index([createdAt])
@@ -1518,6 +1519,25 @@ model TelefonchyCallEvent {
 
   @@index([callId, receivedAt])
   @@index([receivedAt])
+}
+
+// گزارش کارشناس از هر تماس تلفنچی (ورودی یا خروجی). ثبت گزارش برای هر تماس
+// الزامی است؛ اولین گزارش «تماس» و گزارش‌های بعدی «پیگیری» است.
+model TelefonchyCallReport {
+  id             String         @id @default(cuid())
+  callId         String
+  call           TelefonchyCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  kind           String         @default("call") // call | followup
+  result         String         @default("answered") // answered | no_answer | registered | not_interested
+  note           String         @default("")
+  nextFollowUpOn String? // YYYY-MM-DD به وقت تهران
+  authorId       String?
+  authorName     String         @default("")
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([callId, createdAt])
+  @@index([nextFollowUpOn])
 }
 
 // تنظیمات اتصال تلفنچی: توکن وب‌سرویس (اگر در متغیر محیطی نباشد)، سرویس و
