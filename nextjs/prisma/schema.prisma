@@ -8,51 +8,51 @@ datasource db {
 }
 
 model User {
-  id           String       @id @default(cuid())
-  phone        String       @unique
-  displayName  String?
-  city         String?
-  birthYear    Int?
-  birthDate    String? // تاریخ تولد ثبت‌شده هنگام عضویت هنرجو
-  role         String       @default("member") // member | student | filmmaker | staff | editor | admin
-  gender       String? // male | female — مبنای درج «آقای/خانم» روی گواهی‌نامه
-  contactPhone String? // شماره تماس تکمیلی که کاربر (به‌ویژه فیلمساز) در پروفایل پر می‌کند
-  company      String? // نام گروه/شرکت فیلم‌سازی (فقط فیلمساز)
-  activityField String? // حوزهٔ فعالیت فیلمساز: سینما، سریال، تبلیغات، مستند…
-  photoUrl     String? // عکس پرسنلی ۳×۴ که خود کاربر در پروفایلش آپلود می‌کند
-  username     String?      @unique
-  passwordHash String?
-  passwordPlain String? // منسوخ؛ فقط برای سازگاری اسکیما مانده و همیشه null نگه داشته می‌شود
-  active       Boolean      @default(true) // غیرفعال‌سازی حساب توسط ادمین/ادیتور
-  isPrimaryAdmin Boolean    @default(false) // مدیر اصلی یکتا؛ نقش و دسترسی او قابل کاهش نیست
-  staffAccessEnabled Boolean @default(false) // دسترسی پنل برای همکار محدود فعال است؟
-  staffPermissions String[]  @default([]) // کلیدهای بخش‌هایی که همکار محدود اجازهٔ مدیریت دارد
-  staffTitle   String? // عنوان کاری همکار در تیم
+  id                   String         @id @default(cuid())
+  phone                String         @unique
+  displayName          String?
+  city                 String?
+  birthYear            Int?
+  birthDate            String? // تاریخ تولد ثبت‌شده هنگام عضویت هنرجو
+  role                 String         @default("member") // member | student | filmmaker | staff | editor | admin
+  gender               String? // male | female — مبنای درج «آقای/خانم» روی گواهی‌نامه
+  contactPhone         String? // شماره تماس تکمیلی که کاربر (به‌ویژه فیلمساز) در پروفایل پر می‌کند
+  company              String? // نام گروه/شرکت فیلم‌سازی (فقط فیلمساز)
+  activityField        String? // حوزهٔ فعالیت فیلمساز: سینما، سریال، تبلیغات، مستند…
+  photoUrl             String? // عکس پرسنلی ۳×۴ که خود کاربر در پروفایلش آپلود می‌کند
+  username             String?        @unique
+  passwordHash         String?
+  passwordPlain        String? // منسوخ؛ فقط برای سازگاری اسکیما مانده و همیشه null نگه داشته می‌شود
+  active               Boolean        @default(true) // غیرفعال‌سازی حساب توسط ادمین/ادیتور
+  isPrimaryAdmin       Boolean        @default(false) // مدیر اصلی یکتا؛ نقش و دسترسی او قابل کاهش نیست
+  staffAccessEnabled   Boolean        @default(false) // دسترسی پنل برای همکار محدود فعال است؟
+  staffPermissions     String[]       @default([]) // کلیدهای بخش‌هایی که همکار محدود اجازهٔ مدیریت دارد
+  staffTitle           String? // عنوان کاری همکار در تیم
   staffAccessUpdatedAt DateTime?
   staffAccessUpdatedBy String?
-  deletedAt    DateTime? // حساب بایگانی‌شده؛ از فهرست‌های عملیاتی مخفی است ولی رزومه/آزمون/گواهی تا حذف دستی مدیر حفظ می‌شوند
-  graduated    Boolean      @default(false) // فارغ‌التحصیل؟ در این حالت تقویم کلاس از داشبورد حذف و از انتخاب اسامی کنار می‌رود
-  nationalId   String?
-  branch       String? // تهران | ساری
-  courseTitle  String? // دوره‌ای که هنرجو در آن است
-  classGroupId String? // کلاس/گروه هنرجو
-  classGroup   ClassGroup?  @relation(fields: [classGroupId], references: [id])
-  scheduleSeenAt DateTime? // آخرین باری که هنرجو برنامه‌اش را دید (برای نوتیفیکیشن)
-  notificationsReadAt DateTime? // آخرین باری که کاربر اعلان‌هایش را دید (برای شمارش خوانده‌نشده‌ها)
-  staffReportsSeenAt DateTime? // آخرین باری که ادمین/ادیتور تابلوی گزارش کار تیمی را باز کرد (مبنای شمارش خوانده‌نشده)
-  progressOverride Int? // درصد پیشرفتِ دستیِ تعیین‌شده توسط ادمین/ادیتور؛ اگر تنظیم شود جای محاسبهٔ خودکار (بر پایه‌ی حضور) را می‌گیرد
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
-  sessions     Session[]
-  enrollments  Enrollment[]
-  attendances  Attendance[]
-  payments     Payment[]
-  courseAccesses CourseAccess[] // دوره‌های آنلاینی که این کاربر خریده/دسترسی دارد
-  examAttempts ExamAttempt[] // تلاش‌های آزمون فارغ‌التحصیلی
-  examPermits  ExamPermit[] // اجازه‌های شرکت در آزمون که مدیر/ادیتور صادر کرده
-  certificates Certificate[] // گواهی‌نامه‌های صادرشده
-  socialAccount SocialAccount?
-  actorResume   ActorResume?
+  deletedAt            DateTime? // حساب بایگانی‌شده؛ از فهرست‌های عملیاتی مخفی است ولی رزومه/آزمون/گواهی تا حذف دستی مدیر حفظ می‌شوند
+  graduated            Boolean        @default(false) // فارغ‌التحصیل؟ در این حالت تقویم کلاس از داشبورد حذف و از انتخاب اسامی کنار می‌رود
+  nationalId           String?
+  branch               String? // تهران | ساری
+  courseTitle          String? // دوره‌ای که هنرجو در آن است
+  classGroupId         String? // کلاس/گروه هنرجو
+  classGroup           ClassGroup?    @relation(fields: [classGroupId], references: [id])
+  scheduleSeenAt       DateTime? // آخرین باری که هنرجو برنامه‌اش را دید (برای نوتیفیکیشن)
+  notificationsReadAt  DateTime? // آخرین باری که کاربر اعلان‌هایش را دید (برای شمارش خوانده‌نشده‌ها)
+  staffReportsSeenAt   DateTime? // آخرین باری که ادمین/ادیتور تابلوی گزارش کار تیمی را باز کرد (مبنای شمارش خوانده‌نشده)
+  progressOverride     Int? // درصد پیشرفتِ دستیِ تعیین‌شده توسط ادمین/ادیتور؛ اگر تنظیم شود جای محاسبهٔ خودکار (بر پایه‌ی حضور) را می‌گیرد
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  sessions             Session[]
+  enrollments          Enrollment[]
+  attendances          Attendance[]
+  payments             Payment[]
+  courseAccesses       CourseAccess[] // دوره‌های آنلاینی که این کاربر خریده/دسترسی دارد
+  examAttempts         ExamAttempt[] // تلاش‌های آزمون فارغ‌التحصیلی
+  examPermits          ExamPermit[] // اجازه‌های شرکت در آزمون که مدیر/ادیتور صادر کرده
+  certificates         Certificate[] // گواهی‌نامه‌های صادرشده
+  socialAccount        SocialAccount?
+  actorResume          ActorResume?
 
   // پیامک دعوت به ساخت رزومه: پس از ارسال موفق پر می‌شود تا هر حساب یک‌بار دعوت شود.
   resumeInviteSmsSentAt DateTime?
@@ -93,15 +93,15 @@ model ClassSession {
   attendances      Attendance[]
 
   // --- کلاس آنلاین زنده (پخش زنده روی همین جلسه) ---
-  liveStatus          String    @default("scheduled") // scheduled | live | finished
-  scheduledEndAt       DateTime? // پایان برنامه‌ریزی‌شدهٔ جلسه (اختیاری)
-  liveStartedAt        DateTime? // زمان واقعیِ شروع پخش زنده
-  liveFinishedAt       DateTime? // زمان واقعیِ پایان پخش زنده
-  liveStartedById      String? // ادمین/ادیتوری که پخش را شروع کرد
-  liveStartedByName    String? // نام او در همان لحظه (کپی، مثل سایر لاگ‌های سیستم)
-  liveFinishedById     String?
-  liveFinishedByName   String?
-  recordingUrl         String? // لینک/کد امبد ویدیوی ضبط‌شدهٔ این جلسه (در صورت وجود)، بعد از پایان کلاس به هنرجو نشان داده می‌شود
+  liveStatus         String    @default("scheduled") // scheduled | live | finished
+  scheduledEndAt     DateTime? // پایان برنامه‌ریزی‌شدهٔ جلسه (اختیاری)
+  liveStartedAt      DateTime? // زمان واقعیِ شروع پخش زنده
+  liveFinishedAt     DateTime? // زمان واقعیِ پایان پخش زنده
+  liveStartedById    String? // ادمین/ادیتوری که پخش را شروع کرد
+  liveStartedByName  String? // نام او در همان لحظه (کپی، مثل سایر لاگ‌های سیستم)
+  liveFinishedById   String?
+  liveFinishedByName String?
+  recordingUrl       String? // لینک/کد امبد ویدیوی ضبط‌شدهٔ این جلسه (در صورت وجود)، بعد از پایان کلاس به هنرجو نشان داده می‌شود
 
   @@index([groupId, startsAt])
   @@index([liveStatus])
@@ -122,41 +122,41 @@ model Attendance {
 }
 
 model SignupRequest {
-  id         String   @id @default(cuid())
-  role       String // student | filmmaker
-  firstName  String
-  lastName   String
-  phone      String
-  nationalId String? // کد ملی ثبت‌شده هنگام درخواست عضویت
-  branch     String? // تهران | ساری (برای هنرجو)
-  birthDate  String? // تاریخ تولد (برای هنرجو)
+  id          String   @id @default(cuid())
+  role        String // student | filmmaker
+  firstName   String
+  lastName    String
+  phone       String
+  nationalId  String? // کد ملی ثبت‌شده هنگام درخواست عضویت
+  branch      String? // تهران | ساری (برای هنرجو)
+  birthDate   String? // تاریخ تولد (برای هنرجو)
   idCardImage String? // عکس شناسنامه یا کارت ملی (برای هنرجو)
-  goal       String? // هدف از انتخاب خانواده برداشت (برای فیلمساز)
-  status     String   @default("pending") // pending | approved | rejected
-  username   String? // نام کاربری ساخته‌شده هنگام تأیید
-  userId     String? // حساب کاربری ساخته‌شده پس از تأیید
-  adminNote  String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  goal        String? // هدف از انتخاب خانواده برداشت (برای فیلمساز)
+  status      String   @default("pending") // pending | approved | rejected
+  username    String? // نام کاربری ساخته‌شده هنگام تأیید
+  userId      String? // حساب کاربری ساخته‌شده پس از تأیید
+  adminNote   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@index([status])
   @@index([phone])
 }
 
 model BookingRequest {
-  id          String   @id @default(cuid())
-  actorId     String // شناسهٔ رزومهٔ بازیگر
-  actorName   String // نام بازیگر (کپی برای نمایش سریع)
-  userId      String? // فیلمساز/کاربر ثبت‌کننده
-  name        String // نام تماس‌گیرنده
-  phone       String // شماره تماس
-  message     String // پیام/توضیح ست تایم
-  status      String   @default("new") // new | contacted | done | rejected
-  adminNote   String? // یادداشت ادمین/ادیتور (خصوصی — فیلمساز نمی‌بیند)
-  reply       String? // پاسخ پشتیبانی که خودِ فیلمساز در داشبوردش می‌بیند
-  replyAt     DateTime? // زمان ثبت/به‌روزرسانی پاسخ
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String    @id @default(cuid())
+  actorId   String // شناسهٔ رزومهٔ بازیگر
+  actorName String // نام بازیگر (کپی برای نمایش سریع)
+  userId    String? // فیلمساز/کاربر ثبت‌کننده
+  name      String // نام تماس‌گیرنده
+  phone     String // شماره تماس
+  message   String // پیام/توضیح ست تایم
+  status    String    @default("new") // new | contacted | done | rejected
+  adminNote String? // یادداشت ادمین/ادیتور (خصوصی — فیلمساز نمی‌بیند)
+  reply     String? // پاسخ پشتیبانی که خودِ فیلمساز در داشبوردش می‌بیند
+  replyAt   DateTime? // زمان ثبت/به‌روزرسانی پاسخ
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@index([status])
   @@index([actorId])
@@ -321,28 +321,28 @@ model ClassEvent {
 
 // پروندهٔ معرفی بازیگر؛ پرونده‌های قدیمی مستقل می‌مانند و معرفی هنرجو به حسابش وصل می‌شود.
 model ActorResume {
-  id           String        @id @default(cuid())
-  userId       String?       @unique
-  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  firstName    String
-  lastName     String
-  fullName     String // «نام + نام خانوادگی»؛ ذخیره می‌شود تا جست‌وجو و نمایش ساده بماند
-  headline     String?
-  bio          String?
-  gender       String?
-  city         String?
-  birthYear    Int?
-  age          Int?
-  heightCm     Int?
-  weightKg     Int?
-  contactPhone String? // شمارهٔ تماسِ خودِ فرد؛ ربطی به حساب کاربری ندارد
-  skills       String?
-  experience   String?
-  showreelUrl  String?
-  customValues Json? // مقدار فیلدهای سفارشی: { [ResumeFieldDef.key]: value }
-  isPublic     Boolean       @default(false)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id             String               @id @default(cuid())
+  userId         String?              @unique
+  user           User?                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName      String
+  lastName       String
+  fullName       String // «نام + نام خانوادگی»؛ ذخیره می‌شود تا جست‌وجو و نمایش ساده بماند
+  headline       String?
+  bio            String?
+  gender         String?
+  city           String?
+  birthYear      Int?
+  age            Int?
+  heightCm       Int?
+  weightKg       Int?
+  contactPhone   String? // شمارهٔ تماسِ خودِ فرد؛ ربطی به حساب کاربری ندارد
+  skills         String?
+  experience     String?
+  showreelUrl    String?
+  customValues   Json? // مقدار فیلدهای سفارشی: { [ResumeFieldDef.key]: value }
+  isPublic       Boolean              @default(false)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
   photos         ResumePhoto[]
   videos         ResumeVideo[]
   portfolioItems ActorPortfolioItem[]
@@ -353,20 +353,20 @@ model ActorResume {
 
 // عکس‌های رزومه؛ هر رزومه می‌تواند چند عکس داشته باشد (آپلود مستقیم یا لینک بیرونی).
 model ResumePhoto {
-  id        String      @id @default(cuid())
-  resumeId  String
-  resume    ActorResume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
-  url       String
-  caption   String?
-  pose      String? // front | profile | threeQuarter
+  id             String      @id @default(cuid())
+  resumeId       String
+  resume         ActorResume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  url            String
+  caption        String?
+  pose           String? // front | profile | threeQuarter
   look           String? // beard | cleanShaven | makeup | noMakeup
-  approvalStatus String  @default("approved") // pending | approved | rejected
+  approvalStatus String      @default("approved") // pending | approved | rejected
   // دلیل رد که مدیر انتخاب می‌کند؛ هنرجو همان را در صفحهٔ خودش و در پیامک می‌بیند.
   rejectReason   String?
   rejectNote     String?
   reviewedAt     DateTime?
-  sortOrder      Int     @default(0)
-  createdAt DateTime    @default(now())
+  sortOrder      Int         @default(0)
+  createdAt      DateTime    @default(now())
 
   @@index([resumeId, sortOrder])
   @@index([resumeId, approvalStatus])
@@ -389,22 +389,22 @@ model ResumeVideo {
 
 // نمونه‌کارهای هنرجو؛ فایل اولیه خصوصی می‌ماند تا مدیریت انتشار را تأیید کند.
 model ActorPortfolioItem {
-  id          String      @id @default(cuid())
-  resumeId    String
-  resume      ActorResume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
-  type        String      // image | video
-  sourceUrl   String
-  aparatUrl   String?
-  title       String?
-  description String?
-  status      String      @default("pending") // pending | approved | rejected
+  id           String      @id @default(cuid())
+  resumeId     String
+  resume       ActorResume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  type         String // image | video
+  sourceUrl    String
+  aparatUrl    String?
+  title        String?
+  description  String?
+  status       String      @default("pending") // pending | approved | rejected
   // دلیل رد اتود که مدیر انتخاب می‌کند؛ در صفحهٔ هنرجو و پیامک نمایش داده می‌شود.
   rejectReason String?
   rejectNote   String?
-  sortOrder   Int         @default(0)
-  reviewedAt  DateTime?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  sortOrder    Int         @default(0)
+  reviewedAt   DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
 
   @@index([resumeId, type, sortOrder])
   @@index([resumeId, status])
@@ -534,33 +534,33 @@ model BotUnknown {
 }
 
 model Post {
-  id          String    @id @default(cuid())
-  title       String
-  slug        String    @unique
-  section     String    @default("news") // بخش مقصد: news, blog, works-*, gallery, course-video
-  category    String? // دستهٔ وبلاگ (فقط وقتی section = blog کاربرد دارد؛ مقادیر مجاز در lib/blogCategories.js)
-  excerpt     String? // خلاصهٔ کوتاه برای فهرست
-  metaTitle       String? // عنوان اختصاصی موتور جست‌وجو
-  metaDescription String? // توضیح اختصاصی موتور جست‌وجو
-  tags            String? // برچسب‌ها، با ویرگول جدا شده
-  imageAlt        String? // متن جایگزین تصویر کاور
-  sourceName      String? // نام ناشر یا خبرگزاری منبع
+  id                 String    @id @default(cuid())
+  title              String
+  slug               String    @unique
+  section            String    @default("news") // بخش مقصد: news, blog, works-*, gallery, course-video
+  category           String? // دستهٔ وبلاگ (فقط وقتی section = blog کاربرد دارد؛ مقادیر مجاز در lib/blogCategories.js)
+  excerpt            String? // خلاصهٔ کوتاه برای فهرست
+  metaTitle          String? // عنوان اختصاصی موتور جست‌وجو
+  metaDescription    String? // توضیح اختصاصی موتور جست‌وجو
+  tags               String? // برچسب‌ها، با ویرگول جدا شده
+  imageAlt           String? // متن جایگزین تصویر کاور
+  sourceName         String? // نام ناشر یا خبرگزاری منبع
   sourceReferenceUrl String? // نشانی مرجع بدون تغییر رفتار sourceUrl
-  faq             Json? // پرسش‌های متداول [{ q, a }]
-  body        String // متن اصلی (پاراگراف‌ها با خط جدید)
-  coverImage  String? // نشانی عکس کاور (آپلودی یا URL)
-  images      String? // نشانی عکس‌های داخل مطلب، هر نشانی در یک خط
-  sourceUrl   String? // لینک مطلب در سایت منبع؛ اگر پر باشد کارت مطلب مستقیم به همان سایت باز می‌شود
-  aparatUrl   String? // لینک ویدیوی آپارات
-  audioUrl    String? // نشانی فایل صوتی (آپلودی یا URL) — برای مطالبِ صوتی
-  published   Boolean   @default(true)
-  publishAt   DateTime? // زمان انتشار زمان‌بندی‌شده؛ خالی یعنی فوری
-  baleAnnouncedAt DateTime? // زمان انتشار خبر در کانال بله؛ خالی یعنی هنوز نرفته
-  eitaaAnnouncedAt DateTime? // زمان انتشار خبر در کانال ایتا؛ خالی یعنی هنوز نرفته
-  rubikaAnnouncedAt DateTime? // زمان انتشار خبر در کانال روبیکا؛ خالی یعنی هنوز نرفته
-  createdById String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  faq                Json? // پرسش‌های متداول [{ q, a }]
+  body               String // متن اصلی (پاراگراف‌ها با خط جدید)
+  coverImage         String? // نشانی عکس کاور (آپلودی یا URL)
+  images             String? // نشانی عکس‌های داخل مطلب، هر نشانی در یک خط
+  sourceUrl          String? // لینک مطلب در سایت منبع؛ اگر پر باشد کارت مطلب مستقیم به همان سایت باز می‌شود
+  aparatUrl          String? // لینک ویدیوی آپارات
+  audioUrl           String? // نشانی فایل صوتی (آپلودی یا URL) — برای مطالبِ صوتی
+  published          Boolean   @default(true)
+  publishAt          DateTime? // زمان انتشار زمان‌بندی‌شده؛ خالی یعنی فوری
+  baleAnnouncedAt    DateTime? // زمان انتشار خبر در کانال بله؛ خالی یعنی هنوز نرفته
+  eitaaAnnouncedAt   DateTime? // زمان انتشار خبر در کانال ایتا؛ خالی یعنی هنوز نرفته
+  rubikaAnnouncedAt  DateTime? // زمان انتشار خبر در کانال روبیکا؛ خالی یعنی هنوز نرفته
+  createdById        String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   @@index([published, createdAt])
   @@index([section, published, publishAt])
@@ -573,7 +573,7 @@ model ContentAutomationItem {
   sourceName String
   sourceUrl  String
   section    String
-  status     String   // processing | draft | published | failed
+  status     String // processing | draft | published | failed
   postId     String?
   error      String?
   createdAt  DateTime @default(now())
@@ -630,22 +630,22 @@ model Enrollment {
 // پرداختِ هنرجو: شهریهٔ هر دوره، یا هزینه‌های جدا (بیمه/پلاتو، لوکیشن/تغذیه، افیشِ متفرقه).
 // هر پرداخت یک مبلغِ متغیر و یک «بابت/دلیل» دارد و می‌تواند به یکی از ۵ دوره وصل باشد یا جدا (courseKey خالی).
 model Payment {
-  id          String    @id @default(cuid())
-  userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title       String // بابت/دلیل پرداخت (مثلاً «شهریهٔ دورهٔ تکمیلی» یا «هزینهٔ بیمه و پلاتو»)
-  courseKey   String? // اگر مربوط به یکی از ۵ دوره باشد (۰۱ تا ۰۵)؛ برای پرداخت‌های جدا خالی است
-  courseTitle String? // عنوان دورهٔ مرتبط (در صورت وجود)
-  courseId    String? // اگر پرداختِ خریدِ یک دورهٔ آنلاین (Course) باشد؛ با paid شدن، دسترسی خودکار داده می‌شود
-  amount      Int // مبلغ به تومان (متغیر؛ ادمین هنگام ساخت وارد می‌کند)
-  status      String    @default("pending") // pending | paid | canceled
-  method      String? // روش پرداخت: online | manual (بعد از اتصال درگاه پر می‌شود)
-  paidAt      DateTime? // زمان پرداخت موفق
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title          String // بابت/دلیل پرداخت (مثلاً «شهریهٔ دورهٔ تکمیلی» یا «هزینهٔ بیمه و پلاتو»)
+  courseKey      String? // اگر مربوط به یکی از ۵ دوره باشد (۰۱ تا ۰۵)؛ برای پرداخت‌های جدا خالی است
+  courseTitle    String? // عنوان دورهٔ مرتبط (در صورت وجود)
+  courseId       String? // اگر پرداختِ خریدِ یک دورهٔ آنلاین (Course) باشد؛ با paid شدن، دسترسی خودکار داده می‌شود
+  amount         Int // مبلغ به تومان (متغیر؛ ادمین هنگام ساخت وارد می‌کند)
+  status         String    @default("pending") // pending | paid | canceled
+  method         String? // روش پرداخت: online | manual (بعد از اتصال درگاه پر می‌شود)
+  paidAt         DateTime? // زمان پرداخت موفق
   gatewayTrackId String? // شناسهٔ تراکنشِ زیبال (trackId) — هنگام شروعِ پرداخت پر می‌شود
   gatewayRefId   String? // شمارهٔ پیگیری/مرجعِ درگاه پس از verify موفق
-  createdById String? // ادمین/ادیتوری که این پرداخت را ساخته
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdById    String? // ادمین/ادیتوری که این پرداخت را ساخته
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([userId, status])
   @@index([status])
@@ -728,25 +728,25 @@ model Book {
 
 // سفارشِ خریدِ یک کتاب. چون درگاه هنوز وصل نیست، سفارش ثبت و توسط ادمین پیگیری می‌شود.
 model BookOrder {
-  id        String   @id @default(cuid())
-  bookId    String
-  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
-  userId    String? // اگر کاربرِ واردشده سفارش داده باشد
-  name      String // نام سفارش‌دهنده
-  phone     String // شماره تماس
-  address   String? // نشانی پستی
-  postalCode String? // کد پستی ۱۰ رقمی گیرنده
-  quantity  Int      @default(1) // تعداد
-  note      String? // توضیح سفارش‌دهنده
-  amount    Int? // مبلغ کلِ سفارش به تومان (قیمت × تعداد) در لحظهٔ ثبت
-  method    String? // روش پرداخت: online | manual
-  paidAt    DateTime? // زمان پرداخت موفق آنلاین
+  id             String    @id @default(cuid())
+  bookId         String
+  book           Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  userId         String? // اگر کاربرِ واردشده سفارش داده باشد
+  name           String // نام سفارش‌دهنده
+  phone          String // شماره تماس
+  address        String? // نشانی پستی
+  postalCode     String? // کد پستی ۱۰ رقمی گیرنده
+  quantity       Int       @default(1) // تعداد
+  note           String? // توضیح سفارش‌دهنده
+  amount         Int? // مبلغ کلِ سفارش به تومان (قیمت × تعداد) در لحظهٔ ثبت
+  method         String? // روش پرداخت: online | manual
+  paidAt         DateTime? // زمان پرداخت موفق آنلاین
   gatewayTrackId String? // شناسهٔ تراکنشِ زیبال (trackId)
   gatewayRefId   String? // شمارهٔ پیگیری/مرجعِ درگاه پس از verify موفق
-  status    String   @default("new") // new | contacted | paid | shipped | canceled
-  adminNote String? // یادداشت ادمین
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  status         String    @default("new") // new | contacted | paid | shipped | canceled
+  adminNote      String? // یادداشت ادمین
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   reminderSmsClaimedAt DateTime? // قفل موقت هنگام تلاش برای ارسال یادآوری (ضد race-condition)؛ اگر ارسال ناموفق شود پاک می‌شود
   reminderSmsSentAt    DateTime? // زمان ارسال موفقِ پیامک یادآوریِ سبد رهاشده؛ فقط پس از موفقیت واقعی ثبت می‌شود
@@ -781,21 +781,21 @@ model AuditLog {
 // در سرور با isManager محافظت شده‌اند. نام و نقشِ نویسنده در همان لحظه کپی می‌شود تا
 // تغییر نقش یا حذف حساب، تاریخچهٔ گزارش‌ها را بی‌معنا نکند.
 model StaffReport {
-  id         String    @id @default(cuid())
+  id         String               @id @default(cuid())
   authorId   String
   authorName String
   authorRole String // admin | editor (در لحظهٔ ثبت)
   title      String
   body       String
-  category   String    @default("report") // report | issue | request
-  status     String    @default("open") // open | done
+  category   String               @default("report") // report | issue | request
+  status     String               @default("open") // open | done
   targetId   String? // گیرندهٔ گزارش؛ null یعنی «همهٔ تیم»
   targetName String? // نام گیرنده در لحظهٔ ثبت (تا تغییر نام/حذف حساب تاریخچه را خراب نکند)
   doneById   String?
   doneByName String?
   doneAt     DateTime?
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
   comments   StaffReportComment[]
 
   @@index([createdAt])
@@ -822,13 +822,13 @@ model StaffReportComment {
 // direct → گفت‌وگوی خصوصیِ دونفره که فقط همان دو نفر می‌بینند (حتی ادمینِ دیگر هم نه).
 // عضویت از روی همین ستون‌ها در سرور بررسی می‌شود؛ هیچ مسیری بدون آن بررسی اجرا نمی‌شود.
 model StaffChatThread {
-  id            String   @id @default(cuid())
-  kind          String   @default("direct") // group | direct
-  pairKey       String   @unique // "group" برای گروهی، وگرنه دو شناسهٔ کاربر مرتب‌شده با «|»
+  id            String             @id @default(cuid())
+  kind          String             @default("direct") // group | direct
+  pairKey       String             @unique // "group" برای گروهی، وگرنه دو شناسهٔ کاربر مرتب‌شده با «|»
   userAId       String? // فقط در direct
   userBId       String? // فقط در direct
-  lastMessageAt DateTime @default(now())
-  createdAt     DateTime @default(now())
+  lastMessageAt DateTime           @default(now())
+  createdAt     DateTime           @default(now())
   messages      StaffChatMessage[]
   reads         StaffChatRead[]
 
@@ -864,18 +864,18 @@ model StaffChatRead {
 
 // ── برداشتگرام؛ نشست مستقل برای حساب‌های قدیمی، اتصال به حساب سایت برای کاربران واردشده ───────────────
 model SocialAccount {
-  id          String   @id @default(cuid())
-  userId      String?  @unique
-  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  phone       String   @unique
-  username    String   @unique
+  id          String          @id @default(cuid())
+  userId      String?         @unique
+  user        User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  phone       String          @unique
+  username    String          @unique
   displayName String
   photoUrl    String?
   bio         String?
-  active      Boolean  @default(true)
-  blocked     Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  active      Boolean         @default(true)
+  blocked     Boolean         @default(false)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
   sessions    SocialSession[]
   posts       SocialPost[]
   likes       SocialLike[]
@@ -898,7 +898,7 @@ model SocialOtpCode {
   id        String   @id @default(cuid())
   phone     String
   code      String
-  purpose   String   // signup | login
+  purpose   String // signup | login
   expiresAt DateTime
   used      Boolean  @default(false)
   createdAt DateTime @default(now())
@@ -909,20 +909,20 @@ model SocialOtpCode {
 // یک محتوای کاربرساخته: پست ماندگار یا استوری ۲۴ ساعته؛ هر دو همان لحظهٔ ارسال منتشر می‌شوند
 // (بدون تأیید مدیر) — مدیر و ادیتور فقط می‌توانند بعداً هر مطلبی را حذف کنند.
 model SocialPost {
-  id           String    @id @default(cuid())
+  id           String          @id @default(cuid())
   authorId     String
-  author       SocialAccount @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  kind         String    @default("post") // post | story
+  author       SocialAccount   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  kind         String          @default("post") // post | story
   imageUrl     String? // عکسِ آپلودی (/media/…)؛ برای استوری اجباری است
   aparatUrl    String? // ویدیوی آپارات (فقط پست) — ویدیو روی سرور خودمان ذخیره نمی‌شود
   caption      String?
-  publishedAt  DateTime  @default(now()) // مبنای ترتیب فید
+  publishedAt  DateTime        @default(now()) // مبنای ترتیب فید
   expiresAt    DateTime? // فقط استوری: publishedAt + ۲۴ ساعت
-  likeCount    Int       @default(0)
-  commentCount Int       @default(0)
-  reportCount  Int       @default(0)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  likeCount    Int             @default(0)
+  commentCount Int             @default(0)
+  reportCount  Int             @default(0)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
   likes        SocialLike[]
   comments     SocialComment[]
   reports      SocialReport[]
@@ -933,26 +933,26 @@ model SocialPost {
 }
 
 model SocialLike {
-  id        String     @id @default(cuid())
+  id        String        @id @default(cuid())
   postId    String
-  post      SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  post      SocialPost    @relation(fields: [postId], references: [id], onDelete: Cascade)
   userId    String
   user      SocialAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime   @default(now())
+  createdAt DateTime      @default(now())
 
   @@unique([postId, userId])
   @@index([userId])
 }
 
 model SocialComment {
-  id         String     @id @default(cuid())
-  postId     String
-  post       SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
-  authorId   String
-  author     SocialAccount @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  body       String
-  createdAt  DateTime   @default(now())
-  reports    SocialReport[]
+  id        String         @id @default(cuid())
+  postId    String
+  post      SocialPost     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    SocialAccount  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime       @default(now())
+  reports   SocialReport[]
 
   @@index([postId, createdAt])
   @@index([authorId])
@@ -1296,24 +1296,24 @@ model SmsNotificationQueue {
 // تفکیک عمدی: «عنوان» در سایت دیده می‌شود، ولی «کپشن» فقط متن همراهِ ارسال به
 // کانال‌های پیام‌رسان است و هیچ مسیر عمومی آن را برنمی‌گرداند.
 model LearningVideo {
-  id          String   @id @default(cuid())
-  title       String
-  videoUrl    String
-  coverUrl    String?
-  width       Int?
-  height      Int?
-  durationSec Int?
-  sortOrder   Int      @default(0)
-  published   Boolean  @default(true)
+  id           String    @id @default(cuid())
+  title        String
+  videoUrl     String
+  coverUrl     String?
+  width        Int?
+  height       Int?
+  durationSec  Int?
+  sortOrder    Int       @default(0)
+  published    Boolean   @default(true)
   // فقط برای کپشن کانال؛ در هیچ کوئری عمومی انتخاب نمی‌شود.
-  caption     String?
+  caption      String?
   baleSentAt   DateTime?
   eitaaSentAt  DateTime?
   rubikaSentAt DateTime?
   channelError Json?
-  createdById String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   @@index([published, sortOrder])
 }
@@ -1338,30 +1338,30 @@ model SmsMessage {
 }
 
 model Form {
-  id          String   @id @default(cuid())
-  slug        String   @unique
-  title       String
-  description String   @default("")
-  status      String   @default("draft") // draft | published | closed
-  fields      Json     @default("[]")
-  submitText  String   @default("ارسال فرم")
-  successText String   @default("پاسخ شما ثبت شد. ممنون!")
-  notifyBale  Boolean  @default(true)
-  posterImage String? // پوستر/تصویر بالای فرم عمومی (آپلودشده یا نشانی https)
-  smsToRespondent Boolean @default(true) // پس از ثبت، پیامک تأیید به شمارهٔ پاسخ‌دهنده برود (پیش‌فرض روشن)
-  smsWorkshop String? // نام ورکشاپ برای پارامتر WORKSHOP در قالب پیامک؛ خالی = عنوان فرم
+  id                  String         @id @default(cuid())
+  slug                String         @unique
+  title               String
+  description         String         @default("")
+  status              String         @default("draft") // draft | published | closed
+  fields              Json           @default("[]")
+  submitText          String         @default("ارسال فرم")
+  successText         String         @default("پاسخ شما ثبت شد. ممنون!")
+  notifyBale          Boolean        @default(true)
+  posterImage         String? // پوستر/تصویر بالای فرم عمومی (آپلودشده یا نشانی https)
+  smsToRespondent     Boolean        @default(true) // پس از ثبت، پیامک تأیید به شمارهٔ پاسخ‌دهنده برود (پیش‌فرض روشن)
+  smsWorkshop         String? // نام ورکشاپ برای پارامتر WORKSHOP در قالب پیامک؛ خالی = عنوان فرم
   // ثبت‌نام پرداخت‌دار (مثلاً شهریهٔ ورکشاپ): پس از تکمیل فرم، کاربر به درگاه می‌رود.
-  paymentEnabled  Boolean @default(false)
-  paymentAmount   Int? // مبلغ به تومان
-  paymentTitle    String? // بابت پرداخت، مثل «شهریهٔ ورکشاپ بازیگری»
-  paymentOptional Boolean @default(false) // پرداخت اختیاری (حمایت/کمک)
-  paymentInstallments Int @default(1) // تعداد اقساط (۱ = پرداخت یک‌جا)
-  paymentIntervalDays Int @default(30) // فاصلهٔ اقساط بعدی به روز
-  createdById String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  responses   FormResponse[]
-  views       FormView[]
+  paymentEnabled      Boolean        @default(false)
+  paymentAmount       Int? // مبلغ به تومان
+  paymentTitle        String? // بابت پرداخت، مثل «شهریهٔ ورکشاپ بازیگری»
+  paymentOptional     Boolean        @default(false) // پرداخت اختیاری (حمایت/کمک)
+  paymentInstallments Int            @default(1) // تعداد اقساط (۱ = پرداخت یک‌جا)
+  paymentIntervalDays Int            @default(30) // فاصلهٔ اقساط بعدی به روز
+  createdById         String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+  responses           FormResponse[]
+  views               FormView[]
 
   @@index([status, updatedAt])
 }
@@ -1402,22 +1402,22 @@ model SiteVisit {
 }
 
 model FormResponse {
-  id        String   @id @default(cuid())
-  formId    String
-  form      Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
-  data      Json
-  ip        String?
-  userAgent String?
-  isRead    Boolean  @default(false)
+  id             String            @id @default(cuid())
+  formId         String
+  form           Form              @relation(fields: [formId], references: [id], onDelete: Cascade)
+  data           Json
+  ip             String?
+  userAgent      String?
+  isRead         Boolean           @default(false)
   // وضعیت پرداختِ همین پاسخ: none (فرم رایگان) | pending | paid | canceled | failed
-  paymentStatus  String    @default("none")
+  paymentStatus  String            @default("none")
   paymentAmount  Int? // مبلغ به تومان در لحظهٔ ثبت
   gatewayTrackId String? // شناسهٔ تراکنش زیبال
   gatewayRefId   String? // شمارهٔ پیگیری درگاه پس از تأیید
   paidAt         DateTime?
-  payToken       String? @unique // لینک امن پرداخت اقساط بعدی برای همین پاسخ
-  createdAt DateTime @default(now())
-  installments FormInstallment[]
+  payToken       String?           @unique // لینک امن پرداخت اقساط بعدی برای همین پاسخ
+  createdAt      DateTime          @default(now())
+  installments   FormInstallment[]
 
   // یادآوری پیامکیِ ثبت‌نام نیمه‌کاره (پرداخت‌نشده): قفل موقت ضد اجرای هم‌زمان و
   // زمان ارسال موفق. فقط پس از موفقیت پر می‌شود تا یک نفر بیشتر از یک یادآوری نگیرد.
@@ -1478,23 +1478,23 @@ model FormInstallment {
 // وب‌هوک رویداد تماس تلفنچی (ringing/hangup) هر تماس را با cuid یکتا نگه
 // می‌دارد و همهٔ رویدادهای خام همان تماس در TelefonchyCallEvent می‌مانند.
 model TelefonchyCall {
-  id            String   @id @default(cuid())
-  cuid          String   @unique
-  serviceId     String   @default("")
-  direction     String   @default("incoming") // incoming | outgoing
-  src           String   @default("")
-  dest          String   @default("")
+  id            String                 @id @default(cuid())
+  cuid          String                 @unique
+  serviceId     String                 @default("")
+  direction     String                 @default("incoming") // incoming | outgoing
+  src           String                 @default("")
+  dest          String                 @default("")
   customerPhone String? // شمارهٔ طرف مشتری (ورودی: src، خروجی: dest) به شکل 09...
-  trunkNumber   String   @default("")
-  trunkName     String   @default("")
-  status        String   @default("ringing") // ringing | hangup
+  trunkNumber   String                 @default("")
+  trunkName     String                 @default("")
+  status        String                 @default("ringing") // ringing | hangup
   occurredAt    DateTime? // زمان وقوع آخرین رویداد (UTC)
-  firstEventAt  DateTime @default(now())
-  lastEventAt   DateTime @default(now())
+  firstEventAt  DateTime               @default(now())
+  lastEventAt   DateTime               @default(now())
   hangupAt      DateTime?
-  eventsCount   Int      @default(0)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  eventsCount   Int                    @default(0)
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
   events        TelefonchyCallEvent[]
   reports       TelefonchyCallReport[]
 
@@ -1506,16 +1506,16 @@ model TelefonchyCall {
 // هر رویداد دریافتی از وب‌هوک (بدون توکن) به‌صورت خام نگه داشته می‌شود تا
 // خط زمانی هر تماس و عیب‌یابی بدون از دست رفتن داده ممکن باشد.
 model TelefonchyCallEvent {
-  id          String         @id @default(cuid())
-  callId      String
-  call        TelefonchyCall @relation(fields: [callId], references: [id], onDelete: Cascade)
-  event       String         @default("ringing") // ringing | hangup
-  type        String         @default("incoming") // incoming | outgoing
-  src         String         @default("")
-  dest        String         @default("")
-  occurredAt  DateTime?
-  payload     Json           @default("{}")
-  receivedAt  DateTime       @default(now())
+  id         String         @id @default(cuid())
+  callId     String
+  call       TelefonchyCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  event      String         @default("ringing") // ringing | hangup
+  type       String         @default("incoming") // incoming | outgoing
+  src        String         @default("")
+  dest       String         @default("")
+  occurredAt DateTime?
+  payload    Json           @default("{}")
+  receivedAt DateTime       @default(now())
 
   @@index([callId, receivedAt])
   @@index([receivedAt])
@@ -1669,4 +1669,338 @@ model PlayLead {
   @@index([phone])
   @@index([status, createdAt])
   @@index([gameSlug, createdAt])
+}
+
+// =====================================================================
+// اتوماسیون نامه‌نگاری اداری (مکاتبات درون‌سازمانی و برون‌سازمانی)
+// =====================================================================
+
+// واحد سازمانی (مدیریت، معاونت، دبیرخانه و…). parentId چارت درختی را می‌سازد.
+model OrgUnit {
+  id            String    @id @default(cuid())
+  name          String
+  code          String? // کد اختصاری واحد (در پیش‌شمارهٔ شماره نامه)
+  description   String?
+  parentId      String?
+  parent        OrgUnit?  @relation("OrgUnitTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children      OrgUnit[] @relation("OrgUnitTree")
+  headUserId    String? // مسئول واحد (شناسهٔ کاربر؛ بدون رابطه تا حذف کاربر اثری روی واحد نگذارد)
+  headName      String?
+  phone         String?
+  email         String?
+  isSecretariat Boolean   @default(false) // دبیرخانه: ثبت و شماره‌گذاری نامه‌ها
+  active        Boolean   @default(true)
+  sortOrder     Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  members       OrgUnitMember[]
+  sourceLetters Letter[]             @relation("LetterSourceUnit")
+  targetLetters Letter[]             @relation("LetterTargetUnit")
+  referrals     LetterReferral[]
+  workflowSteps LetterWorkflowStep[]
+  recipients    LetterRecipient[]
+
+  @@index([parentId])
+  @@index([active, sortOrder])
+}
+
+// عضویت کارکنان در واحد سازمانی
+model OrgUnitMember {
+  id        String   @id @default(cuid())
+  unitId    String
+  unit      OrgUnit  @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  userId    String
+  role      String   @default("member") // manager | member | secretariat
+  createdAt DateTime @default(now())
+
+  @@unique([unitId, userId])
+  @@index([userId])
+}
+
+// طرف مکاتبه بیرون از سازمان (سازمان، شرکت، شخص…)
+model Counterparty {
+  id             String   @id @default(cuid())
+  name           String
+  type           String   @default("organization") // organization | person | government | company | other
+  nationalId     String?
+  phone          String?
+  email          String?
+  address        String?
+  postalCode     String?
+  representative String? // نام رابط/مسئول
+  contactTitle   String?
+  notes          String?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  letters Letter[]
+
+  @@index([name])
+  @@index([active])
+}
+
+// نامه / مکاتبه (وارده، صادره، داخلی)
+model Letter {
+  id         String  @id @default(cuid())
+  publicCode String? @unique // کد رهگیری/استعلام برای پیگیری بیرونی
+  kind       String  @default("outgoing") // incoming | outgoing | internal
+  docType    String  @default("letter") // letter | circular | directive | instruction | report | minutes | notice | invitation | other
+  subject    String
+  body       String  @default("")
+  summary    String?
+
+  // شماره‌ها
+  registerNo   String? // شماره ثبت دفتر اندیکاتور (خودکار)
+  indicatorNo  String? // شماره اندیکاتور صادره/داخلی (خودکار)
+  letterNo     String? // شماره خود نامه / شماره نامه وارده
+  archiveNo    String? // شماره بایگانی
+  sequenceYear Int? // سال شمسی ثبت
+  registerSeq  Int? // عدد سری ثبت در سال
+
+  priority        String   @default("normal") // normal | urgent | very_urgent | instant
+  confidentiality String   @default("normal") // normal | confidential | secret
+  status          String   @default("draft") // draft | registered | in_progress | pending_signature | signed | dispatched | answered | archived | canceled
+  deliveryMethod  String? // in_person | post | courier | email | fax | system | other
+  pageCount       Int?
+  copies          Int?     @default(1)
+  tags            String[] @default([])
+
+  // فرستنده/گیرنده بیرون‌سازمانی
+  senderName     String?
+  senderTitle    String?
+  senderOrg      String?
+  recipientName  String?
+  recipientTitle String?
+  recipientOrg   String?
+  counterpartyId String?
+  counterparty   Counterparty? @relation(fields: [counterpartyId], references: [id], onDelete: SetNull)
+
+  // واحدهای سازمانی مبدأ/مقصد
+  sourceUnitId String?
+  sourceUnit   OrgUnit? @relation("LetterSourceUnit", fields: [sourceUnitId], references: [id], onDelete: SetNull)
+  targetUnitId String?
+  targetUnit   OrgUnit? @relation("LetterTargetUnit", fields: [targetUnitId], references: [id], onDelete: SetNull)
+
+  // تاریخ‌ها: رشته‌های YYYY-MM-DD به وقت تهران برای تاریخ تقویمی، DateTime برای لحظه
+  letterDate   String?
+  receivedDate String?
+  dueDate      String?
+  sentAt       DateTime?
+  archivedAt   DateTime?
+  closedAt     DateTime?
+
+  // اتصال پاسخ
+  inReplyToId String?
+  inReplyTo   Letter?  @relation("LetterReply", fields: [inReplyToId], references: [id], onDelete: SetNull)
+  replies     Letter[] @relation("LetterReply")
+
+  createdById   String?
+  createdByName String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  attachments   LetterAttachment[]
+  recipients    LetterRecipient[]
+  signatures    LetterSignature[]
+  workflowSteps LetterWorkflowStep[]
+  referrals     LetterReferral[]
+  followups     LetterFollowUp[]
+  events        LetterEvent[]
+  notes         LetterNote[]
+
+  @@index([kind, status])
+  @@index([createdAt])
+  @@index([sourceUnitId])
+  @@index([targetUnitId])
+  @@index([dueDate])
+  @@index([registerNo])
+  @@index([indicatorNo])
+  @@index([inReplyToId])
+}
+
+// پیوست نامه (فایل در uploads/letters و فقط از مسیر احرازشده دانلود می‌شود)
+model LetterAttachment {
+  id             String   @id @default(cuid())
+  letterId       String
+  letter         Letter   @relation(fields: [letterId], references: [id], onDelete: Cascade)
+  name           String // نام نمایشی
+  originalName   String?
+  storedName     String // نام فایل در uploads/letters
+  mime           String?
+  size           Int?
+  uploadedById   String?
+  uploadedByName String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@index([letterId])
+}
+
+// گیرندگان داخلی نامه (به / رونوشت / رونوشت پنهان)
+model LetterRecipient {
+  id        String    @id @default(cuid())
+  letterId  String
+  letter    Letter    @relation(fields: [letterId], references: [id], onDelete: Cascade)
+  kind      String    @default("to") // to | cc | bcc
+  userId    String?
+  userName  String?
+  unitId    String?
+  unit      OrgUnit?  @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  seenAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([letterId])
+  @@index([userId])
+  @@index([unitId])
+}
+
+// امضاکننده/پاراف‌گیرندگان نامه
+model LetterSignature {
+  id        String    @id @default(cuid())
+  letterId  String
+  letter    Letter    @relation(fields: [letterId], references: [id], onDelete: Cascade)
+  userId    String
+  userName  String    @default("")
+  title     String? // سمت امضاکننده
+  role      String    @default("signer") // signer | paraph | approver
+  status    String    @default("pending") // pending | signed | rejected
+  comment   String?
+  order     Int       @default(0)
+  signedAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([letterId, order])
+  @@index([userId, status])
+}
+
+// مراحل گردش کار نامه
+model LetterWorkflowStep {
+  id          String    @id @default(cuid())
+  letterId    String
+  letter      Letter    @relation(fields: [letterId], references: [id], onDelete: Cascade)
+  title       String?
+  action      String    @default("review") // review | approve | sign | execute | inform
+  userId      String?
+  userName    String?
+  unitId      String?
+  unit        OrgUnit?  @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  status      String    @default("pending") // pending | active | done | rejected | skipped
+  comment     String?
+  order       Int       @default(0)
+  activatedAt DateTime?
+  actedAt     DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([letterId, order])
+  @@index([userId, status])
+  @@index([unitId, status])
+}
+
+// ارجاع نامه به کارمند/واحد همراه دستور و مهلت
+model LetterReferral {
+  id           String           @id @default(cuid())
+  letterId     String
+  letter       Letter           @relation(fields: [letterId], references: [id], onDelete: Cascade)
+  fromUserId   String?
+  fromUserName String           @default("")
+  fromUnitId   String?
+  toUserId     String?
+  toUserName   String?
+  toUnitId     String?
+  toUnit       OrgUnit?         @relation(fields: [toUnitId], references: [id], onDelete: SetNull)
+  note         String           @default("") // شرح ارجاع
+  instruction  String? // دستور/بند دستور
+  priority     String           @default("normal") // normal | urgent | very_urgent
+  dueDate      String? // YYYY-MM-DD
+  status       String           @default("new") // new | seen | in_progress | done | returned | canceled
+  result       String?
+  seenAt       DateTime?
+  doneAt       DateTime?
+  parentId     String?
+  parent       LetterReferral?  @relation("ReferralChain", fields: [parentId], references: [id], onDelete: SetNull)
+  children     LetterReferral[] @relation("ReferralChain")
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([letterId])
+  @@index([toUserId, status])
+  @@index([toUnitId, status])
+  @@index([dueDate])
+}
+
+// پیگیری و مهلت نامه
+model LetterFollowUp {
+  id            String    @id @default(cuid())
+  letterId      String
+  letter        Letter    @relation(fields: [letterId], references: [id], onDelete: Cascade)
+  title         String?
+  note          String    @default("")
+  dueDate       String? // YYYY-MM-DD
+  userId        String? // مسئول پیگیری
+  userName      String?
+  done          Boolean   @default(false)
+  doneAt        DateTime?
+  createdById   String?
+  createdByName String    @default("")
+  createdAt     DateTime  @default(now())
+
+  @@index([letterId])
+  @@index([done, dueDate])
+}
+
+// خط زمانی و رویدادهای نامه
+model LetterEvent {
+  id        String   @id @default(cuid())
+  letterId  String
+  letter    Letter   @relation(fields: [letterId], references: [id], onDelete: Cascade)
+  type      String // created | registered | updated | referred | referral_done | workflow | signature | signed | dispatched | archived | status | comment | attachment | followup | reply | note
+  message   String
+  userId    String?
+  userName  String   @default("")
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([letterId, createdAt])
+}
+
+// یادداشت داخلی روی نامه
+model LetterNote {
+  id        String   @id @default(cuid())
+  letterId  String
+  letter    Letter   @relation(fields: [letterId], references: [id], onDelete: Cascade)
+  body      String
+  userId    String?
+  userName  String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([letterId, createdAt])
+}
+
+// قالب نامه/بخشنامه با متن آماده
+model LetterTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  kind        String   @default("outgoing") // outgoing | internal | incoming
+  docType     String   @default("letter")
+  subject     String?
+  body        String   @default("")
+  letterhead  String? // متن سربرگ/بالای نامه
+  signerTitle String?
+  variables   String[] @default([])
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([active, sortOrder])
+}
+
+// شمارندهٔ خودافزای شماره ثبت/اندیکاتور به تفکیک سال شمسی و نوع
+model LetterSequence {
+  id        String   @id @default(cuid())
+  key       String   @unique // مثلاً 1405:incoming
+  value     Int      @default(0)
+  updatedAt DateTime @updatedAt
 }

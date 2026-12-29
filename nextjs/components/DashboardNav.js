@@ -78,6 +78,7 @@ const MANAGER_GROUPS = [
       { key: 'forms', href: '/dashboard/admin/forms', icon: 'clipboard', label: 'فرم‌ساز' },
       { key: 'sms', href: '/dashboard/admin/sms', icon: 'megaphone', label: 'پیامک‌ها' },
       { key: 'calls', href: '/dashboard/admin/calls', icon: 'phone', label: 'تماس‌ها (تلفن گویا)' },
+      { key: 'letters', href: '/dashboard/admin/letters', icon: 'fileText', label: 'اتوماسیون نامه‌نگاری' },
     ],
   },
   {

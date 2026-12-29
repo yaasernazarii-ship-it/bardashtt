@@ -847,6 +847,21 @@ export const CONTENT_GROUPS = [
       { key: 'cp.footer.copyright', label: 'فوتر صفحه — متن کپی‌رایت', type: 'text', default: '© برداشت سینمای پارس — تمامی حقوق محفوظ است.' },
     ],
   },
+  {
+    id: 'letters',
+    title: 'اتوماسیون نامه‌نگاری (سربرگ و امضای نامه)',
+    fields: [
+      { key: 'letters.orgName', label: 'نام سازمان (سربرگ نامه)', type: 'text', default: 'خانواده برداشت' },
+      { key: 'letters.orgUnitLine', label: 'نام واحد/شرکت زیر عنوان', type: 'text', default: 'آموزشگاه آزاد سینمایی تک‌برداشت' },
+      { key: 'letters.address', label: 'نشانی', type: 'text', default: '' },
+      { key: 'letters.phone', label: 'تلفن', type: 'text', default: '' },
+      { key: 'letters.email', label: 'ایمیل', type: 'text', default: '' },
+      { key: 'letters.website', label: 'وب‌سایت', type: 'text', default: 'bardashtt.com' },
+      { key: 'letters.letterhead', label: 'متن ثابت سربرگ (اختیاری؛ پایین سربرگ چاپ می‌شود)', type: 'textarea', default: '' },
+      { key: 'letters.footer', label: 'پانویس نامه (نشانی/تلفن پایین برگه)', type: 'textarea', default: '' },
+      { key: 'letters.signatureTitle', label: 'سمت پیش‌فرض امضاکننده', type: 'text', default: 'مدیر مجموعه' },
+    ],
+  },
   ...FORM_GROUPS,
   ...SEO_GROUPS,
 ];

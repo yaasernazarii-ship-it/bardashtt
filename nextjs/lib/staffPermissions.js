@@ -35,6 +35,7 @@ export const STAFF_PERMISSION_GROUPS = [
       { key: 'social', label: 'برداشتگرام', description: 'انتشار رسمی و نظارت بر محتوا' },
       { key: 'sms', label: 'پیامک‌ها', description: 'مشاهدهٔ اعتبار، ویرایش متن پیامک‌ها و ارسال پیامک' },
       { key: 'calls', label: 'تماس‌ها (تلفن گویا)', description: 'اتصال تلفنچی، مشاهدهٔ تماس‌ها و تماس سریع' },
+      { key: 'letters', label: 'اتوماسیون نامه‌نگاری', description: 'ثبت، شماره‌گذاری، ارجاع، امضا، بایگانی و گزارش مکاتبات اداری' },
     ],
   },
   {
@@ -119,6 +120,7 @@ const ADMIN_SEGMENTS = {
   analytics: 'analytics',
   sms: 'sms',
   calls: 'calls',
+  letters: 'letters',
   play: 'play-games',
 };
 
@@ -157,7 +159,7 @@ export function permissionForPath(pathname) {
   return null;
 }
 
-const UPLOAD_PERMISSIONS = new Set(['resumes', 'posts', 'content', 'books', 'courses', 'certificates', 'ai-knowledge', 'social', 'enrollments']);
+const UPLOAD_PERMISSIONS = new Set(['resumes', 'posts', 'content', 'books', 'courses', 'certificates', 'ai-knowledge', 'social', 'enrollments', 'letters']);
 
 export function canAccessPath(user, pathname) {
   if (isFullManager(user)) return true;
