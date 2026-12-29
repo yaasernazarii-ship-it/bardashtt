@@ -55,33 +55,62 @@ dns_state() {
 # افتاد: سایت حدود ۶ ساعت از بیرون قطع بود، ترافیک ورودی صفر شد، ولی هیچ
 # هشداری نیامد چون همهٔ بررسی‌ها از داخل سرور انجام می‌شد. اینجا از چند گرهٔ
 # بیرونی پرسیده می‌شود. نتیجه ۱۰ دقیقه کش می‌شود تا به محدودیت نرخ نخوریم.
-ext_probe() {
-  local resp rid result
-  resp=$(curl -s -m 15 -H 'Accept: application/json' \
-    "https://check-host.net/check-http?host=https%3A%2F%2F${PRIMARY}%2F&max_nodes=3" 2>/dev/null) || { echo unknown; return; }
-  rid=$(printf '%s' "$resp" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("request_id",""))' 2>/dev/null)
-  [ -n "$rid" ] || { echo unknown; return; }
-  sleep 22
-  result=$(curl -s -m 15 -H 'Accept: application/json' "https://check-host.net/check-result/${rid}" 2>/dev/null)
-  printf '%s' "$result" | python3 -c '
+#
+# اصل مهم: فقط نتیجهٔ قطعی و کامل «down» پذیرفته می‌شود. گره‌ای که هنوز پاسخ
+# نداده یا خطای سرویس سنجش داده، «قطع» حساب نمی‌شود و برای «down» باید
+# دست‌کم دو گرهٔ مستقل خطای قطعی (پاسخ غیر ۲۰۰ یا تایم‌اوت) بدهند.
+ext_parse() {
+  python3 -c '
 import sys, json
 try:
     d = json.load(sys.stdin)
 except Exception:
-    print("unknown"); sys.exit()
-oks = fails = 0
+    print("pending"); sys.exit()
+if not isinstance(d, dict):
+    print("pending"); sys.exit()
+oks = fails = pending = 0
 for v in d.values():
-    if not v:
-        continue
+    # نود بدون نتیجه یا نتیجهٔ ناقص یعنی سنجش هنوز تمام نشده؛ هرگز «قطع» حساب نمی‌شود.
+    if not isinstance(v, list) or not v:
+        pending += 1; continue
     r = v[0]
-    if isinstance(r, list) and r and r[0] == 1:
+    if not isinstance(r, list) or not r:
+        pending += 1; continue
+    status = r[0]
+    if status == 1:
         oks += 1
-    else:
+    elif status == 0:
         fails += 1
-print("ok" if oks > 0 else ("down" if fails > 0 else "unknown"))
+    else:
+        pending += 1
+if oks > 0:
+    print("ok")
+elif pending > 0:
+    print("pending")
+elif fails >= 2:
+    print("down")
+else:
+    print("unknown")
 ' 2>/dev/null || echo unknown
 }
 
+ext_probe() {
+  local resp rid result verdict i
+  resp=$(curl -s -m 15 -H 'Accept: application/json' \
+    "https://check-host.net/check-http?host=https%3A%2F%2F${PRIMARY}%2F&max_nodes=3" 2>/dev/null) || { echo unknown; return; }
+  rid=$(printf '%s' "$resp" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("request_id",""))' 2>/dev/null)
+  [ -n "$rid" ] || { echo unknown; return; }
+  verdict=pending
+  for i in 1 2 3 4 5 6; do
+    sleep 5
+    result=$(curl -s -m 10 -H 'Accept: application/json' "https://check-host.net/check-result/${rid}" 2>/dev/null)
+    verdict=$(printf '%s' "$result" | ext_parse)
+    [ "$verdict" != "pending" ] && break
+  done
+  case "$verdict" in ok|down) echo "$verdict" ;; *) echo unknown ;; esac
+}
+
+# خروجی: "<وضعیت> <تازه؟>" — تازه یعنی همین اجرا سنجش واقعی انجام شده، نه کش.
 ext_state() {
   local now cached_at cached_val v
   now=$(date +%s)
@@ -92,15 +121,16 @@ ext_state() {
     case "$cached_at" in ''|*[!0-9]*) cached_at=0 ;; esac
   fi
   if [ -n "$cached_val" ] && [ "$cached_val" != "unknown" ] && [ $((now - cached_at)) -lt "$EXT_TTL" ]; then
-    echo "$cached_val"; return
+    echo "$cached_val 0"; return
   fi
   v=$(ext_probe)
   # فقط نتیجهٔ قطعی کش می‌شود؛ «unknown» یعنی سرویس سنجش در دسترس نبود و
   # نباید مثل «سالم» یا «خراب» تلقی شود.
   if [ "$v" != "unknown" ]; then
-    printf '%s\n%s\n' "$now" "$v" > "$EXT_FILE"
+    printf '%s\n%s\n' "$(date +%s)" "$v" > "$EXT_FILE"
+    echo "$v 1"; return
   fi
-  echo "$v"
+  echo "$v 0"
 }
 
 # اعلام دوبارهٔ آدرس به شبکه و تمدید اجارهٔ DHCP. اگر ترافیک ورودی به خاطر
@@ -163,21 +193,29 @@ dns=$(dns_state "$PRIMARY" "$local_ip")
 ext=unknown
 inbound_strikes=0
 if [ "$app" = "ok" ] && [ "$primary" = "ok" ]; then
-  ext=$(ext_state)
+  ext_pair=$(ext_state)
+  ext="${ext_pair%% *}"
+  ext_fresh="${ext_pair##* }"
   if [ "$ext" = "down" ]; then
-    inbound_strikes=$(cat "$INBOUND_STRIKES" 2>/dev/null || echo 0)
-    case "$inbound_strikes" in ''|*[!0-9]*) inbound_strikes=0 ;; esac
-    inbound_strikes=$((inbound_strikes + 1))
-    echo "$inbound_strikes" > "$INBOUND_STRIKES"
-    net_nudge
-    # اگر دو دور پیاپی (حدود ۲۰ دقیقه) نودل هم جواب نداد، اتصال شبکه را از نو
-    # برقرار می‌کنیم. این کار یک قطع کوتاه دارد، ولی وقتی سایت از بیرون قطع
-    # است و مسیر برنگشته، تنها اقدامی است که از سمت سرور ممکن است.
-    if [ "$inbound_strikes" -ge 2 ]; then
-      logger -t site-guard "inbound still down after nudges; restarting systemd-networkd"
-      systemctl restart systemd-networkd 2>/dev/null || true
-      sleep 10
-      echo 0 > "$INBOUND_STRIKES"
+    # فقط سنجش تازه یک «دور» تازه حساب می‌شود؛ نتیجهٔ کش‌شده نباید همان
+    # قطعی را دوباره بشمارد، وگرنه یک نتیجهٔ منفی چند بار پشت سر هم شبکه
+    # را ری‌استارت می‌کند در حالی که سایت سالم است.
+    if [ "$ext_fresh" = "1" ]; then
+      inbound_strikes=$(cat "$INBOUND_STRIKES" 2>/dev/null || echo 0)
+      case "$inbound_strikes" in ''|*[!0-9]*) inbound_strikes=0 ;; esac
+      inbound_strikes=$((inbound_strikes + 1))
+      echo "$inbound_strikes" > "$INBOUND_STRIKES"
+      net_nudge
+      # اگر دو سنجش تازهٔ پیاپی (حدود ۲۰ دقیقه) جواب نداد، اتصال شبکه را از نو
+      # برقرار می‌کنیم. این کار یک قطع کوتاه دارد، ولی وقتی سایت از بیرون قطع
+      # است و مسیر برنگشته، تنها اقدامی است که از سمت سرور ممکن است.
+      if [ "$inbound_strikes" -ge 2 ]; then
+        logger -t site-guard "inbound still down after nudges; restarting systemd-networkd"
+        systemctl restart systemd-networkd 2>/dev/null || true
+        sleep 10
+        echo 0 > "$INBOUND_STRIKES"
+        rm -f "$EXT_FILE"
+      fi
     fi
   else
     echo 0 > "$INBOUND_STRIKES"
