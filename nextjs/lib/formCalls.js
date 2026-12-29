@@ -77,7 +77,7 @@ export function relativeDay(dayKey, todayKey = tehranDayKey()) {
 // وضعیت پرونده از روی آخرین گزارش.
 // key: none | overdue | today | scheduled | closed | done
 export function callStatus(call, todayKey = tehranDayKey()) {
-  if (!call) return { key: 'none', label: 'تماس نشده' };
+  if (!call) return { key: 'none', label: 'بدون گزارش' };
   const next = call.nextFollowUpOn;
   if (isDayKey(next)) {
     if (next < todayKey) {

@@ -50,7 +50,7 @@ const FOLLOW_PRESETS = [
 
 const FILTERS = [
   { key: 'all', label: 'همه' },
-  { key: 'none', label: 'تماس‌نشده' },
+  { key: 'none', label: 'بدون گزارش' },
   { key: 'due', label: 'پیگیری امروز/عقب‌افتاده' },
   { key: 'scheduled', label: 'در انتظار پیگیری' },
   { key: 'closed', label: 'بسته‌شده' },
@@ -86,6 +86,12 @@ export default function FormResponses({ formId, fields, responses, initialSelect
   const [selectedId, setSelectedId] = useState(() => (
     responses.some((r) => r.id === initialSelectedId) ? initialSelectedId : (responses[0]?.id || '')
   ));
+  // فرم گزارش برای ثبت‌نام بدون گزارش همیشه باز است؛ برای ثبت‌نام گزارش‌شده
+  // تا زدن «ثبت پیگیری» جمع می‌شود تا صفحه شلوغ نشود.
+  const [composerOpen, setComposerOpen] = useState(() => {
+    const first = responses.find((r) => r.id === initialSelectedId) || responses[0];
+    return !first || !first.call;
+  });
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
@@ -146,6 +152,7 @@ export default function FormResponses({ formId, fields, responses, initialSelect
   const selectedLogs = logs[selectedId] || { loading: true, error: '', list: [] };
 
   const unread = items.filter((r) => !r.isRead).length;
+  const unreported = items.filter((r) => !r.call).length;
   const hasPayment = items.some((r) => r.paymentStatus && r.paymentStatus !== 'none');
 
   function setItemCall(responseId, call) {
@@ -154,6 +161,8 @@ export default function FormResponses({ formId, fields, responses, initialSelect
 
   function select(id) {
     setSelectedId(id);
+    const target = items.find((r) => r.id === id);
+    setComposerOpen(!target || !target.call);
     setEditing(null);
     setComposerError('');
     setResult('answered');
@@ -200,6 +209,7 @@ export default function FormResponses({ formId, fields, responses, initialSelect
         const list = Array.isArray(data.calls) ? data.calls : [];
         setLogs((prev) => ({ ...prev, [selectedId]: { loading: false, error: '', list } }));
         setItemCall(selectedId, summaryFromCall(list[0] || null));
+        if (list.length === 0) setComposerOpen(true);
       } catch {
         if (alive) setLogs((prev) => ({ ...prev, [selectedId]: { loading: false, error: 'ارتباط با سرور برقرار نشد.', list: [] } }));
       }
@@ -262,6 +272,11 @@ export default function FormResponses({ formId, fields, responses, initialSelect
   async function submitCall(e) {
     e.preventDefault();
     if (!selectedId || saving) return;
+    if (!note.trim() && !next) {
+      setComposerError('ثبت گزارش الزامی است؛ متن گزارش را بنویسید یا تاریخ پیگیری بعدی را انتخاب کنید.');
+      try { noteRef.current?.focus(); } catch { /* اختیاری */ }
+      return;
+    }
     setSaving(true);
     setComposerError('');
     const payload = { result, note, nextFollowUpOn: next || null };
@@ -288,6 +303,7 @@ export default function FormResponses({ formId, fields, responses, initialSelect
         r.id === selectedId ? { ...r, isRead: true, call: summaryFromCall(list[0] || null) } : r
       )));
       resetComposer();
+      setComposerOpen(false);
     } catch {
       setComposerError('ارتباط با سرور برقرار نشد.');
     } finally {
@@ -306,6 +322,7 @@ export default function FormResponses({ formId, fields, responses, initialSelect
       const list = current.list.filter((c) => c.id !== callId);
       setLogs((prev) => ({ ...prev, [selectedId]: { loading: false, error: '', list } }));
       setItemCall(selectedId, summaryFromCall(list[0] || null));
+      if (list.length === 0) setComposerOpen(true);
       if (editing && editing.id === callId) resetComposer();
     } catch {
       setComposerError('ارتباط با سرور برقرار نشد.');
@@ -318,6 +335,7 @@ export default function FormResponses({ formId, fields, responses, initialSelect
 
   const nextIsPreset = (days) => next === addDays(todayKey, days);
   const firstReport = selectedLogs.list.length === 0 && !editing;
+  const composerVisible = !selected.call || composerOpen || !!editing;
 
   return (
     <div className="fc" style={{ opacity: pending ? 0.7 : 1 }}>
@@ -327,6 +345,11 @@ export default function FormResponses({ formId, fields, responses, initialSelect
           {unread ? <span className="fb-tabs__badge" style={{ marginInlineStart: 8 }}>{unread.toLocaleString('fa-IR')} تازه</span> : null}
         </h2>
         <div className="fc-topbar__tools">
+          {unreported ? (
+            <button type="button" className="fc-unrep-btn" onClick={() => setFilter('none')} title="نمایش ثبت‌نام‌های بدون گزارش">
+              {unreported.toLocaleString('fa-IR')} بدون گزارش (الزامی)
+            </button>
+          ) : null}
           {unread ? (
             <button type="button" className="fb-btn fb-btn--ghost" onClick={markAllRead} disabled={pending}>همه خوانده شد</button>
           ) : null}
@@ -365,7 +388,11 @@ export default function FormResponses({ formId, fields, responses, initialSelect
 
           {visible.length === 0 ? (
             <p className="fc-side__empty">
-              {query.trim() ? 'موردی با این جست‌وجو پیدا نشد.' : 'در این وضعیت ثبت‌نامی نیست.'}
+              {query.trim()
+                ? 'موردی با این جست‌وجو پیدا نشد.'
+                : filter === 'none'
+                  ? 'همهٔ ثبت‌نام‌ها گزارش دارند؛ ثبت‌نام بدون گزارشی پیدا نشد.'
+                  : 'در این وضعیت ثبت‌نامی نیست.'}
             </p>
           ) : (
             <ul className="fc-rows">
@@ -373,14 +400,18 @@ export default function FormResponses({ formId, fields, responses, initialSelect
                 <li key={r.id}>
                   <button
                     type="button"
-                    className={`fc-row${r.id === selectedId ? ' is-active' : ''}${r.isRead ? '' : ' is-unread'}`}
+                    className={`fc-row${r.id === selectedId ? ' is-active' : ''}${r.isRead ? '' : ' is-unread'}${r.call ? '' : ' is-unreported'}`}
                     onClick={() => select(r.id)}
                     aria-pressed={r.id === selectedId}
                   >
                     <span className="fc-row__top">
                       <span className="fc-row__name">{r.name || 'بدون نام'}</span>
                       {!r.isRead ? <span className="fc-dot" aria-label="پاسخ تازه" /> : null}
-                      <span className={`fc-status fc-status--${r.status.key}`}>{r.status.label}</span>
+                      {!r.call ? (
+                        <span className="fc-req">ثبت گزارش الزامی است</span>
+                      ) : (
+                        <span className={`fc-status fc-status--${r.status.key}`}>{r.status.label}</span>
+                      )}
                     </span>
                     <span className="fc-row__meta">
                       {r.phone ? <span dir="ltr" className="fc-row__phone">{r.phone}</span> : null}
@@ -418,7 +449,11 @@ export default function FormResponses({ formId, fields, responses, initialSelect
                   </div>
                 </div>
                 <div className="fc-detail__tools">
-                  <span className={`fc-status fc-status--${selected.status.key}`}>{selected.status.label}</span>
+                  {!selected.call ? (
+                    <span className="fc-req">ثبت گزارش الزامی است</span>
+                  ) : (
+                    <span className={`fc-status fc-status--${selected.status.key}`}>{selected.status.label}</span>
+                  )}
                   <button
                     type="button"
                     className="fb-btn fb-btn--danger"
@@ -454,8 +489,22 @@ export default function FormResponses({ formId, fields, responses, initialSelect
                   <span className="fc-log__hint">
                     {editing ? 'در حال ویرایش یک گزارش' : firstReport ? 'گزارش بعدی به‌عنوان «تماس» ثبت می‌شود' : 'گزارش بعدی به‌عنوان «پیگیری» ثبت می‌شود'}
                   </span>
+                  {selected.call && !composerVisible ? (
+                    <button
+                      type="button"
+                      className="fb-btn fb-btn--ghost"
+                      onClick={() => { setComposerOpen(true); setComposerError(''); }}
+                    >
+                      ثبت پیگیری
+                    </button>
+                  ) : null}
                 </div>
 
+                {!selected.call && !selectedLogs.loading ? (
+                  <p className="fc-required" role="alert">ثبت گزارش برای این ثبت‌نام الزامی است.</p>
+                ) : null}
+
+                {composerVisible ? (
                 <form className="fc-compose" onSubmit={submitCall} ref={composeRef}>
                   {editing ? (
                     <div className="fc-compose__editing">
@@ -548,6 +597,7 @@ export default function FormResponses({ formId, fields, responses, initialSelect
                     </button>
                   </div>
                 </form>
+                ) : null}
 
                 <div className="fc-timeline">
                   {selectedLogs.loading ? (
