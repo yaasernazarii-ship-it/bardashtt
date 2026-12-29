@@ -45,8 +45,6 @@ export async function GET(request) {
   const where = {};
   if (direction) where.direction = direction;
   if (status) where.status = status;
-  if (reportState === 'none') where.reports = { none: {} };
-  if (reportState === 'reported') where.reports = { some: {} };
   if (q) {
     const digits = q.replace(/[^\d]/g, '');
     const or = [{ cuid: { contains: q, mode: 'insensitive' } }];
@@ -61,32 +59,61 @@ export async function GET(request) {
     where.OR = or;
   }
 
-  const [total, unreportedTotal, rows] = await Promise.all([
-    prisma.telefonchyCall.count({ where }),
-    prisma.telefonchyCall.count({ where: { reports: { none: {} } } }),
-    prisma.telefonchyCall.findMany({
-      where,
-      orderBy: [{ lastEventAt: 'desc' }, { createdAt: 'desc' }],
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      select: {
-        id: true, cuid: true, serviceId: true, direction: true, src: true, dest: true,
-        customerPhone: true, trunkNumber: true, trunkName: true, status: true,
-        occurredAt: true, firstEventAt: true, lastEventAt: true, hangupAt: true,
-        eventsCount: true, createdAt: true,
-        reports: {
-          orderBy: { createdAt: 'desc' },
-          take: 30,
-        },
+  const rows = await prisma.telefonchyCall.findMany({
+    where,
+    orderBy: [{ lastEventAt: 'desc' }, { createdAt: 'desc' }],
+    select: {
+      id: true, cuid: true, serviceId: true, direction: true, src: true, dest: true,
+      customerPhone: true, trunkNumber: true, trunkName: true, status: true,
+      occurredAt: true, firstEventAt: true, lastEventAt: true, hangupAt: true,
+      eventsCount: true, createdAt: true,
+      reports: {
+        orderBy: { createdAt: 'desc' },
+        take: 30,
       },
-    }),
-  ]);
+    },
+  });
 
   const matches = await findPhoneMatches(rows.map((row) => row.customerPhone).filter(Boolean)).catch(() => new Map());
 
-  const calls = rows.map((row) => {
-    const reports = row.reports || [];
-    const latest = reports[0] || null;
+  // گزارش‌های ثبت‌شده در CRM فرم‌ها برای پاسخ‌های تطبیق‌یافته با شمارهٔ تماس.
+  // این‌ها گزارش‌های جدای تلفنچی‌اند و فقط خواندنی اینجا نمایش داده می‌شوند.
+  const formReportsOf = (match) => {
+    const out = [];
+    const seen = new Set();
+    const responses = Array.isArray(match?.responses) ? match.responses : [];
+    for (const resp of responses) {
+      const logs = Array.isArray(resp.reports) ? resp.reports : [];
+      for (const log of logs) {
+        if (!log?.id || seen.has(log.id)) continue;
+        seen.add(log.id);
+        out.push({
+          id: log.id,
+          responseId: resp.id,
+          formId: resp.formId,
+          formTitle: resp.formTitle || 'فرم',
+          kind: log.kind,
+          result: log.result,
+          note: log.note || '',
+          nextFollowUpOn: log.nextFollowUpOn || null,
+          authorName: log.authorName || '',
+          createdAt: log.createdAt,
+          updatedAt: log.updatedAt,
+        });
+      }
+    }
+    out.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    return out.slice(0, 40);
+  };
+
+  const allCalls = rows.map((row) => {
+    const reports = (row.reports || []).map(mapReport);
+    const match = (row.customerPhone && matches.get(row.customerPhone)) || null;
+    const formReports = formReportsOf(match);
+    const merged = [...reports, ...formReports]
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const latest = merged[0] || null;
+    const hasReport = merged.length > 0;
     return {
       id: row.id,
       cuid: row.cuid,
@@ -102,16 +129,27 @@ export async function GET(request) {
       lastEventAt: row.lastEventAt.toISOString(),
       hangupAt: row.hangupAt ? row.hangupAt.toISOString() : null,
       eventsCount: row.eventsCount,
-      reports: reports.map(mapReport),
+      reports,
+      formReports,
+      hasReport,
       reportSummary: latest ? {
         kind: latest.kind,
         result: latest.result,
         nextFollowUpOn: latest.nextFollowUpOn || null,
-        createdAt: latest.createdAt.toISOString(),
+        createdAt: latest.createdAt instanceof Date ? latest.createdAt.toISOString() : latest.createdAt,
       } : null,
-      match: (row.customerPhone && matches.get(row.customerPhone)) || null,
+      match,
     };
   });
+
+  const unreportedTotal = allCalls.filter((call) => !call.hasReport).length;
+  const filtered = reportState === 'none'
+    ? allCalls.filter((call) => !call.hasReport)
+    : reportState === 'reported'
+      ? allCalls.filter((call) => call.hasReport)
+      : allCalls;
+  const total = filtered.length;
+  const calls = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   return Response.json({
     ok: true,

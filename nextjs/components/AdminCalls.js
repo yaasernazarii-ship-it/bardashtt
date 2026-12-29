@@ -93,6 +93,12 @@ function summaryOf(report) {
   };
 }
 
+function combinedSummary(reports, formReports) {
+  const all = [...(reports || []), ...(formReports || [])]
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  return summaryOf(all[0] || null);
+}
+
 function MatchCard({ call }) {
   const match = call.match;
   if (!match) {
@@ -175,6 +181,11 @@ function MatchCard({ call }) {
             {r.paymentStatus ? (
               <span className={`tag ${r.paymentStatus === 'paid' ? 'tag--green' : 'tag--gold'}`}>
                 {PAY_LABEL[r.paymentStatus] || r.paymentStatus}
+              </span>
+            ) : null}
+            {Array.isArray(r.reports) && r.reports.length ? (
+              <span className="tag tag--green">
+                گزارش‌شده ({r.reports.length.toLocaleString('fa-IR')})
               </span>
             ) : null}
             <Link
@@ -442,7 +453,9 @@ export default function AdminCalls() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) throw new Error(data.error || 'ثبت گزارش انجام نشد.');
       const report = data.report;
-      const wasUnreported = !(call.reports && call.reports.length);
+      const hadOwnReports = !!(call.reports && call.reports.length);
+      const hadFormReports = !!(call.formReports && call.formReports.length);
+      const wasUnreported = !hadOwnReports && !hadFormReports;
       const editing = !!comp.editingId;
       setCalls((prev) => {
         const nextList = prev.map((c) => {
@@ -452,7 +465,12 @@ export default function AdminCalls() {
             ? current.map((r) => (r.id === report.id ? report : r))
             : [report, ...current];
           reports.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-          return { ...c, reports, reportSummary: summaryOf(reports[0] || null) };
+          return {
+            ...c,
+            reports,
+            hasReport: true,
+            reportSummary: combinedSummary(reports, c.formReports || []),
+          };
         });
         // در فیلتر «بدون گزارش» ردیفی که گزارش گرفت دیگر در این فهرست نمی‌ماند.
         if (reportState === 'none' && wasUnreported) {
@@ -480,14 +498,20 @@ export default function AdminCalls() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) throw new Error(data.error || 'حذف گزارش انجام نشد.');
-      const hadReports = call.reports && call.reports.length;
+      const hadReports = !!((call.reports && call.reports.length) || (call.formReports && call.formReports.length));
       let becameEmpty = false;
       setCalls((prev) => {
         const nextList = prev.map((c) => {
           if (c.id !== call.id) return c;
           const reports = (c.reports || []).filter((r) => r.id !== reportId);
-          becameEmpty = reports.length === 0;
-          return { ...c, reports, reportSummary: summaryOf(reports[0] || null) };
+          const stillReported = reports.length > 0 || !!(c.formReports && c.formReports.length);
+          becameEmpty = !stillReported;
+          return {
+            ...c,
+            reports,
+            hasReport: stillReported,
+            reportSummary: combinedSummary(reports, c.formReports || []),
+          };
         });
         if (reportState === 'reported' && becameEmpty) {
           return nextList.filter((c) => c.id !== call.id);
@@ -691,10 +715,15 @@ export default function AdminCalls() {
               const phone = call.customerPhone || (call.direction === 'incoming' ? call.src : call.dest);
               const canCall = smartReady && /^09\d{9}$/.test(phone || '');
               const reports = Array.isArray(call.reports) ? call.reports : [];
-              const hasReports = reports.length > 0;
+              const formReports = Array.isArray(call.formReports) ? call.formReports : [];
+              const hasReports = reports.length > 0 || formReports.length > 0;
               const comp = getComposer(call.id);
               const formOpen = !hasReports || comp.open || !!comp.editingId;
-              const latest = call.reportSummary || summaryOf(reports[0] || null);
+              const latest = call.reportSummary || combinedSummary(reports, formReports);
+              const timeline = [
+                ...reports.map((r) => ({ ...r, source: 'call' })),
+                ...formReports.map((r) => ({ ...r, source: 'form' })),
+              ].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
               const followStatus = latest ? callStatus(latest, todayKey) : null;
               const nextIsPreset = (days) => comp.next === addDays(todayKey, days);
               return (
@@ -744,7 +773,7 @@ export default function AdminCalls() {
                         {comp.editingId
                           ? 'در حال ویرایش یک گزارش'
                           : hasReports
-                            ? 'ثبت پیگیری تازه برای این تماس'
+                            ? (reports.length > 0 ? 'ثبت پیگیری تازه برای این تماس' : 'گزارش این تماس در پاسخ فرم ثبت شده است')
                             : 'برای این تماس هنوز گزارشی ثبت نشده است'}
                       </span>
                       {hasReports && !formOpen ? (
@@ -760,26 +789,39 @@ export default function AdminCalls() {
 
                     {hasReports ? (
                       <ol className="fc-events">
-                        {reports.map((rep) => {
+                        {timeline.map((rep) => {
                           const tone = CALL_RESULT_MAP[rep.result]?.tone || 'muted';
                           const late = rep.nextFollowUpOn && rep.nextFollowUpOn < todayKey;
+                          const isForm = rep.source === 'form';
                           return (
-                            <li key={rep.id} className={`fc-event fc-event--${tone}`}>
+                            <li key={`${isForm ? 'f' : 'c'}-${rep.id}`} className={`fc-event fc-event--${tone}`}>
                               <div className="fc-event__head">
                                 <span className="fc-kind">{CALL_KIND_LABEL[rep.kind] || rep.kind}</span>
+                                {isForm ? (
+                                  <span className="fc-kind">گزارش پاسخ فرم · {rep.formTitle}</span>
+                                ) : null}
                                 <span className={`fc-tag fc-tag--${tone}`}>
                                   {CALL_RESULT_MAP[rep.result]?.label || rep.result}
                                 </span>
                                 <time className="fc-event__time" dateTime={rep.createdAt}>{faDate(rep.createdAt)}</time>
                                 {rep.authorName ? <span className="fc-event__author">{rep.authorName}</span> : null}
-                                <span className="fc-event__tools">
-                                  <button type="button" onClick={() => startEdit(call, rep)} aria-label="ویرایش گزارش" title="ویرایش گزارش">
-                                    <Icon name="edit" size={13} />
-                                  </button>
-                                  <button type="button" className="danger" onClick={() => removeReport(call, rep.id)} aria-label="حذف گزارش" title="حذف گزارش">
-                                    <Icon name="trash" size={13} />
-                                  </button>
-                                </span>
+                                {isForm ? (
+                                  <Link
+                                    href={`/dashboard/admin/forms/${rep.formId}/responses?r=${encodeURIComponent(rep.responseId)}`}
+                                    className="calls-match__link"
+                                  >
+                                    مشاهدهٔ پاسخ
+                                  </Link>
+                                ) : (
+                                  <span className="fc-event__tools">
+                                    <button type="button" onClick={() => startEdit(call, rep)} aria-label="ویرایش گزارش" title="ویرایش گزارش">
+                                      <Icon name="edit" size={13} />
+                                    </button>
+                                    <button type="button" className="danger" onClick={() => removeReport(call, rep.id)} aria-label="حذف گزارش" title="حذف گزارش">
+                                      <Icon name="trash" size={13} />
+                                    </button>
+                                  </span>
+                                )}
                               </div>
                               {rep.note ? <p className="fc-event__note">{rep.note}</p> : null}
                               <p className={`fc-event__next${late ? ' is-late' : ''}`}>

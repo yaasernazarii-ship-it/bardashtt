@@ -396,6 +396,38 @@ export async function findPhoneMatches(phones) {
     }
   }
 
+  // گزارش‌های ثبت‌شده در CRM پاسخ‌های فرم برای همان پاسخ‌ها؛ صفحهٔ تماس‌ها باید
+  // این گزارش‌ها را هم ببیند تا تماسِ گزارش‌شده «بدون گزارش» نشان داده نشود.
+  const responseIds = responseRows.map((row) => row.id);
+  const responseLogs = responseIds.length
+    ? await prisma.formResponseCall.findMany({
+        where: { responseId: { in: responseIds } },
+        orderBy: { createdAt: 'desc' },
+        take: 600,
+        select: {
+          id: true, responseId: true, kind: true, result: true, note: true,
+          nextFollowUpOn: true, authorName: true, createdAt: true, updatedAt: true,
+        },
+      }).catch(() => [])
+    : [];
+  const logsByResponse = new Map();
+  for (const log of responseLogs) {
+    const bucket = logsByResponse.get(log.responseId) || [];
+    if (bucket.length >= 30) continue;
+    bucket.push({
+      id: log.id,
+      responseId: log.responseId,
+      kind: log.kind,
+      result: log.result,
+      note: log.note,
+      nextFollowUpOn: log.nextFollowUpOn || null,
+      authorName: log.authorName || '',
+      createdAt: log.createdAt instanceof Date ? log.createdAt.toISOString() : log.createdAt,
+      updatedAt: log.updatedAt instanceof Date ? log.updatedAt.toISOString() : log.updatedAt,
+    });
+    logsByResponse.set(log.responseId, bucket);
+  }
+
   for (const row of responseRows) {
     const dataText = String(row.dataText || '');
     const matchedPhones = list.filter((candidate) => dataText.includes(candidate));
@@ -411,6 +443,7 @@ export async function findPhoneMatches(phones) {
       createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : null,
       paymentStatus: row.paymentStatus && row.paymentStatus !== 'none' ? row.paymentStatus : '',
       fields,
+      reports: logsByResponse.get(row.id) || [],
     };
     for (const candidate of matchedPhones) {
       const bucket = byPhone.get(candidate).responses;
