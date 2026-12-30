@@ -19,7 +19,8 @@ export async function PATCH(request, { params }) {
   if (g.error) return g.error;
   const { user } = g;
 
-  const id = String(params?.id || '');
+  const { id: rawId } = await params;
+  const id = String(rawId || '');
   const existing = await prisma.contentPlanItem.findUnique({ where: { id }, select: { id: true, title: true } });
   if (!existing) return Response.json({ ok: false, error: 'آیتم پیدا نشد.' }, { status: 404 });
 
@@ -72,7 +73,8 @@ export async function DELETE(request, { params }) {
   if (g.error) return g.error;
   const { user } = g;
 
-  const id = String(params?.id || '');
+  const { id: rawId } = await params;
+  const id = String(rawId || '');
   const existing = await prisma.contentPlanItem.findUnique({ where: { id }, select: { id: true, title: true } });
   if (!existing) return Response.json({ ok: false, error: 'آیتم پیدا نشد.' }, { status: 404 });
 
