@@ -75,6 +75,7 @@ const MANAGER_GROUPS = [
       { href: '/dashboard/admin/posts', icon: 'edit', title: 'محتوا و انتشار', text: 'وبلاگ، اخبار و گالری' },
       { href: '/dashboard/admin/content', icon: 'fileText', title: 'متن صفحات', text: 'ویرایش محتوای ثابت سایت' },
       { href: '/dashboard/admin/links', icon: 'link', title: 'لینک صفحات', text: 'دسترسی و کپی نشانی صفحات' },
+      { href: '/dashboard/admin/content-calendar', icon: 'calendar', title: 'تقویم محتوای شبکه‌ها', text: 'برنامهٔ انتشار اینستاگرام، اهداف و مسئولیت‌ها' },
       { href: '/dashboard/admin/audit', icon: 'clipboard', title: 'گزارش تغییرات', text: 'سابقه اقدامات مدیران' },
     ],
   },

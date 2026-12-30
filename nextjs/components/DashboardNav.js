@@ -88,6 +88,7 @@ const MANAGER_GROUPS = [
       { key: 'posts', href: '/dashboard/admin/posts', icon: 'edit', label: 'محتوا و انتشار' },
       { key: 'content', href: '/dashboard/admin/content', icon: 'fileText', label: 'متن صفحات' },
       { key: 'links', href: '/dashboard/admin/links', icon: 'link', label: 'لینک صفحات' },
+      { key: 'content-calendar', href: '/dashboard/admin/content-calendar', icon: 'calendar', label: 'تقویم محتوای شبکه‌ها' },
     ],
   },
   {

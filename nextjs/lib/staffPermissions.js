@@ -47,6 +47,7 @@ export const STAFF_PERMISSION_GROUPS = [
       { key: 'content', label: 'متن صفحات', description: 'ویرایش محتوای ثابت سایت' },
       { key: 'links', label: 'لینک صفحات', description: 'مشاهده و مدیریت لینک‌ها' },
       { key: 'analytics', label: 'آمار بازدید سایت', description: 'مشاهدهٔ بازدید صفحات، منبع ورود و دستگاه' },
+      { key: 'content-calendar', label: 'تقویم محتوای شبکه‌ها', description: 'برنامه‌ریزی انتشار، اهداف و مسئولیت‌های محتوای شبکه‌های اجتماعی' },
     ],
   },
   {
@@ -118,6 +119,7 @@ const ADMIN_SEGMENTS = {
   content: 'content',
   links: 'links',
   analytics: 'analytics',
+  'content-calendar': 'content-calendar',
   sms: 'sms',
   calls: 'calls',
   letters: 'letters',

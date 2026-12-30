@@ -2004,3 +2004,59 @@ model LetterSequence {
   value     Int      @default(0)
   updatedAt DateTime @updatedAt
 }
+
+// ── تقویم تولید محتوای شبکه‌های اجتماعی (اینستاگرام و …) ──
+// هر آیتم یک محتوای زمان‌بندی‌شده روی یک روزِ تقویم است؛ تاریخ به‌صورت کلید
+// میلادی YYYY-MM-DD ذخیره می‌شود (هم‌قالب با ShamsiDateField) و نمایش شمسی سمت کلاینت است.
+model ContentPlanItem {
+  id            String       @id @default(cuid())
+  title         String
+  platform      String       @default("instagram") // instagram | telegram | aparat | youtube | website
+  format        String       @default("post") // post | carousel | reel | story | live | video | article
+  pillar        String? // ستون محتوایی (آموزشی، پشت‌صحنه، …)
+  status        String       @default("idea") // idea | planned | producing | ready | published | cancelled
+  scheduledDate String // YYYY-MM-DD
+  scheduledTime String? // HH:mm
+  notes         String?
+  goalId        String?
+  goal          ContentGoal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  ownerId       String? // شناسهٔ کاربرِ مسئول (بدون کلید خارجی؛ ممکن است فرد بیرون از سامانه باشد)
+  ownerName     String?
+  createdById   String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([scheduledDate])
+  @@index([status, scheduledDate])
+  @@index([platform, scheduledDate])
+  @@index([goalId])
+}
+
+// هدف‌های تقویم محتوا: هر هدف مأموریت، مسئولیت‌ها، مسئول و شاخص سنجش دارد
+// و وقتی به آن رسیدیم با تیک «محقق شد» بسته می‌شود.
+model ContentGoal {
+  id               String            @id @default(cuid())
+  title            String
+  mission          String? // مأموریت هدف: چرا این هدف و چه نتیجه‌ای باید بگیرد
+  responsibilities String? // مسئولیت‌ها و کارهای مربوط به این هدف
+  ownerId          String?
+  ownerName        String?
+  category         String? // growth | content | engagement | sales | branding
+  period           String            @default("ongoing") // yearly | quarterly | monthly | ongoing
+  priority         String            @default("medium") // high | medium | low
+  metric           String? // شاخص سنجش موفقیت
+  targetValue      String? // مقدار هدف
+  dueDate          String? // YYYY-MM-DD
+  done             Boolean           @default(false)
+  doneAt           DateTime?
+  doneById         String?
+  doneByName       String?
+  sortOrder        Int               @default(0)
+  createdById      String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  items            ContentPlanItem[]
+
+  @@index([done, sortOrder])
+  @@index([dueDate])
+}
