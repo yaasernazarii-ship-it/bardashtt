@@ -146,6 +146,48 @@ export function cleanGoalFields(src, { partial = false } = {}) {
   return { data };
 }
 
+const MISSION_KIND_KEYS = new Set(['mission', 'note']);
+const MISSION_STATUS_KEYS = new Set(['open', 'in_progress', 'done', 'cancelled']);
+const MISSION_PRIORITY_KEYS = new Set(['high', 'medium', 'low']);
+
+// پاک‌سازی فیلدهای یک مأموریت / یادداشت تقویم محتوا.
+export function cleanMissionFields(src, { partial = false } = {}) {
+  if (!src || typeof src !== 'object') return { error: 'درخواست نامعتبر است.' };
+  const data = {};
+  const has = (k) => Object.prototype.hasOwnProperty.call(src, k);
+
+  if (!partial || has('kind')) {
+    const kind = String(src.kind || 'mission');
+    if (!MISSION_KIND_KEYS.has(kind)) return { error: 'نوع مأموریت نامعتبر است.' };
+    data.kind = kind;
+  }
+  if (!partial || has('title')) {
+    const title = clampText(src.title, 200);
+    if (!title) return { error: 'عنوان مأموریت یا یادداشت را بنویسید.' };
+    data.title = title;
+  }
+  if (has('description')) data.description = clampText(src.description, 3000) || null;
+  if (has('assigneeId')) data.assigneeId = clampText(src.assigneeId, 60) || null;
+  if (has('assigneeName')) data.assigneeName = clampText(src.assigneeName, 120) || null;
+  if (!partial || has('status')) {
+    const status = String(src.status || 'open');
+    if (!MISSION_STATUS_KEYS.has(status)) return { error: 'وضعیت مأموریت نامعتبر است.' };
+    data.status = status;
+  }
+  if (!partial || has('priority')) {
+    const priority = String(src.priority || 'medium');
+    if (!MISSION_PRIORITY_KEYS.has(priority)) return { error: 'اولویت مأموریت نامعتبر است.' };
+    data.priority = priority;
+  }
+  if (has('dueDate')) {
+    const due = String(src.dueDate || '').trim();
+    if (due && !isDateKey(due)) return { error: 'قالب تاریخ نامعتبر است.' };
+    data.dueDate = due || null;
+  }
+
+  return { data };
+}
+
 // فهرست کارکنان برای انتخاب «مسئول»: مدیران/ادیتورهای فعال + همکاران با مجوز تقویم محتوا.
 export async function contentCalendarStaff() {
   const users = await prisma.user.findMany({

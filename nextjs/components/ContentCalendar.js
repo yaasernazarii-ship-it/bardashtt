@@ -20,6 +20,14 @@ import {
   GOAL_PERIOD_LABEL,
   GOAL_PRIORITIES,
   GOAL_PRIORITY_LABEL,
+  MISSION_KINDS,
+  MISSION_KIND_LABEL,
+  MISSION_STATUSES,
+  MISSION_STATUS_LABEL,
+  MISSION_STATUS_TONE,
+  MISSION_PRIORITIES,
+  MISSION_PRIORITY_LABEL,
+  MISSION_PRIORITY_TONE,
 } from '@/lib/contentCalendar';
 import {
   SHAMSI_MONTHS,
@@ -547,6 +555,168 @@ function GoalModal({ goal, staff, onClose, onDone }) {
   );
 }
 
+// ───────────────────────────── مودال مأموریت / یادداشت ─────────────────────────────
+
+function MissionModal({ mission, today, staff, onClose, onDone }) {
+  const editing = !!mission?.id;
+  const [form, setForm] = useState(() => ({
+    kind: mission?.kind || 'mission',
+    title: mission?.title || '',
+    description: mission?.description || '',
+    status: mission?.status || 'open',
+    priority: mission?.priority || 'medium',
+    dueDate: mission?.dueDate || '',
+    assigneeId: mission?.assigneeId || '',
+    assigneeName: mission?.assigneeId ? '' : (mission?.assigneeName || ''),
+  }));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  useEscape(onClose);
+
+  const set = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const ownerSel = form.assigneeId ? form.assigneeId : (form.assigneeName ? '__custom' : '');
+  const isMission = form.kind === 'mission';
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (saving) return;
+    const title = form.title.trim();
+    if (!title) { setError('عنوان مأموریت یا یادداشت را بنویسید.'); return; }
+    setSaving(true);
+    setError('');
+    const payload = {
+      kind: form.kind,
+      title,
+      description: form.description || '',
+      status: form.status,
+      priority: form.priority,
+      dueDate: form.dueDate || '',
+      assigneeId: form.assigneeId || '',
+      assigneeName: ownerSel === '__custom' ? (form.assigneeName || '').trim() : '',
+    };
+    try {
+      const res = await fetch(editing ? `/api/admin/content-calendar/missions/${mission.id}` : '/api/admin/content-calendar/missions', {
+        method: editing ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!json?.ok) throw new Error(json?.error || 'خطا در ذخیره‌سازی مأموریت');
+      const noun = form.kind === 'note' ? 'یادداشت' : 'مأموریت';
+      onDone(editing ? `${noun} «${title}» به‌روزرسانی شد.` : `${noun} «${title}» ثبت شد.`);
+    } catch (err) {
+      setError(err?.message || 'خطا در ذخیره‌سازی مأموریت');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="ccal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={editing ? 'ویرایش مأموریت یا یادداشت' : 'افزودن مأموریت یا یادداشت'}
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="ccal-modal">
+        <div className="ccal-modal__head">
+          <h3 className="ccal-modal__title">
+            <Icon name="clipboard" size={18} /> {editing ? 'ویرایش مأموریت یا یادداشت' : 'افزودن مأموریت یا یادداشت'}
+          </h3>
+          <button type="button" className="ccal-modal__x" onClick={onClose} aria-label="بستن">
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+
+        {error ? <p className="form-error">{error}</p> : null}
+
+        <form className="ccal-form" onSubmit={submit}>
+          <div className="ccal-seg ccal-seg--kind" role="group" aria-label="نوع مورد">
+            {MISSION_KINDS.map((k) => (
+              <button
+                key={k.key}
+                type="button"
+                className={`ccal-seg__btn${form.kind === k.key ? ' is-active' : ''}`}
+                onClick={() => set({ kind: k.key })}
+              >
+                {k.label}
+              </button>
+            ))}
+          </div>
+
+          <label className="ccal-field">
+            <span className="form-label">{isMission ? 'عنوان مأموریت' : 'عنوان یادداشت'} <span className="ccal-req">*</span></span>
+            <input
+              className="form-input"
+              value={form.title}
+              onChange={(e) => set({ title: e.target.value })}
+              placeholder={isMission ? 'مثلاً: تهیهٔ گزارش عملکرد ماهانهٔ اینستاگرام' : 'مثلاً: هماهنگی با تیم تدوین برای ریلز هفتهٔ آینده'}
+              maxLength={200}
+              autoFocus
+            />
+          </label>
+
+          <div className="ccal-form__row ccal-form__row--2">
+            <div className="ccal-field">
+              <span className="form-label">{isMission ? 'مأمور کارمند (به چه کسی سپرده شود؟)' : 'مسئول پیگیری (اختیاری)'}</span>
+              <OwnerPicker
+                staff={staff}
+                ownerId={form.assigneeId}
+                ownerName={form.assigneeName}
+                onChange={(patch) => set({
+                  assigneeId: patch.ownerId || '',
+                  assigneeName: patch.ownerId ? '' : (patch.ownerName || ''),
+                })}
+              />
+            </div>
+            <div className="ccal-field">
+              <span className="form-label">مهلت انجام</span>
+              <ShamsiDateField value={form.dueDate} onChange={(v) => set({ dueDate: v })} label="بدون مهلت مشخص" />
+            </div>
+          </div>
+
+          <div className="ccal-form__row ccal-form__row--2">
+            <label className="ccal-field">
+              <span className="form-label">وضعیت</span>
+              <select className="form-input" value={form.status} onChange={(e) => set({ status: e.target.value })}>
+                {MISSION_STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+              </select>
+            </label>
+            <label className="ccal-field">
+              <span className="form-label">اولویت</span>
+              <select className="form-input" value={form.priority} onChange={(e) => set({ priority: e.target.value })}>
+                {MISSION_PRIORITIES.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+              </select>
+            </label>
+          </div>
+
+          <label className="ccal-field">
+            <span className="form-label">{isMission ? 'شرح مأموریت' : 'متن یادداشت'}</span>
+            <textarea
+              className="form-input ccal-textarea"
+              value={form.description}
+              onChange={(e) => set({ description: e.target.value })}
+              rows={3}
+              placeholder={isMission ? 'جزئیات کار، خروجی مورد انتظار و نکته‌های اجرایی را بنویسید…' : 'یادداشت را بنویسید…'}
+              maxLength={3000}
+            />
+          </label>
+
+          <div className="ccal-form__actions">
+            <button type="submit" className="btn btn--gold btn--sm" disabled={saving}>
+              {saving ? 'در حال ذخیره…' : (editing ? 'ذخیرهٔ تغییرات' : (isMission ? 'ثبت مأموریت' : 'ثبت یادداشت'))}
+            </button>
+            <button type="button" className="btn btn--outline btn--sm" onClick={onClose} disabled={saving}>
+              انصراف
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 // ───────────────────────────── کامپوننت اصلی ─────────────────────────────
 
 export default function ContentCalendar() {
@@ -558,9 +728,12 @@ export default function ContentCalendar() {
   const [viewDate, setViewDate] = useState(() => noon(new Date()));
   const [filters, setFilters] = useState({ platform: '', status: '', pillar: '', goalId: '', q: '' });
   const [goalFilter, setGoalFilter] = useState('all');
+  const [missionFilter, setMissionFilter] = useState({ kind: 'all', status: 'all', assignee: '', q: '' });
   const [itemModal, setItemModal] = useState(null);
   const [goalModal, setGoalModal] = useState(null);
+  const [missionModal, setMissionModal] = useState(null);
   const [togglingId, setTogglingId] = useState('');
+  const [missionBusyId, setMissionBusyId] = useState('');
   const noticeTimer = useRef(null);
 
   const flash = useCallback((msg) => {
@@ -591,6 +764,7 @@ export default function ContentCalendar() {
   const todayKey = data?.today || tehranDateKey();
   const allItems = data?.items || [];
   const goals = data?.goals || [];
+  const missions = data?.missions || [];
   const staff = data?.staff || [];
   const stats = data?.stats || {};
 
@@ -646,6 +820,22 @@ export default function ContentCalendar() {
     return goals;
   }, [goals, goalFilter]);
 
+  const visibleMissions = useMemo(() => {
+    const q = missionFilter.q.trim().toLowerCase();
+    return missions.filter((m) => {
+      if (missionFilter.kind !== 'all' && m.kind !== missionFilter.kind) return false;
+      if (missionFilter.status !== 'all' && m.status !== missionFilter.status) return false;
+      if (missionFilter.assignee && m.assigneeId !== missionFilter.assignee) return false;
+      if (q) {
+        const hay = `${m.title || ''} ${m.description || ''} ${m.assigneeName || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [missions, missionFilter]);
+
+  const missionsPct = stats.missionsTotal ? Math.round((stats.missionsDone / stats.missionsTotal) * 100) : 0;
+
   const hasFilters = !!(filters.platform || filters.status || filters.pillar || filters.goalId || filters.q.trim());
   const clearFilters = () => setFilters({ platform: '', status: '', pillar: '', goalId: '', q: '' });
 
@@ -670,6 +860,51 @@ export default function ContentCalendar() {
     setGoalModal(null);
     flash(msg);
     await load({ silent: true });
+  };
+
+  const handleMissionDone = async (msg) => {
+    setMissionModal(null);
+    flash(msg);
+    await load({ silent: true });
+  };
+
+  const toggleMissionDone = async (mission) => {
+    if (missionBusyId) return;
+    setMissionBusyId(mission.id);
+    setError('');
+    const nextStatus = mission.status === 'done' ? 'open' : 'done';
+    try {
+      const res = await fetch(`/api/admin/content-calendar/missions/${mission.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const json = await res.json();
+      if (!json?.ok) throw new Error(json?.error || 'خطا در تغییر وضعیت مأموریت');
+      flash(nextStatus === 'done'
+        ? `${mission.kind === 'note' ? 'یادداشت' : 'مأموریت'} «${mission.title}» انجام شد ✓`
+        : `وضعیت «${mission.title}» به «در انتظار شروع» برگشت.`);
+      await load({ silent: true });
+    } catch (e) {
+      setError(e?.message || 'خطا در تغییر وضعیت مأموریت');
+    } finally {
+      setMissionBusyId('');
+    }
+  };
+
+  const deleteMission = async (mission) => {
+    const noun = mission.kind === 'note' ? 'یادداشت' : 'مأموریت';
+    if (!window.confirm(`${noun} «${mission.title}» حذف شود؟`)) return;
+    setError('');
+    try {
+      const res = await fetch(`/api/admin/content-calendar/missions/${mission.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!json?.ok) throw new Error(json?.error || `خطا در حذف ${noun}`);
+      flash(`${noun} «${mission.title}» حذف شد.`);
+      await load({ silent: true });
+    } catch (e) {
+      setError(e?.message || 'خطا در حذف مأموریت');
+    }
   };
 
   const toggleGoal = async (goal) => {
@@ -778,6 +1013,16 @@ export default function ContentCalendar() {
             >
               <Icon name="flag" size={16} /> اهداف و مأموریت‌ها
               <span className="ccal-tab__count">{faDigits(stats.goalsTotal ?? 0)}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'missions'}
+              className={`ccal-tab${tab === 'missions' ? ' is-active' : ''}`}
+              onClick={() => setTab('missions')}
+            >
+              <Icon name="clipboard" size={16} /> ماموریت ها و یاداشت ها
+              <span className="ccal-tab__count">{faDigits(stats.missionsTotal ?? 0)}</span>
             </button>
           </div>
 
@@ -938,7 +1183,7 @@ export default function ContentCalendar() {
                 </div>
               )}
             </section>
-          ) : (
+          ) : tab === 'goals' ? (
             <section className="ccal-panel">
               <div className="ccal-progress">
                 <div className="ccal-progress__top">
@@ -1077,6 +1322,154 @@ export default function ContentCalendar() {
                 </div>
               )}
             </section>
+          ) : (
+            <section className="ccal-panel">
+              <div className="ccal-progress">
+                <div className="ccal-progress__top">
+                  <strong>پیشرفت مأموریت‌ها</strong>
+                  <span>{faDigits(stats.missionsDone ?? 0)} از {faDigits(stats.missionsTotal ?? 0)} مورد انجام شده</span>
+                </div>
+                <div className="ccal-progress__bar" role="progressbar" aria-valuenow={missionsPct} aria-valuemin={0} aria-valuemax={100}>
+                  <span style={{ width: `${missionsPct}%` }} />
+                </div>
+              </div>
+
+              <div className="ccal-toolbar">
+                <div className="ccal-seg" role="group" aria-label="فیلتر نوع">
+                  {[{ key: 'all', label: 'همه' }, ...MISSION_KINDS].map((k) => (
+                    <button
+                      key={k.key}
+                      type="button"
+                      className={`ccal-seg__btn${missionFilter.kind === k.key ? ' is-active' : ''}`}
+                      onClick={() => setMissionFilter((f) => ({ ...f, kind: k.key }))}
+                    >
+                      {k.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="ccal-toolbar__group">
+                  <input
+                    className="form-input ccal-filter ccal-filter--search"
+                    type="search"
+                    placeholder="جستجو در عنوان، شرح و مسئول…"
+                    value={missionFilter.q}
+                    onChange={(e) => setMissionFilter((f) => ({ ...f, q: e.target.value }))}
+                    aria-label="جستجو در مأموریت‌ها و یادداشت‌ها"
+                  />
+                  <select
+                    className="form-input ccal-filter"
+                    value={missionFilter.status}
+                    onChange={(e) => setMissionFilter((f) => ({ ...f, status: e.target.value }))}
+                    aria-label="فیلتر وضعیت"
+                  >
+                    <option value="all">همهٔ وضعیت‌ها</option>
+                    {MISSION_STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                  </select>
+                  <select
+                    className="form-input ccal-filter"
+                    value={missionFilter.assignee}
+                    onChange={(e) => setMissionFilter((f) => ({ ...f, assignee: e.target.value }))}
+                    aria-label="فیلتر کارمند"
+                  >
+                    <option value="">همهٔ کارمندان</option>
+                    {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                  <button type="button" className="btn btn--gold btn--sm" onClick={() => setMissionModal({})}>
+                    <Icon name="plus" size={15} /> افزودن مأموریت / یادداشت
+                  </button>
+                </div>
+              </div>
+
+              {visibleMissions.length ? (
+                <div className="ccal-goals">
+                  {visibleMissions.map((m) => {
+                    const isNote = m.kind === 'note';
+                    const isDone = m.status === 'done';
+                    return (
+                      <article key={m.id} className={`ccal-goal ccal-mission${isDone ? ' is-done' : ''}`}>
+                        <div className="ccal-goal__top">
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={isDone}
+                            aria-label={isDone ? 'برگرداندن وضعیت به در انتظار شروع' : 'علامت‌گذاری به‌عنوان انجام‌شده'}
+                            className={`ccal-tick${isDone ? ' is-on' : ''}`}
+                            disabled={missionBusyId === m.id}
+                            onClick={() => toggleMissionDone(m)}
+                          >
+                            {isDone ? <Icon name="check" size={16} /> : null}
+                          </button>
+                          <div className="ccal-goal__headings">
+                            <h3 className="ccal-goal__title">
+                              <span className="tag tag--dark">{MISSION_KIND_LABEL[m.kind] || m.kind}</span>{' '}
+                              {m.title}
+                            </h3>
+                            <div className="ccal-goal__tags">
+                              <span className={`tag tag--${MISSION_STATUS_TONE[m.status] || 'dark'}`}>
+                                {MISSION_STATUS_LABEL[m.status] || m.status}
+                              </span>
+                              <span className={`tag tag--${MISSION_PRIORITY_TONE[m.priority] || 'gold'}`}>
+                                اولویت {MISSION_PRIORITY_LABEL[m.priority] || m.priority}
+                              </span>
+                              {m.dueDate ? <span className="tag">مهلت: {formatShamsi(m.dueDate)}</span> : null}
+                            </div>
+                          </div>
+                        </div>
+
+                        {isDone ? (
+                          <div className="ccal-goal__done">
+                            <Icon name="checkMark" size={15} /> انجام شد
+                            {m.doneAt ? ` — ${shamsiFromTimestamp(m.doneAt)}` : ''}
+                            {m.doneByName ? ` — توسط ${m.doneByName}` : ''}
+                          </div>
+                        ) : null}
+
+                        <div className="ccal-goal__owner">
+                          <Icon name="user" size={14} />
+                          <span className="ccal-goal__label">{isNote ? 'مسئول پیگیری:' : 'مأمور کارمند:'}</span>
+                          <strong>{m.assigneeName || 'مشخص نشده'}</strong>
+                        </div>
+
+                        {m.description ? (
+                          <div className="ccal-goal__block">
+                            <span className="ccal-goal__label">{isNote ? 'متن یادداشت' : 'شرح مأموریت'}</span>
+                            <p className="ccal-goal__text">{m.description}</p>
+                          </div>
+                        ) : null}
+
+                        <div className="ccal-goal__foot">
+                          <span className="ccal-goal__linkcount">
+                            <Icon name="clock" size={14} />
+                            {m.createdAt ? `ثبت‌شده در ${shamsiFromTimestamp(m.createdAt)}` : ''}
+                          </span>
+                          <div className="ccal-goal__actions">
+                            <button type="button" className="btn btn--outline btn--sm" onClick={() => setMissionModal({ mission: m })}>
+                              <Icon name="edit" size={14} /> ویرایش
+                            </button>
+                            <button type="button" className="btn btn--ghost btn--sm" onClick={() => deleteMission(m)}>
+                              <Icon name="trash" size={14} /> حذف
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="ccal-empty">
+                  <p>
+                    {missions.length
+                      ? 'موردی با این فیلتر پیدا نشد.'
+                      : 'هنوز مأموریت یا یادداشتی ثبت نشده. اینجا مأموریت هر کارمند را مشخص کن یا یادداشت‌های کنار کار را ثبت کن.'}
+                  </p>
+                  {!missions.length ? (
+                    <button type="button" className="btn btn--gold btn--sm" onClick={() => setMissionModal({})}>
+                      <Icon name="plus" size={15} /> افزودن اولین مأموریت
+                    </button>
+                  ) : null}
+                </div>
+              )}
+            </section>
           )}
         </>
       )}
@@ -1099,6 +1492,16 @@ export default function ContentCalendar() {
           staff={staff}
           onClose={() => setGoalModal(null)}
           onDone={handleGoalDone}
+        />
+      ) : null}
+
+      {missionModal ? (
+        <MissionModal
+          mission={missionModal.mission || null}
+          today={todayKey}
+          staff={staff}
+          onClose={() => setMissionModal(null)}
+          onDone={handleMissionDone}
         />
       ) : null}
     </div>

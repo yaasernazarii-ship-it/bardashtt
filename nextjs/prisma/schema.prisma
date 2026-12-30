@@ -2060,3 +2060,27 @@ model ContentGoal {
   @@index([done, sortOrder])
   @@index([dueDate])
 }
+
+// مأموریت‌ها و یادداشت‌های تقویم محتوا: تعیین مأموریت برای هر کارمند (مسئول)
+// یا ثبت یادداشت کنار کار، با وضعیت انجام/انجام‌نشده و تاریخ.
+model ContentMission {
+  id           String    @id @default(cuid())
+  kind         String    @default("mission") // mission | note
+  title        String
+  description  String? // شرح مأموریت یا متن یادداشت
+  assigneeId   String? // شناسهٔ کارمندِ مسئول (بدون کلید خارجی؛ ممکن است فرد بیرون از سامانه باشد)
+  assigneeName String?
+  status       String    @default("open") // open | in_progress | done | cancelled
+  priority     String    @default("medium") // high | medium | low
+  dueDate      String? // YYYY-MM-DD
+  doneAt       DateTime?
+  doneById     String?
+  doneByName   String?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([kind, status, dueDate])
+  @@index([assigneeId, status])
+  @@index([dueDate])
+}

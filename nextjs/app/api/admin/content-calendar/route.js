@@ -22,7 +22,7 @@ export async function GET(request) {
   if (from && isDateKey(from)) where.scheduledDate = { ...(where.scheduledDate || {}), gte: from };
   if (to && isDateKey(to)) where.scheduledDate = { ...(where.scheduledDate || {}), lte: to };
 
-  const [items, goals, staff] = await Promise.all([
+  const [items, goals, missions, staff] = await Promise.all([
     prisma.contentPlanItem.findMany({
       where,
       orderBy: [{ scheduledDate: 'asc' }, { scheduledTime: 'asc' }, { createdAt: 'asc' }],
@@ -42,6 +42,16 @@ export async function GET(request) {
         doneById: true, doneByName: true, sortOrder: true, createdAt: true, updatedAt: true,
       },
     }),
+    prisma.contentMission.findMany({
+      orderBy: [{ status: 'asc' }, { dueDate: 'asc' }, { createdAt: 'desc' }],
+      take: 2000,
+      select: {
+        id: true, kind: true, title: true, description: true,
+        assigneeId: true, assigneeName: true, status: true, priority: true, dueDate: true,
+        doneAt: true, doneById: true, doneByName: true, createdById: true,
+        createdAt: true, updatedAt: true,
+      },
+    }),
     contentCalendarStaff(),
   ]);
 
@@ -59,17 +69,23 @@ export async function GET(request) {
     }
   }
   const goalsDone = goals.filter((goal) => goal.done).length;
+  const missionsDone = missions.filter((m) => m.status === 'done').length;
+  const missionsOpen = missions.filter((m) => m.status === 'open' || m.status === 'in_progress').length;
 
   return Response.json({
     ok: true,
     today,
     items,
     goals,
+    missions,
     staff,
     stats: {
       goalsTotal: goals.length,
       goalsDone,
       goalsOpen: goals.length - goalsDone,
+      missionsTotal: missions.length,
+      missionsDone,
+      missionsOpen,
       itemsTotal: items.length,
       published,
       upcoming,

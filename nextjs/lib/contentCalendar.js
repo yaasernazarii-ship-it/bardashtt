@@ -70,3 +70,27 @@ export const GOAL_PRIORITIES = [
 ];
 export const GOAL_PRIORITY_LABEL = Object.fromEntries(GOAL_PRIORITIES.map((p) => [p.key, p.label]));
 export const GOAL_PRIORITY_TONE = Object.fromEntries(GOAL_PRIORITIES.map((p) => [p.key, p.tone]));
+
+// ── مأموریت‌ها و یادداشت‌ها: تعیین مأموریت برای کارمند و ثبت یادداشت‌های کنار کار ──
+export const MISSION_KINDS = [
+  { key: 'mission', label: 'مأموریت کارمند' },
+  { key: 'note', label: 'یادداشت' },
+];
+export const MISSION_KIND_LABEL = Object.fromEntries(MISSION_KINDS.map((k) => [k.key, k.label]));
+
+export const MISSION_STATUSES = [
+  { key: 'open', label: 'در انتظار شروع', tone: 'dark' },
+  { key: 'in_progress', label: 'در حال انجام', tone: 'gold' },
+  { key: 'done', label: 'انجام شد', tone: 'green' },
+  { key: 'cancelled', label: 'لغو شد', tone: 'wine' },
+];
+export const MISSION_STATUS_LABEL = Object.fromEntries(MISSION_STATUSES.map((s) => [s.key, s.label]));
+export const MISSION_STATUS_TONE = Object.fromEntries(MISSION_STATUSES.map((s) => [s.key, s.tone]));
+
+export const MISSION_PRIORITIES = [
+  { key: 'high', label: 'بالا', tone: 'danger' },
+  { key: 'medium', label: 'متوسط', tone: 'gold' },
+  { key: 'low', label: 'پایین', tone: 'green' },
+];
+export const MISSION_PRIORITY_LABEL = Object.fromEntries(MISSION_PRIORITIES.map((p) => [p.key, p.label]));
+export const MISSION_PRIORITY_TONE = Object.fromEntries(MISSION_PRIORITIES.map((p) => [p.key, p.tone]));

@@ -4925,6 +4925,8 @@ div.admin-stat { cursor: default; }
 .ccal-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }
 .ccal-seg__btn { border: 0; background: transparent; padding: 8px 14px; font: inherit; font-size: .8rem; color: var(--dark); cursor: pointer; }
 .ccal-seg__btn.is-active { background: var(--dark); color: #fff; }
+.ccal-seg--kind { width: 100%; }
+.ccal-seg--kind .ccal-seg__btn { flex: 1; padding: 10px 14px; }
 .ccal-goals { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
 .ccal-goal { border: 1px solid var(--border); border-radius: 16px; background: var(--white); padding: 14px; display: grid; gap: 10px; align-content: start; min-width: 0; }
 .ccal-goal.is-done { border-color: rgba(15,118,110,.35); background: #F6FFFE; }
