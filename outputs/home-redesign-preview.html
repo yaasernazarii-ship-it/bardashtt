@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>پیش‌نمایش طراحی جدید — خانواده برداشت</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="پیش‌نمایش مستقل طراحی جدید صفحهٔ اصلی خانواده برداشت — آموزشگاه رایگان بازیگری سینما. هیچ تغییری روی سایت زنده اعمال نشده است.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F4EEE3;
+    --paper-2:#EBE2D2;
+    --paper-3:#E2D7C3;
+    --ink:#171314;
+    --ink-2:#342D2A;
+    --muted:#6A6059;
+    --red:#C22E25;
+    --red-deep:#98201A;
+    --line:rgba(23,19,20,.16);
+    --line-2:rgba(23,19,20,.32);
+    --shadow:0 18px 40px -22px rgba(23,19,20,.45);
+    --radius:14px;
+    --wrap:min(1180px, calc(100% - 44px));
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"Vazirmatn", Tahoma, "Segoe UI", sans-serif;
+    font-size:16px;
+    line-height:1.9;
+    overflow-x:hidden;
+  }
+  img{max-width:100%;display:block}
+  a{color:inherit;text-decoration:none}
+  a:focus-visible, summary:focus-visible{outline:3px solid var(--red);outline-offset:3px;border-radius:4px}
+  .wrap{width:var(--wrap);margin-inline:auto}
+  .visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  /* نوار اطلاعیهٔ پیش‌نمایش */
+  .preview-note{
+    background:var(--ink);
+    color:var(--paper);
+    font-size:.82rem;
+    line-height:1.8;
+    padding:9px 16px;
+    text-align:center;
+    border-bottom:3px solid var(--red);
+  }
+  .preview-note .tag{
+    display:inline-block;
+    background:var(--red);
+    color:#fff;
+    font-size:.72rem;
+    font-weight:800;
+    padding:1px 10px 2px;
+    border-radius:99px;
+    margin-inline-end:8px;
+    vertical-align:1px;
+  }
+  .preview-note a{text-decoration:underline;text-underline-offset:3px}
+
+  /* هدر */
+  .hdr{
+    position:sticky;top:0;z-index:40;
+    background:rgba(244,238,227,.92);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  .hdr__in{
+    width:var(--wrap);margin-inline:auto;
+    display:flex;align-items:center;gap:22px;
+    min-height:74px;
+  }
+  .brand{display:flex;align-items:center;gap:12px;flex-shrink:0}
+  .brand img{height:48px;width:auto;object-fit:contain}
+  .brand__txt{display:flex;flex-direction:column;line-height:1.35}
+  .brand__txt b{font-size:1.06rem;font-weight:900}
+  .brand__txt span{font-size:.68rem;color:var(--muted);font-weight:500}
+  .nav{display:flex;align-items:center;gap:4px;margin-inline-start:8px}
+  .nav a{
+    font-size:.9rem;font-weight:600;color:var(--ink-2);
+    padding:8px 12px;border-radius:99px;white-space:nowrap;
+    transition:background .18s, color .18s;
+  }
+  .nav a:hover{background:var(--paper-3);color:var(--ink)}
+  .nav a.is-active{background:var(--ink);color:var(--paper)}
+  .hdr__cta{margin-inline-start:auto;display:flex;align-items:center;gap:10px}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    font-family:inherit;font-weight:800;font-size:.92rem;
+    padding:12px 24px;border-radius:99px;border:2px solid var(--ink);
+    line-height:1.2;cursor:pointer;white-space:nowrap;
+    transition:transform .15s, background .18s, color .18s, border-color .18s;
+  }
+  .btn:hover{transform:translateY(-2px)}
+  .btn--red{background:var(--red);border-color:var(--red);color:#fff}
+  .btn--red:hover{background:var(--red-deep);border-color:var(--red-deep)}
+  .btn--ink{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+  .btn--ghost{background:transparent;border-color:var(--ink);color:var(--ink)}
+  .btn--ghost:hover{background:var(--ink);color:var(--paper)}
+  .btn--sm{padding:9px 18px;font-size:.84rem}
+  .hdr__phone{
+    display:inline-flex;align-items:center;gap:8px;
+    font-weight:800;font-size:.9rem;direction:ltr;
+    padding:8px 14px;border:1px solid var(--line-2);border-radius:99px;
+    background:var(--paper);
+  }
+  .hdr__phone:hover{border-color:var(--red);color:var(--red)}
+  .mnav{display:none;position:relative}
+  .mnav summary{
+    list-style:none;cursor:pointer;
+    display:inline-flex;align-items:center;gap:8px;
+    border:2px solid var(--ink);border-radius:99px;
+    padding:8px 16px;font-weight:800;font-size:.88rem;
+  }
+  .mnav summary::-webkit-details-marker{display:none}
+  .mnav summary::before{
+    content:"";width:16px;height:2px;background:var(--ink);
+    box-shadow:0 -5px 0 var(--ink), 0 5px 0 var(--ink);
+  }
+  .mnav[open] summary{background:var(--ink);color:var(--paper)}
+  .mnav[open] summary::before{background:var(--paper);box-shadow:0 -5px 0 var(--paper), 0 5px 0 var(--paper)}
+  .mnav__panel{
+    position:absolute;top:calc(100% + 12px);inset-inline-end:0;
+    width:min(290px, 86vw);
+    background:var(--paper);border:1px solid var(--line-2);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:10px;z-index:50;
+  }
+  .mnav__panel a{
+    display:block;padding:10px 14px;border-radius:10px;
+    font-weight:600;font-size:.95rem;
+  }
+  .mnav__panel a:hover{background:var(--paper-3)}
+  .mnav__panel .btn{width:100%;margin-top:8px}
+/* هیرو */
+  .hero{padding:54px 0 26px;position:relative}
+  .hero::before{
+    content:"";position:absolute;inset-inline-start:-120px;top:-40px;
+    width:340px;height:340px;border-radius:50%;
+    background:radial-gradient(circle, rgba(194,46,37,.10), transparent 68%);
+    pointer-events:none;
+  }
+  .hero__grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:40px;align-items:end}
+  .kicker{
+    display:inline-flex;align-items:center;gap:10px;
+    font-size:.8rem;font-weight:700;color:var(--ink-2);
+    margin:0 0 18px;
+  }
+  .kicker::before{content:"";width:10px;height:10px;background:var(--red);border-radius:2px;flex-shrink:0}
+  .kicker em{font-style:normal;color:var(--muted);font-weight:500}
+  .hero h1{
+    margin:0 0 20px;
+    font-size:clamp(2.15rem, 5.6vw, 4.4rem);
+    font-weight:900;
+    line-height:1.18;
+    letter-spacing:-.01em;
+  }
+  .hero h1 .mark{
+    background:linear-gradient(transparent 62%, rgba(194,46,37,.26) 62% 92%, transparent 92%);
+    padding-inline:2px;
+  }
+  .hero__lead{
+    margin:0 0 26px;max-width:46ch;
+    font-size:clamp(1rem,1.35vw,1.14rem);color:var(--ink-2);font-weight:500;
+  }
+  .hero__cta{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:26px}
+  .hero__meta{
+    display:flex;flex-wrap:wrap;align-items:center;gap:8px 0;
+    font-size:.82rem;font-weight:600;color:var(--muted);
+    padding-top:18px;border-top:1px solid var(--line);
+  }
+  .hero__meta span{display:inline-flex;align-items:center}
+  .hero__meta span + span::before{
+    content:"";width:5px;height:5px;border-radius:50%;background:var(--red);
+    margin:0 14px;display:inline-block;
+  }
+  .hero__side{display:flex;flex-direction:column;gap:14px}
+  .hero__card{
+    background:var(--paper-2);border:1px solid var(--line);
+    border-radius:var(--radius);padding:20px 22px;
+  }
+  .hero__card b{display:block;font-size:1.02rem;font-weight:800;margin-bottom:4px}
+  .hero__card p{margin:0;font-size:.86rem;color:var(--muted);line-height:1.85}
+  .hero__card--red{background:var(--red);border-color:var(--red);color:#fff}
+  .hero__card--red p{color:rgba(255,255,255,.86)}
+  .hero__card--red .hero__card-num{font-size:2.1rem;font-weight:900;line-height:1.2;display:block}
+
+  /* قاب فیلم */
+  .film{
+    margin:34px 0 0;
+    background:var(--ink);border-radius:16px;
+    padding:16px 14px;
+    box-shadow:var(--shadow);
+  }
+  .film__holes{
+    height:12px;
+    background:radial-gradient(circle at 9px 6px, var(--paper) 0 3px, transparent 3.6px) 0 0/24px 12px repeat-x;
+    opacity:.8;
+  }
+  .film__shots{
+    position:relative;border-radius:8px;overflow:hidden;margin:8px 0;
+    aspect-ratio:16/8.4;background:#0d0c14;
+  }
+  .film__shots img{width:100%;height:100%;object-fit:cover;object-position:center 38%}
+  .film__shots::after{
+    content:"";position:absolute;inset:0;
+    background:linear-gradient(180deg, rgba(13,10,20,.12), rgba(13,10,20,.55));
+  }
+  .film__cap{
+    position:absolute;inset-inline:0;bottom:0;z-index:2;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:16px 20px;color:var(--paper);
+    font-size:.82rem;font-weight:600;
+  }
+  .film__cap b{font-weight:800}
+  .film__cap span{color:rgba(244,238,227,.72);font-size:.74rem}
+  .film__meta{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:12px 8px 2px;color:var(--paper);font-size:.78rem;font-weight:600;
+  }
+  .film__meta span{color:rgba(244,238,227,.6);font-size:.72rem;letter-spacing:.06em}
+
+  /* نوار متحرک */
+  .ticker{
+    background:var(--ink);color:var(--paper);
+    overflow:hidden;padding:12px 0;margin-top:34px;
+    border-block:3px solid var(--red);
+  }
+  .ticker__track{
+    display:flex;gap:0;width:max-content;
+    animation:tick 42s linear infinite;
+  }
+  .ticker__group{display:flex;align-items:center;flex-shrink:0}
+  .ticker__group span{
+    display:inline-flex;align-items:center;gap:26px;
+    padding-inline:26px;font-size:.92rem;font-weight:700;white-space:nowrap;
+  }
+  .ticker__group span::before{
+    content:"";width:7px;height:7px;background:var(--red);transform:rotate(45deg);flex-shrink:0;
+  }
+  @keyframes tick{from{transform:translateX(0)}to{transform:translateX(50%)}}
+  @media (prefers-reduced-motion: reduce){.ticker__track{animation:none}}
+
+  /* آمار */
+  .stats{background:var(--paper-2);border-bottom:1px solid var(--line);padding:0}
+  .stats__grid{
+    display:grid;grid-template-columns:repeat(4,1fr);
+  }
+  .stat{
+    padding:34px 22px 30px;position:relative;text-align:center;
+  }
+  .stat + .stat::before{
+    content:"";position:absolute;inset-block:22px;inset-inline-start:0;width:1px;background:var(--line-2);
+  }
+  .stat__num{
+    display:block;font-size:clamp(2rem,4vw,3.1rem);font-weight:900;line-height:1.15;
+    color:var(--ink);font-feature-settings:"ss01";
+  }
+  .stat__num em{font-style:normal;color:var(--red);font-size:.6em;font-weight:800;margin-inline-start:2px}
+  .stat__label{display:block;margin-top:6px;font-size:.86rem;color:var(--muted);font-weight:600}
+  .stat__bar{
+    display:block;width:32px;height:3px;background:var(--red);border-radius:2px;margin:12px auto 0;
+  }
+/* عنوان بخش‌ها */
+  .sec{padding:78px 0}
+  .sec--tight{padding:62px 0}
+  .sec-head{margin-bottom:36px;max-width:70ch}
+  .sec-head .kicker{margin-bottom:12px}
+  .sec-head h2{
+    margin:0 0 12px;font-size:clamp(1.65rem,3.3vw,2.6rem);font-weight:900;line-height:1.35;
+  }
+  .sec-head p{margin:0;color:var(--muted);font-size:.98rem;max-width:64ch}
+  .sec-head--row{
+    display:flex;align-items:flex-end;justify-content:space-between;gap:24px;max-width:none;flex-wrap:wrap;
+  }
+
+  /* داستان */
+  .story{background:var(--paper)}
+  .story__grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.86fr);gap:56px;align-items:center}
+  .story__lead{
+    font-size:clamp(1.12rem,1.8vw,1.36rem);font-weight:800;color:var(--red-deep);
+    margin:0 0 18px;padding-inline-start:16px;border-inline-start:4px solid var(--red);
+    line-height:1.75;
+  }
+  .story__body p{margin:0 0 14px;color:var(--ink-2);font-size:.98rem}
+  .story__body p:last-of-type{margin-bottom:0}
+  .story__facts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+  .chip{
+    display:inline-flex;align-items:center;gap:6px;
+    border:1px solid var(--line-2);border-radius:99px;
+    padding:6px 14px;font-size:.8rem;font-weight:600;color:var(--ink-2);
+    background:var(--paper);
+  }
+  .chip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--red)}
+  .story__media{position:relative;padding:10px 12px 26px}
+  .story__media::before{
+    content:"";position:absolute;inset:0 0 0 30px;
+    border:2px solid var(--red);border-radius:var(--radius);
+  }
+  .story__photo{
+    position:relative;border-radius:12px;overflow:hidden;box-shadow:var(--shadow);
+    aspect-ratio:4/4.7;background:#ddd;
+  }
+  .story__photo img{width:100%;height:100%;object-fit:cover}
+  .story__founder{
+    position:absolute;inset-inline-end:-8px;bottom:-6px;width:min(190px,46%);
+    background:var(--paper);border-radius:12px;padding:8px 8px 10px;
+    box-shadow:var(--shadow);border:1px solid var(--line);
+    transform:rotate(-2.5deg);
+  }
+  .story__founder img{border-radius:8px;aspect-ratio:1;object-fit:cover;width:100%}
+  .story__founder figcaption{margin-top:7px;font-size:.7rem;font-weight:700;line-height:1.6;text-align:center}
+  .story__founder figcaption span{display:block;color:var(--muted);font-weight:500;font-size:.64rem}
+
+  /* مسیر دوره‌ها */
+  .path{background:var(--paper-2);border-block:1px solid var(--line)}
+  .path__grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+  .course{
+    position:relative;background:var(--paper);border:1px solid var(--line);
+    border-radius:var(--radius);padding:24px 18px 20px;
+    display:flex;flex-direction:column;min-height:230px;
+    transition:transform .18s, border-color .18s, box-shadow .18s;
+  }
+  .course:hover{transform:translateY(-4px);border-color:var(--red);box-shadow:var(--shadow)}
+  .course__num{
+    font-size:2.5rem;font-weight:900;line-height:1;color:transparent;
+    -webkit-text-stroke:1.6px var(--red);letter-spacing:.02em;margin-bottom:14px;
+  }
+  .course h3{margin:0 0 8px;font-size:1.12rem;font-weight:900}
+  .course p{margin:0;font-size:.82rem;color:var(--muted);line-height:1.85;flex:1}
+  .course__foot{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    margin-top:16px;padding-top:12px;border-top:1px dashed var(--line-2);
+    font-size:.72rem;font-weight:700;color:var(--ink-2);
+  }
+  .course__foot span:last-child{color:var(--red);direction:ltr;font-weight:800}
+  .path__cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:28px}
+
+  /* نوار تیرهٔ تجربه + معرفی */
+  .band{background:var(--ink);color:var(--paper);position:relative;overflow:hidden}
+  .band::before{
+    content:"";position:absolute;inset-inline-end:-160px;top:-160px;width:420px;height:420px;border-radius:50%;
+    background:radial-gradient(circle, rgba(194,46,37,.30), transparent 65%);
+  }
+  .band__grid{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:48px;align-items:center;position:relative}
+  .band .kicker{color:rgba(244,238,227,.75)}
+  .band .kicker em{color:rgba(244,238,227,.5)}
+  .band h2{margin:0 0 16px;font-size:clamp(1.6rem,3.1vw,2.45rem);font-weight:900;line-height:1.4}
+  .band p{margin:0 0 14px;color:rgba(244,238,227,.78);font-size:.98rem;max-width:58ch}
+  .band__photo{
+    border-radius:var(--radius);overflow:hidden;border:1px solid rgba(244,238,227,.18);
+    box-shadow:0 24px 50px -24px rgba(0,0,0,.7);aspect-ratio:16/10.5;background:#0d0c14;
+  }
+  .band__photo img{width:100%;height:100%;object-fit:cover}
+  .band__tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+  .band__tags span{
+    border:1px solid rgba(244,238,227,.24);border-radius:99px;padding:6px 14px;
+    font-size:.78rem;font-weight:600;color:rgba(244,238,227,.9);
+  }
+
+  /* تماس */
+  .contact{background:var(--paper)}
+  .contact__grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:26px}
+  .card{
+    background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius);
+    padding:22px 20px;display:flex;flex-direction:column;gap:6px;
+  }
+  .card small{font-size:.74rem;font-weight:700;color:var(--red);letter-spacing:.01em}
+  .card b{font-size:1.05rem;font-weight:900;line-height:1.6}
+  .card p{margin:0;font-size:.84rem;color:var(--muted);line-height:1.9}
+  .card--phone{background:var(--red);border-color:var(--red);color:#fff}
+  .card--phone small,.card--phone p{color:rgba(255,255,255,.85)}
+  .card--phone b{font-size:1.45rem;direction:ltr;text-align:right;letter-spacing:.01em}
+  .contact__insta{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+  .contact__insta a{
+    display:inline-flex;align-items:center;gap:6px;font-size:.84rem;font-weight:700;
+    border:1px solid rgba(255,255,255,.4);border-radius:99px;padding:4px 12px;direction:ltr;
+  }
+  .contact__insta a:hover{background:#fff;color:var(--red)}
+  .contact__bar{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;
+    background:var(--ink);color:var(--paper);border-radius:var(--radius);
+    padding:24px 28px;
+  }
+  .contact__bar b{font-size:1.05rem;font-weight:800}
+  .contact__bar span{display:block;font-size:.82rem;color:rgba(244,238,227,.68);font-weight:500}
+  .contact__bar .btn--red{border-color:var(--red)}
+
+  /* فوتر */
+  .ftr{background:var(--ink);color:rgba(244,238,227,.78);padding:46px 0 24px;margin-top:0}
+  .ftr__grid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:32px;padding-bottom:30px;border-bottom:1px solid rgba(244,238,227,.14)}
+  .ftr .brand__txt b{color:var(--paper)}
+  .ftr .brand__txt span{color:rgba(244,238,227,.55)}
+  .ftr__about{margin-top:14px;font-size:.84rem;max-width:34ch;line-height:1.95}
+  .ftr h4{margin:0 0 12px;font-size:.82rem;font-weight:800;color:var(--paper);letter-spacing:.01em}
+  .ftr ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+  .ftr li a{font-size:.84rem}
+  .ftr li a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
+  .ftr__bottom{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:18px;font-size:.78rem;color:rgba(244,238,227,.55)}
+  .ftr__bottom a{text-decoration:underline;text-underline-offset:3px}
+
+  /* واکنش‌گرایی */
+  @media (max-width:1100px){
+    .nav{display:none}
+    .mnav{display:block;margin-inline-start:auto}
+    .hdr__cta{margin-inline-start:0}
+    .path__grid{grid-template-columns:repeat(3,1fr)}
+  }
+  @media (max-width:900px){
+    .hero{padding-top:36px}
+    .hero__grid{grid-template-columns:1fr;gap:28px}
+    .hero__side{flex-direction:row;flex-wrap:wrap}
+    .hero__card{flex:1 1 220px}
+    .story__grid,.band__grid{grid-template-columns:1fr;gap:34px}
+    .story__media{max-width:460px;margin-inline:auto;width:100%}
+    .contact__grid{grid-template-columns:repeat(2,1fr)}
+    .ftr__grid{grid-template-columns:1fr 1fr;gap:26px}
+    .stats__grid{grid-template-columns:repeat(2,1fr)}
+    .stat:nth-child(3)::before,.stat:nth-child(odd)::before{display:none}
+    .stat:nth-child(3),.stat:nth-child(4){border-top:1px solid var(--line)}
+    .stat:nth-child(3)::before{display:none}
+  }
+  @media (max-width:620px){
+    :root{--wrap:min(1180px, calc(100% - 32px))}
+    .hdr__phone{display:none}
+    .sec{padding:56px 0}
+    .path__grid{grid-template-columns:1fr}
+    .course{min-height:0}
+    .contact__grid{grid-template-columns:1fr}
+    .ftr__grid{grid-template-columns:1fr}
+    .film{padding:12px 10px;border-radius:12px}
+    .film__cap{flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px}
+    .contact__bar{padding:20px}
+    .hero__cta .btn{flex:1 1 auto}
+  }
+</style>
+</head>
+<body>
+
+<div class="preview-note" role="note">
+  <span class="tag">پیش‌نمایش طراحی</span>
+  این صفحه پیش‌نمایش ظاهر جدید صفحهٔ اصلی «خانواده برداشت» است — هنوز هیچ تغییری روی سایت زنده اعمال نشده است.
+  <a href="https://bardashtt.com/" target="_blank" rel="noopener">مشاهدهٔ سایت فعلی</a>
+</div>
+
+<header class="hdr">
+  <div class="hdr__in">
+    <a class="brand" href="https://bardashtt.com/" aria-label="خانواده برداشت">
+      <img src="home-redesign-assets/logo.webp" alt="نشان خانواده برداشت" width="196" height="240">
+      <span class="brand__txt">
+        <b>خانواده برداشت</b>
+        <span>آموزشگاه رایگان بازیگری سینما</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="ناوبری اصلی">
+      <a class="is-active" href="https://bardashtt.com/">خانه</a>
+      <a href="https://bardashtt.com/courses">دوره‌های جامع</a>
+      <a href="https://bardashtt.com/actors">بازیگران</a>
+      <a href="https://bardashtt.com/gallery">آثار</a>
+      <a href="https://bardashtt.com/blog">مجله برداشت</a>
+      <a href="https://bardashtt.com/about">درباره ما</a>
+    </nav>
+    <details class="mnav">
+      <summary>منو</summary>
+      <div class="mnav__panel">
+        <a href="https://bardashtt.com/">خانه</a>
+        <a href="https://bardashtt.com/courses">دوره‌های جامع</a>
+        <a href="https://bardashtt.com/online-learning">دوره‌های غیرحضوری</a>
+        <a href="https://bardashtt.com/actors">بازیگران</a>
+        <a href="https://bardashtt.com/gallery">گالری دوره‌ها</a>
+        <a href="https://bardashtt.com/community">برداشتگرام</a>
+        <a href="https://bardashtt.com/blog">مجله برداشت</a>
+        <a href="https://bardashtt.com/about">درباره ما</a>
+        <a class="btn btn--red btn--sm" href="https://bardashtt.com/application">ثبت‌نام</a>
+      </div>
+    </details>
+    <div class="hdr__cta">
+      <a class="hdr__phone" href="tel:+982191090934" aria-label="تماس تلفنی: ۰۲۱ ۹۱۰۹ ۰۹۳۴">021-9109-0934</a>
+      <a class="btn btn--ink btn--sm" href="https://bardashtt.com/application">ثبت‌نام</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero__grid">
+        <div>
+          <p class="kicker">اولین آموزشگاه رایگان بازیگری سینما در ایران <em>— از سال ۱۳۹۷</em></p>
+          <h1>شاید این بار <span class="mark">قصهٔ زندگی تو</span> باشد</h1>
+          <p class="hero__lead">خانواده برداشت، خانه‌ای برای کسانی است که می‌خواهند بازیگری را از نقطهٔ صفر آغاز کنند؛ بدون هیچ مانع مالی و با مسیری روشن از کلاس تا صحنهٔ واقعی.</p>
+          <div class="hero__cta">
+            <a class="btn btn--red" href="https://bardashtt.com/courses">مشاهده دوره‌ها</a>
+            <a class="btn btn--ghost" href="https://bardashtt.com/about">درباره ما</a>
+          </div>
+          <div class="hero__meta">
+            <span>۱۰۰٪ رایگان</span>
+            <span>دو شعبه: تهران و ساری</span>
+            <span>مسیر پنج‌گانهٔ آموزش</span>
+          </div>
+        </div>
+        <aside class="hero__side" aria-label="ویژگی‌های کوتاه">
+          <div class="hero__card hero__card--red">
+            <span class="hero__card-num">۱۰۰٪</span>
+            <b>آموزش رایگان بازیگری</b>
+            <p>تا علاقه‌مندان بتوانند بدون مانع مالی، استعداد و مسیر آموزشی خود را در بازیگری سینما آغاز کنند.</p>
+          </div>
+          <div class="hero__card">
+            <b>متد پنج سؤال طلایی</b>
+            <p>مسیر آموزشی برداشت بر متد پنج سؤال طلایی استوار است؛ تمرکز بر تجربهٔ عملی در کنار آموزش نظری.</p>
+          </div>
+        </aside>
+      </div>
+
+      <figure class="film" aria-label="تصویر پلاتوی تمرین بازیگری">
+        <div class="film__holes" aria-hidden="true"></div>
+        <div class="film__shots">
+          <img src="home-redesign-assets/hero-stage.webp" alt="هنرجویان در پلاتوی تمرین با فیلمنامه در دست" width="1600" height="900" loading="eager">
+          <figcaption class="film__cap">
+            <b>برداشت ۰۱ — پلاتوی تمرین</b>
+            <span>خانواده برداشت · تهران و ساری</span>
+          </figcaption>
+        </div>
+        <div class="film__holes" aria-hidden="true"></div>
+        <div class="film__meta">
+          <span>صحنهٔ ۰۱ — «قصهٔ زندگی تو»</span>
+          <span>TAKE 01</span>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <div class="ticker" aria-label="موضوع‌های آموزشی خانواده برداشت">
+    <div class="ticker__track">
+      <div class="ticker__group">
+        <span>بازیگری مقابل دوربین</span>
+        <span>بیان و بدن</span>
+        <span>تحلیل شخصیت</span>
+        <span>اردوهای آموزشی</span>
+        <span>کارگردانی</span>
+        <span>ساخت فیلم کوتاه</span>
+        <span>متد پنج سؤال طلایی</span>
+        <span>آموزش ۱۰۰٪ رایگان</span>
+      </div>
+      <div class="ticker__group" aria-hidden="true">
+        <span>بازیگری مقابل دوربین</span>
+        <span>بیان و بدن</span>
+        <span>تحلیل شخصیت</span>
+        <span>اردوهای آموزشی</span>
+        <span>کارگردانی</span>
+        <span>ساخت فیلم کوتاه</span>
+        <span>متد پنج سؤال طلایی</span>
+        <span>آموزش ۱۰۰٪ رایگان</span>
+      </div>
+    </div>
+  </div>
+
+  <section class="stats" aria-label="آمار خانواده برداشت">
+    <div class="wrap">
+      <div class="stats__grid">
+        <div class="stat">
+          <span class="stat__num">۱۳۹۷</span>
+          <span class="stat__label">سال تأسیس</span>
+          <span class="stat__bar" aria-hidden="true"></span>
+        </div>
+        <div class="stat">
+          <span class="stat__num">۲</span>
+          <span class="stat__label">شعبهٔ فعال</span>
+          <span class="stat__bar" aria-hidden="true"></span>
+        </div>
+        <div class="stat">
+          <span class="stat__num">۱۰۰<em>٪</em></span>
+          <span class="stat__label">رایگان</span>
+          <span class="stat__bar" aria-hidden="true"></span>
+        </div>
+        <div class="stat">
+          <span class="stat__num">۵</span>
+          <span class="stat__label">مسیر آموزشی</span>
+          <span class="stat__bar" aria-hidden="true"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="sec story" id="about" aria-labelledby="story-title">
+    <div class="wrap">
+      <div class="story__grid">
+        <div>
+          <p class="kicker">صحنهٔ ۰۲ — باور ما</p>
+          <h2 id="story-title" style="margin:0 0 18px;font-size:clamp(1.6rem,3.1vw,2.4rem);font-weight:900;line-height:1.4">خانواده برداشت با یک باور ساده اما انقلابی شکل گرفت.</h2>
+          <p class="story__lead">استعداد نباید گرو پول باشد.</p>
+          <div class="story__body">
+            <p>از همان روز اول تصمیم گرفتیم درهایمان را برای همه باز بگذاریم. امروز به عنوان تنها آموزشگاه رایگان بازیگری سینما در کشور شناخته می‌شویم؛ با مجوز رسمی، دوره‌های تخصصی و کمپ‌های آموزشی که برای هنرجویان در تمامی سنین طراحی شده‌اند.</p>
+            <p>هنرجویان علاوه بر حضور در کلاس‌ها، در آفیش‌ها و اردوهای آموزشی ۲۴ ساعته تا ۱۰ روزه شرکت می‌کنند و از نزدیک با فضای واقعی تولید آثار سینمایی آشنا می‌شوند.</p>
+          </div>
+          <div class="story__facts">
+            <span class="chip">از سال ۱۳۹۷</span>
+            <span class="chip">دارای مجوز رسمی</span>
+            <span class="chip">تهران و ساری</span>
+            <span class="chip">همهٔ سنین</span>
+          </div>
+        </div>
+        <div class="story__media">
+          <div class="story__photo">
+            <img src="home-redesign-assets/venue.webp" alt="فضای خانهٔ برداشت" width="666" height="1000" loading="lazy">
+          </div>
+          <figure class="story__founder">
+            <img src="home-redesign-assets/founder.webp" alt="یاسر نظری" width="640" height="640" loading="lazy">
+            <figcaption>یاسر نظری <span>مدرس و طراح متد پنج سؤال طلایی</span></figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec path" id="courses" aria-labelledby="path-title">
+    <div class="wrap">
+      <div class="sec-head sec-head--row">
+        <div>
+          <p class="kicker">صحنهٔ ۰۳ — مسیر آموزشی</p>
+          <h2 id="path-title">دوره‌های رایگان بازیگری برای همهٔ سنین</h2>
+          <p>دوره‌های خانواده برداشت برای نوجوانان، جوانان و بزرگسالان طراحی شده‌اند و مسیر آموزش بازیگری را از مقدماتی تا پیشرفته پوشش می‌دهند.</p>
+        </div>
+        <span class="chip">۵ دورهٔ پیوسته</span>
+      </div>
+      <div class="path__grid">
+        <article class="course">
+          <span class="course__num">۰۱</span>
+          <h3>مقدماتی</h3>
+          <p>ورود به دنیای بازیگری، کشف استعداد درونی و پرورش بیان، بدن، خلاقیت و تمرکز.</p>
+          <div class="course__foot"><span>آغاز مسیر</span><span>رایگان</span></div>
+        </article>
+        <article class="course">
+          <span class="course__num">۰۲</span>
+          <h3>تکمیلی</h3>
+          <p>تعمیق مهارت‌ها با متدهای حرفه‌ای بازیگری و ساخت و تحلیل شخصیت.</p>
+          <div class="course__foot"><span>تعمیق مهارت</span><span>رایگان</span></div>
+        </article>
+        <article class="course">
+          <span class="course__num">۰۳</span>
+          <h3>اردو</h3>
+          <p>اردوهای آموزشی برای زیستن با شخصیت و تجربهٔ فضای واقعی تولید فیلم.</p>
+          <div class="course__foot"><span>تجربهٔ میدانی</span><span>رایگان</span></div>
+        </article>
+        <article class="course">
+          <span class="course__num">۰۴</span>
+          <h3>پیشرفته</h3>
+          <p>بازیگری حرفه‌ای مقابل دوربین و شناخت زبان فنی و روانی سینما.</p>
+          <div class="course__foot"><span>مقابل دوربین</span><span>رایگان</span></div>
+        </article>
+        <article class="course">
+          <span class="course__num">۰۵</span>
+          <h3>فیلمسازی</h3>
+          <p>تجربهٔ کامل ساخت و بازی در فیلم، از ایده تا اجرا.</p>
+          <div class="course__foot"><span>ساخت فیلم</span><span>رایگان</span></div>
+        </article>
+      </div>
+      <div class="path__cta">
+        <a class="btn btn--red" href="https://bardashtt.com/courses">مشاهدهٔ دوره‌ها</a>
+        <a class="btn btn--ghost" href="https://bardashtt.com/application">ثبت‌نام با فرم</a>
+        <span style="font-size:.8rem;color:var(--muted)">برای شروع مسیر مقدماتی، سابقهٔ بازیگری یا مدرک قبلی لازم نیست.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec band" aria-labelledby="seo-title">
+    <div class="wrap">
+      <div class="band__grid">
+        <div>
+          <p class="kicker">صحنهٔ ۰۴ — تجربهٔ واقعی <em>— دوره‌های حضوری و غیرحضوری</em></p>
+          <h2 id="seo-title">آموزش رایگان بازیگری سینما در تهران</h2>
+          <p>خانواده برداشت، آموزشگاه رایگان بازیگری سینما در تهران است که از سال ۱۳۹۷ فعالیت می‌کند. دوره‌های جامع حضوری و غیرحضوری بازیگری برای نوجوانان، جوانان و بزرگسالان را به‌صورت ۱۰۰ درصد رایگان برگزار می‌کند.</p>
+          <p>آموزش بازیگری و فیلم‌سازی اینجا به تئوری‌های کتابی محدود نمی‌شود؛ هنرجو در تمرین‌های عملی، آفیش‌ها و اردوها با فضای واقعی تولید سینمایی روبه‌رو می‌شود.</p>
+          <div class="band__tags">
+            <span>متد پنج سؤال طلایی</span>
+            <span>کارگاه بازیگری</span>
+            <span>آفیش و اردو</span>
+            <span>ساخت فیلم کوتاه</span>
+          </div>
+        </div>
+        <div class="band__photo">
+          <img src="home-redesign-assets/workshop.webp" alt="کارگاه بازیگری خانواده برداشت" width="1100" height="619" loading="lazy">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec contact" id="contact" aria-labelledby="contact-title">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="kicker">صحنهٔ ۰۵ — شروع</p>
+        <h2 id="contact-title">برای ثبت‌نام و مشاوره با ما در تماس باشید</h2>
+        <p>اطلاعات دوره‌ها و زمان ثبت‌نام از طریق وب‌سایت و اینستاگرام منتشر می‌شود؛ پس از ثبت درخواست، کارشناسان خانواده برداشت با شما تماس می‌گیرند.</p>
+      </div>
+      <div class="contact__grid">
+        <div class="card card--phone">
+          <small>تماس مستقیم</small>
+          <b><a href="tel:+982191090934" aria-label="تماس با شمارهٔ ۰۲۱ ۹۱۰۹ ۰۹۳۴">021-9109-0934</a></b>
+          <p>برای مشاورهٔ رایگان و ثبت‌نام تلفنی</p>
+        </div>
+        <div class="card">
+          <small>اینستاگرام</small>
+          <b>@bardashtt</b>
+          <p>فعالیت‌ها، اخبار دوره‌ها و ثبت‌نام با ارسال عدد ۱ به دایرکت.</p>
+          <div class="contact__insta">
+            <a href="https://instagram.com/bardashtt" target="_blank" rel="noopener">@bardashtt</a>
+            <a href="https://ble.ir/bardasht_family" target="_blank" rel="noopener">بله: برداشت</a>
+          </div>
+        </div>
+        <div class="card">
+          <small>شعبهٔ تهران</small>
+          <b>تهران، میدان فاطمی</b>
+          <p>دوره‌های حضوری بازیگری و کارگاه‌های تمرین مقابل دوربین.</p>
+        </div>
+        <div class="card">
+          <small>شعبهٔ مازندران</small>
+          <b>ساری، خانهٔ برداشت</b>
+          <p>ساری، بلوار طالقانی، روبه‌روی شهابی، طالقانی ۱۰، خانهٔ برداشت.</p>
+        </div>
+      </div>
+      <div class="contact__bar">
+        <div>
+          <b>آمادهٔ شروع مسیر بازیگری هستید؟</b>
+          <span>فرم ثبت‌نام را پر کنید تا تیم ما برای ادامهٔ مسیر با شما در ارتباط باشد.</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px">
+          <a class="btn btn--red" href="https://bardashtt.com/application">ثبت‌نام رایگان</a>
+          <a class="btn btn--ghost" href="https://bardashtt.com/courses" style="border-color:rgba(244,238,227,.5);color:var(--paper)">دوره‌های جامع</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="ftr">
+  <div class="wrap">
+    <div class="ftr__grid">
+      <div>
+        <a class="brand" href="https://bardashtt.com/" aria-label="خانواده برداشت">
+          <img src="home-redesign-assets/logo.webp" alt="نشان خانواده برداشت" width="196" height="240">
+          <span class="brand__txt">
+            <b>خانواده برداشت</b>
+            <span>آموزشگاه رایگان بازیگری سینما</span>
+          </span>
+        </a>
+        <p class="ftr__about">اولین آموزشگاه رایگان بازیگری سینما در ایران — از سال ۱۳۹۷؛ با باور به اینکه استعداد نباید گرو پول باشد.</p>
+      </div>
+      <div>
+        <h4>دوره‌ها</h4>
+        <ul>
+          <li><a href="https://bardashtt.com/courses">دورهٔ جامع حضوری</a></li>
+          <li><a href="https://bardashtt.com/online-learning">دورهٔ جامع غیرحضوری</a></li>
+          <li><a href="https://bardashtt.com/gallery">گالری دوره‌ها</a></li>
+          <li><a href="https://bardashtt.com/verify">استعلام گواهینامه</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>خانواده برداشت</h4>
+        <ul>
+          <li><a href="https://bardashtt.com/about">درباره ما</a></li>
+          <li><a href="https://bardashtt.com/actors">بازیگران</a></li>
+          <li><a href="https://bardashtt.com/community">برداشتگرام</a></li>
+          <li><a href="https://bardashtt.com/blog">مجله برداشت</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>ارتباط</h4>
+        <ul>
+          <li><a href="tel:+982191090934">۰۲۱-۹۱۰۹-۰۹۳۴</a></li>
+          <li><a href="https://instagram.com/bardashtt" target="_blank" rel="noopener">اینستاگرام @bardashtt</a></li>
+          <li><a href="https://ble.ir/bardasht_family" target="_blank" rel="noopener">بله @bardasht_family</a></li>
+          <li><a href="https://bardashtt.com/application">فرم ثبت‌نام</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="ftr__bottom">
+      <span>© ۱۴۰۵ خانواده برداشت — تمامی حقوق محفوظ است</span>
+      <span>پیش‌نمایش طراحی — پس از تأیید شما روی سایت زنده منتشر می‌شود.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
