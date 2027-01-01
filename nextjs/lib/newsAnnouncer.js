@@ -167,7 +167,7 @@ async function backfillIfNew(channel) {
 // یک خبر را در یک کانال منتشر می‌کند، همیشه با عکس کاور و متن کامل.
 // اگر سقف کپشن پیام‌رسان کمتر از متن خبر بود، عکس با تیتر می‌رود و متن کامل در
 // پیامی جداگانه؛ در هر دو حالت چیزی از متن حذف نمی‌شود.
-async function deliver(channel, post, site) {
+async function deliverOnce(channel, post, site) {
   const text = postText(post, site);
   let image = null;
   try {
@@ -201,6 +201,16 @@ async function deliver(channel, post, site) {
     partial: !followUp?.ok,
     error: followUp?.ok ? undefined : reason(followUp),
   };
+}
+
+// قطعی یا کندی شبکهٔ پیام‌رسان (مثلاً timeout اتصال به بله) نباید کل درخواست را
+// با ۵۰۰ بشکند؛ همان «ناموفق» برمی‌گردد تا در اجرای بعدی دوباره تلاش شود.
+async function deliver(channel, post, site) {
+  try {
+    return await deliverOnce(channel, post, site);
+  } catch (err) {
+    return { ok: false, hasCover: false, error: `network: ${err?.message || err}` };
+  }
 }
 
 export async function announcePendingNews() {
