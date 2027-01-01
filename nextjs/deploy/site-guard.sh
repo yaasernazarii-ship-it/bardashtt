@@ -13,6 +13,11 @@ STATE_FILE=/run/site-guard.state
 EXT_FILE=/run/site-guard.ext        # کش نتیجهٔ سنجش بیرونی
 EXT_TTL=600                         # هر ۱۰ دقیقه یک سنجش واقعی از اینترنت
 INBOUND_STRIKES=/run/site-guard.inbound   # دورهای متوالیِ قطعی مسیر ورودی
+BLACKOUT_FILE=/run/site-guard.blackout    # زمان شروع قطعی کامل مسیر شبکه
+RX_FILE=/run/site-guard.rx                # آخرین شمارندهٔ بایت ورودی و زمان آن
+NUDGE_FILE=/run/site-guard.nudge          # آخرین تمدید شبکه در قطعی کامل
+OUTAGE_LOG=/var/log/bardasht-net-outages.log
+BLACKOUT_NUDGE_SEC=2700                   # حداکثر یک تمدید هر ۴۵ دقیقه
 PRIMARY=www.bardashtt.com
 BACKUP=www.bardashtt.ir
 REPEAT_ALERT_SEC=21600   # تکرار هشدار هر ۶ ساعت
@@ -143,7 +148,60 @@ net_nudge() {
     arping -A -c 3 -I eth0 "$ip" >/dev/null 2>&1 || true
   fi
   timeout 15 networkctl renew eth0 >/dev/null 2>&1 || true
-  logger -t site-guard "inbound down: sent GARP and renewed DHCP lease on eth0"
+  logger -t site-guard "${1:-inbound down}: sent GARP and renewed DHCP lease on eth0"
+}
+
+# ── قطعی کامل مسیر شبکه ─────────────────────────────────
+# در قطعی‌های ۲۰۲۶-۱۲-۲۰ تا ۲۰۲۷-۰۱-۰۱ شبکه از سمت زیرساخت کامل قطع می‌شد:
+# بایت ورودی کارت شبکه برای ساعت‌ها صفر می‌ماند و DNS هم جواب نمی‌داد. چون
+# سنجش بیرونی (ext_probe) خودش به اینترنت نیاز دارد، در این حالت «unknown»
+# می‌شد و نگهبان هیچ اقدامی نمی‌کرد و هیچ سابقه‌ای هم ثبت نمی‌شد. اینجا با
+# شمارندهٔ بایت ورودی (rx_bytes) که مستقل از DNS و اینترنت است تشخیص داده
+# می‌شود؛ زمان شروع و پایان قطعی برای پیگیری با ابرآروان ثبت می‌شود و تمدید
+# آرام شبکه (بدون ری‌استارت systemd-networkd) حداکثر هر ۴۵ دقیقه انجام می‌شود.
+net_blackout_check() {
+  local now rx_prev rx_at rx_now delta elapsed
+  now=$(date +%s)
+  rx_now=$(cat /sys/class/net/eth0/statistics/rx_bytes 2>/dev/null || echo 0)
+  rx_prev=0; rx_at=0
+  if [ -f "$RX_FILE" ]; then
+    rx_prev=$(sed -n '1p' "$RX_FILE" 2>/dev/null)
+    rx_at=$(sed -n '2p' "$RX_FILE" 2>/dev/null)
+  fi
+  case "$rx_prev" in ''|*[!0-9]*) rx_prev=0 ;; esac
+  case "$rx_at" in ''|*[!0-9]*) rx_at=0 ;; esac
+  printf '%s\n%s\n' "$rx_now" "$now" > "$RX_FILE"
+  delta=$((rx_now - rx_prev))
+  elapsed=$((now - rx_at))
+  if [ "$rx_prev" -gt 0 ] && [ "$elapsed" -ge 240 ] && [ "$delta" -lt 300 ] &&
+     [ "$dns" = "unresolved" ] && [ "$ext" != "ok" ]; then
+    if [ ! -f "$BLACKOUT_FILE" ]; then
+      date +%s > "$BLACKOUT_FILE"
+      logger -t site-guard "network blackout detected: rx delta ${delta}B in ${elapsed}s, dns unresolved"
+    fi
+    local last_nudge=0
+    [ -f "$NUDGE_FILE" ] && last_nudge=$(cat "$NUDGE_FILE" 2>/dev/null || echo 0)
+    case "$last_nudge" in ''|*[!0-9]*) last_nudge=0 ;; esac
+    if [ $((now - last_nudge)) -ge "$BLACKOUT_NUDGE_SEC" ]; then
+      echo "$now" > "$NUDGE_FILE"
+      net_nudge "network blackout"
+    fi
+  elif [ -f "$BLACKOUT_FILE" ]; then
+    local started dur hours
+    started=$(cat "$BLACKOUT_FILE" 2>/dev/null || echo 0)
+    case "$started" in ''|*[!0-9]*) started=0 ;; esac
+    rm -f "$BLACKOUT_FILE"
+    if [ "$started" -gt 0 ] && [ $((now - started)) -ge 600 ]; then
+      dur=$((now - started))
+      hours=$(awk -v s="$dur" 'BEGIN{printf "%.1f", s/3600}')
+      printf '%s\t%s\t%s\tduration=%ss\n' \
+        "$(date -u -d "@$started" +%Y-%m-%dT%H:%M:%SZ)" \
+        "$(date -u -d "@$now" +%Y-%m-%dT%H:%M:%SZ)" \
+        "${hours}h" "$dur" >> "$OUTAGE_LOG" 2>/dev/null || true
+      logger -t site-guard "network blackout recovered after ${dur}s"
+      BLACKOUT_MSG="⚠️ قطعی کامل شبکه برطرف شد: از $(date -u -d "@$started" +%Y-%m-%d\ %H:%M) تا $(date -u -d "@$now" +%H:%M) به وقت UTC (حدود ${hours} ساعت). سرور و سایت سالم بودند؛ مشکل از مسیر شبکهٔ زیرساخت بود."
+    fi
+  fi
 }
 
 # ── وضعیت دیتابیس ──────────────────────────────────────
@@ -222,6 +280,10 @@ if [ "$app" = "ok" ] && [ "$primary" = "ok" ]; then
   fi
 fi
 
+# تشخیص قطعی کامل شبکه حتی وقتی سنجش بیرونی ممکن نیست؛ مستقل از نتیجهٔ بالا.
+BLACKOUT_MSG=""
+net_blackout_check
+
 # ── تصمیم اعلان ────────────────────────────────────────
 problems=()
 [ "$db" = "down" ] && problems+=("db")
@@ -252,6 +314,7 @@ fi
 # اگر همین دور سایت یا دیتابیس را از خواب بیدار کردیم، حتماً خبر بده.
 [ "${app_recovered:-0}" = "1" ] && send=1
 [ "${db_recovered:-0}" = "1" ] && send=1
+[ -n "$BLACKOUT_MSG" ] && send=1
 
 if [ "$send" = "1" ]; then
   # دیتابیس جدا گزارش می‌شود: سایت ممکن است ۲۰۰ بدهد ولی ورود و پنل و فرم‌ها
@@ -270,17 +333,24 @@ if [ "$send" = "1" ]; then
     [ "$primary" = "down" ] && notify "🚨 دامنهٔ اصلی (${PRIMARY}) پاسخ نمی‌دهد، در حالی که اپ سالم است. nginx یا گواهی SSL را بررسی کنید. دامنهٔ پشتیبان ${BACKUP} فعال است."
     [ "$backup" = "down" ] && [ "$primary" = "ok" ] && notify "⚠️ دامنهٔ پشتیبان (${BACKUP}) پاسخ نمی‌دهد؛ نسخهٔ اصلی ${PRIMARY} سالم است."
 
+    # قطعی کامل شبکهٔ زیرساخت: نه بسته‌ای می‌رسد و نه DNS جواب می‌دهد.
+    if [ -f "$BLACKOUT_FILE" ]; then
+      notify "🚨 قطعی کامل شبکه: هیچ بسته‌ای از اینترنت به سرور نمی‌رسد و DNS هم جواب نمی‌دهد. سرور و سایت سالم‌اند؛ مشکل از مسیر شبکهٔ زیرساخت است. زمان شروع و پایان در سرور ثبت می‌شود؛ این مورد را به ابرآروان گزارش دهید."
+    elif [ -n "$BLACKOUT_MSG" ]; then
+      notify "$BLACKOUT_MSG"
+    fi
+
     # قطعی مسیر ورودی: سرور و اپ سالم‌اند، ولی از اینترنت کسی به سایت نمی‌رسد.
     # این حالت از داخل سرور دیده نمی‌شود و قبلاً هشدار نداشت.
-    if [ "$ext" = "down" ]; then
+    if [ "$ext" = "down" ] && [ ! -f "$BLACKOUT_FILE" ]; then
       notify "🚨 سایت از اینترنت در دسترس نیست: سرور و اپ سالم‌اند، ولی بازدیدکننده‌ها به سایت نمی‌رسند (مسیر ورودی شبکه قطع است). تمدید شبکه انجام شد؛ اگر ادامه داشت به ابرآروان اطلاع دهید."
     fi
 
     if [ "$dns" = "mismatch" ]; then
       notify "⚠️ IP سرور تغییر کرده است. IP فعلی ${local_ip} ولی ${PRIMARY} به آدرس دیگری اشاره می‌کند. رکورد DNS را به‌روز کنید تا سایت در دسترس بماند."
-    elif [ "$dns" = "unresolved" ]; then
+    elif [ "$dns" = "unresolved" ] && [ ! -f "$BLACKOUT_FILE" ] && [ -z "$BLACKOUT_MSG" ]; then
       notify "⚠️ ${PRIMARY} از روی سرور قابل resolve نیست؛ رکورد DNS را بررسی کنید."
-    elif [ "$signature" = "ok" ] && [ -n "$prev_sig" ] && [ "$prev_sig" != "ok" ]; then
+    elif [ "$signature" = "ok" ] && [ -n "$prev_sig" ] && [ "$prev_sig" != "ok" ] && [ -z "$BLACKOUT_MSG" ]; then
       notify "✅ سایت، دیتابیس و هر دو دامنه سالم هستند."
     fi
   fi

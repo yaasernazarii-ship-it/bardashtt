@@ -56,3 +56,4 @@
 ## [2026-12-31] update | پیش‌نمایش استاتیک بازطراحی صفحهٔ اصلی (خانواده برداشت، رویکرد کاغذ فیلم‌نامه) در outputs/home-redesign-preview.html؛ بدون استقرار تا تأیید کاربر
 
 ## [2027-01-01] update | مهار خطای شبکهٔ ارسال کانال‌ها در newsAnnouncer (deliver) تا timeout پیام‌رسان endpoint announce-news را ۵۰۰ نکند؛ دیپلوی‌شده و تست‌شده
+## [2027-01-01] update | site-guard: تشخیص قطعی کامل شبکه با rx_bytes، ثبت بازه در /var/log/bardasht-net-outages.log، تمدید محدود GARP/DHCP؛ گزارش مکرر قطعی‌های زیرساخت و تیکت ابرآروان
